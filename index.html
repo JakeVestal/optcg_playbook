@@ -452,6 +452,13 @@ async function load() {
     if (!cur || isBase || (!curIsBase && c.id.localeCompare(cur.id, undefined, { numeric: true }) < 0)) byBase[base] = c;
   });
   allCards = Object.values(byBase);
+  // Legality follows the block icon printed on the card you play, and reprints can carry a newer
+  // icon (e.g. OP05-004 is Block 1, its reprints Block 2), so a card counts as being in every
+  // block that any of its printings has.
+  allCards.forEach(c => {
+    const base = c.id.replace(/_[pr]\d+$/, '');
+    c.blocks = [...new Set((variants[base] || [c]).map(v => v.blockIcon).filter(Boolean))].sort();
+  });
   cardIndex = new Map(allCards.map(c => [c.id, c]));
   window.cardVariants = variants;
   mainIdByBase = Object.fromEntries(allCards.map(c => [baseId(c.id), c.id]));
@@ -546,7 +553,7 @@ function filterContext() {
 function passesFilters(c, ignore = null, ctx = filterContext()) {
   const { search, counts } = ctx;
   if (setAside.has(c.id)) return false;
-  if (activeBlocks.size && !activeBlocks.has(c.blockIcon)) return false;
+  if (activeBlocks.size && !(c.blocks || [c.blockIcon]).some(b => activeBlocks.has(b))) return false;
   const colors = (c.colors || '').split('|');
   if (activeColors.size && !colors.some(col => activeColors.has(col))) return false;
   if (activeCats.size && !activeCats.has((c.category || '').toUpperCase())) return false;
@@ -662,7 +669,7 @@ function render() {
           <div>
             <span class="card-id">${esc(c.id)}</span>
             <span class="card-name">${esc(c.name)}</span>
-            <span class="block-badge">B${esc(c.blockIcon || '?')}</span>
+            <span class="block-badge" title="Block icon(s) across all printings">B${esc((c.blocks && c.blocks.length ? c.blocks : [c.blockIcon || '?']).join('/'))}</span>
           </div>
           <div class="card-actions">
             <button onclick="this.closest('.card').classList.toggle('minimized')">−</button>
@@ -1896,14 +1903,16 @@ function renderAltArts() {
     const def = defaultVersion(vs);
     const card = cardById(mainIdByBase[num]) || (window.cardVariants?.[num] || [])[0];
     const have = ownedByVersion(num), mail = mailByVersion(num);
+    const ownTotal = Object.values(have).reduce((a, b) => a + b, 0);
+    const mailTotal = Object.values(mail).reduce((a, b) => a + b, 0);
     const tiles = vs.map(v => {
       const onTable = table.some(d => baseId(d.id) === num && d.pid === v.pid);
-      const status = [have[v.pid] ? `own ${have[v.pid]}` : '', mail[v.pid] ? `in the mail ${mail[v.pid]}` : ''].filter(Boolean).join(' · ');
       return `<div class="shop-tile${onTable ? ' chosen' : ''}">
         <img src="${tcgImg(v.pid)}" alt="${esc(v.name)}" loading="lazy" onclick="openModal('${tcgImg(v.pid, true)}')">
         <div class="nm">${esc(v.name)}${v === def ? ' <span class="meta">(standard)</span>' : ''}</div>
-        <div class="meta">${esc(v.abbr)}${status ? ' · ' + esc(status) : ''}</div>
+        <div class="meta">${esc(v.abbr)}</div>
         <div>${money(v.price)}</div>
+        <div class="meta">In collection: <strong style="color:${have[v.pid] ? '#3fb950' : 'inherit'};">${have[v.pid] || 0}</strong> · In the mail: <strong style="color:${mail[v.pid] ? '#c792ea' : 'inherit'};">${mail[v.pid] || 0}</strong></div>
         <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
           ${onTable
             ? `<button onclick="removeFromTable('${num}', ${v.pid})" title="Remove from the Table">On table ✓</button>`
@@ -1912,7 +1921,7 @@ function renderAltArts() {
         </div></div>`;
     }).join('');
     groups.push(`<div style="flex:1 1 100%;">
-      <div class="meta" style="margin:8px 0 4px;"><strong style="color:var(--text);">${esc(num)} ${esc(card ? card.name : '')}</strong> · ${inDeck[num]}x in deck</div>
+      <div class="meta" style="margin:8px 0 4px;"><strong style="color:var(--text);">${esc(num)} ${esc(card ? card.name : '')}</strong> · ${inDeck[num]}x in deck · ${ownTotal} in collection${have.none ? ` (${have.none} version not specified)` : ''} · ${mailTotal} in the mail</div>
       <div class="shop-grid">${tiles}</div></div>`);
   });
   content.innerHTML = groups.length

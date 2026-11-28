@@ -105,7 +105,10 @@ Everything else is a static file that the nightly job refreshes.
 - **Filters** (they combine with AND across groups):
   - Search (id, name, effect and trigger text). It waits for a 200 ms pause in typing, because
     every change re-renders about 3,000 cards.
-  - Block: multi-select, OR.
+  - Block: multi-select, OR. A card matches if **any** of its printings has a selected block icon
+    (`card.blocks`), because legality follows the icon printed on the copy you play and reprints
+    can carry a newer icon. For example, OP05-004 is Block 1 but its reprints are Block 2. The
+    badge shows every icon (e.g. "B1/2").
   - Color: multi-select, OR (a card matches if any of its colors is selected).
   - Category: multi-select.
   - Tags: multi-select, **AND** (the card must have every selected tag).
@@ -231,7 +234,9 @@ Everything else is a static file that the nightly job refreshes.
   - **Buttons:** "Send to TCGplayer" (Mass Entry prefilled through the `c=` parameter with `||`
     between lines; TCGplayer doesn't document this), Copy, and Open Mass Entry.
 - **View Alt Art** (Deck panel): for each card in the deck with more than one TCGplayer version,
-  a tile per version showing image, market price and how many you own or have in the mail, plus
+  a tile per version showing image, market price, "In collection: N · In the mail: M" (always
+  shown), and a header with totals for the deck, the collection (including copies with no version)
+  and in the mail. Each tile also has
   **+Table** (an "upgrade": a Table entry with a `pid`) and a **TCGplayer ↗** product link.
 - **Upgrades in the shopping list:** Deck + Table adds one line per upgrade, using the exact
   product (`{qty}-{pid}`). The quantity is the copies of the card in the deck (4 if it isn't in the
