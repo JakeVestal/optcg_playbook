@@ -280,6 +280,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <button class="secondary" style="margin-top:8px;" onclick="copyDeck()">Copy OPTCGSim</button>
       <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
         <button class="secondary" onclick="saveState()">Save State</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
         <button class="secondary" onclick="loadState()">Load State</button>
         <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
       </div>
@@ -294,6 +295,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
       <div style="margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;">
         <button class="secondary" onclick="saveCollection()">Save Collection</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
         <button class="secondary" onclick="reloadCollection()">Reload</button>
         <button class="secondary" onclick="openImport()">Import TCGplayer orders</button>
         <button class="secondary" onclick="openViewCollection()">View collection</button>
@@ -1364,6 +1366,35 @@ function closeModal() { document.getElementById('modal').classList.remove('open'
 
 const WORKER = "https://optcg-state.46jwnf9v56.workers.dev";
 
+// ---------- Password memory: asked once per tab, kept ONLY in this page's memory (never in
+// localStorage/sessionStorage/cookies: that storage is shared by every *.github.io page of the
+// account). It's forgotten when the tab is reloaded or closed, after 30 minutes without a save or
+// load, when the Worker rejects it, or when "Lock" is clicked.
+const PASSWORD_IDLE_MS = 30 * 60 * 1000;
+let rememberedPassword = '', passwordUsedAt = 0, passwordTimer = null;
+function getPassword() {
+  if (rememberedPassword && Date.now() - passwordUsedAt > PASSWORD_IDLE_MS) forgetPassword();
+  if (!rememberedPassword) {
+    const pw = prompt("Password:");
+    if (!pw) return '';
+    rememberedPassword = pw;
+  }
+  passwordUsedAt = Date.now();
+  clearTimeout(passwordTimer);
+  passwordTimer = setTimeout(forgetPassword, PASSWORD_IDLE_MS);
+  renderLock();
+  return rememberedPassword;
+}
+function forgetPassword() {
+  rememberedPassword = '';
+  passwordUsedAt = 0;
+  clearTimeout(passwordTimer);
+  renderLock();
+}
+function renderLock() {
+  document.querySelectorAll('.lock-btn').forEach(b => { b.style.display = rememberedPassword ? '' : 'none'; });
+}
+
 // ---------- Shared collection: ONE file, saved_states/collection.json, shared by the household.
 // It loads at page load, and only "Save Collection" writes it (Save/Load State never touch it).
 //
@@ -1697,12 +1728,12 @@ async function reloadCollection() {
 }
 
 async function saveCollection() {
-  const password = prompt("Password:");
+  const password = getPassword();
   if (!password) return;
   try {
     // Latest copy straight from GitHub through the Worker (the site's copy can lag a minute).
     let { res, data } = await workerCall({ action: "load", password, name: COLLECTION_NAME });
-    if (res.status === 401) { alert("Save failed: bad password"); return; }
+    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
     if (!res.ok && res.status !== 404) { alert("Save failed: " + (data.error || res.status)); return; }
     const raw = res.ok && data.state ? data.state : {};
     // A version-2 file that comes back without "version: 2" was saved by an outdated copy of this
@@ -1930,7 +1961,7 @@ async function workerCall(body) {
 }
 
 async function saveState() {
-  const password = prompt("Password:");
+  const password = getPassword();
   if (!password) return;
   const name = prompt("State name (letters, numbers, _ -):", "default");
   if (!name) return;
@@ -1938,7 +1969,7 @@ async function saveState() {
 
   try {
     const { res, data } = await workerCall({ action: "exists", password, name });
-    if (res.status === 401) { alert("Save failed: bad password"); return; }
+    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
     if (res.ok && data.exists && !confirm("A state named '" + name + "' already exists. Overwrite it?")) return;
   } catch (e) {
     // ignore check errors and proceed
@@ -1957,12 +1988,12 @@ async function saveState() {
 // Worker that has no "list" action, fall back to typing the name.
 let statePassword = '';   // held in memory only while the picker is open
 async function loadState() {
-  const password = prompt("Password:");
+  const password = getPassword();
   if (!password) return;
   let names = null;
   try {
     const { res, data } = await workerCall({ action: "list", password });
-    if (res.status === 401) { alert("Load failed: bad password"); return; }
+    if (res.status === 401) { forgetPassword(); alert("Load failed: bad password"); return; }
     if (res.ok && Array.isArray(data.names)) names = data.names.filter(n => typeof n === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(n));
   } catch (e) { /* fall back to typing the name */ }
   if (!names) {
@@ -1993,7 +2024,7 @@ async function loadNamedState(password, name) {
       currentStateName = data.name || name;
       applyState(data.state);
       alert("Loaded " + data.name);
-    } else alert("Load failed: " + (data.error || res.status));
+    } else { if (res.status === 401) forgetPassword(); alert("Load failed: " + (data.error || res.status)); }
   } catch (e) {
     alert("Load error: " + e.message);
   }

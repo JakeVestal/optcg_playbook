@@ -214,7 +214,10 @@ Everything else is a static file that the nightly job refreshes.
   cancelled or refunded line.
 - **Import TCGplayer orders:**
   - **The bookmarklet** (`tools/tcgplayer-import.js`, **local only**): it's installed by hand with
-    `python3 tools/build_bookmarklet.py`, and the site does not offer it. It runs on
+    `python3 tools/build_bookmarklet.py`, and the site does not offer it. That script copies the
+    bookmark to the clipboard and also writes a local `tools/install-bookmark.html` with a link to
+    drag onto the bookmarks bar. Dragging copies the code exactly, whereas pasting can fail in some
+    browsers, such as Opera. It runs on
     `store.tcgplayer.com/myaccount/orderhistory` while the user is logged in, and fetches every
     `?PageNumber=N` page itself. It reads only order date,
     shipping status, estimated delivery, and per item the product id, name, quantity and unit
@@ -275,6 +278,14 @@ Everything else is a static file that the nightly job refreshes.
   cost/power/counter filters, hideIn, sortKey, search. Saved states are files at `saved_states/<name>.json` in the public repo. An `owned` key in older
   state files is ignored. The archetype selection
   is deliberately not restored.
+- **Password memory** (`getPassword()`): the Worker password is asked for once per tab and kept
+  **only in page memory**. Never put it in localStorage, sessionStorage or cookies: that storage is
+  shared by every `*.github.io` page of the account. It's forgotten when:
+  - the tab is reloaded or closed;
+  - 30 minutes pass without a save or load (`PASSWORD_IDLE_MS`);
+  - the Worker answers 401;
+  - the user clicks **🔒 Lock**, which shows next to Save State and Save Collection while a
+    password is remembered.
 - **Loaded-state chip:** after a successful Load or Save State with any name except `default`, the
   Deck and Table headers show "State: <name>" (`currentStateName`, the sanitized name the Worker
   stores). Loading or saving `default` clears it. A failed load keeps the current name.
