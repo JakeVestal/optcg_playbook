@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://optcg-api.arjunbansal-ai.workers.dev https://en.onepiece-cardgame.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Rotation Exceptions</title>
+<style>
+:root { --bg:#0b1220; --panel:#121a2b; --panel-2:#1a2438; --text:#e8eef8; --muted:#8b9bb4; --gold:#f4a261; --green:#3fb950; --border:#2a3650; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0 auto; padding: 16px; max-width: 1200px; line-height: 1.5; }
+h1 { color: var(--gold); margin: 0 0 4px; font-size: 1.6em; }
+h2 { color: var(--green); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 28px 0 8px; font-size: 1.2em; }
+a { color: #7eb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.nav { margin: 6px 0 16px; color: var(--muted); font-size: 0.9em; }
+.nav a { margin-right: 10px; }
+.intro, .note { color: var(--muted); font-size: 0.9em; }
+.rule { display: inline-block; background: #1e3a2f; border: 1px solid var(--green); color: var(--green); border-radius: 12px; padding: 1px 10px; font-size: 0.85em; font-weight: 600; margin: 2px 0 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+.tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 0.8em; }
+.tile img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; display: block; background: #0b1220; cursor: pointer; }
+.tile .id { color: #7eb8ff; font-weight: 700; margin-top: 4px; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; }
+.modal.open { display: flex; }
+.modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Rotation Exceptions</h1>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a> <a href="rules.html">Rules</a></p>
+<p class="intro">Cards whose printed block icon has rotated out of Standard but which are still legal under Bandai's official
+  exceptions. Refreshed every night from the official
+  <a href="https://en.onepiece-cardgame.com/news/blockicon-card.html" target="_blank" rel="noopener">Overview of Cards Subject to Block Number Updates</a>.
+  On the Utility Cards page these cards show a green "→B" badge, and they're included in the Block filter when
+  "Include legal cards in rotated-out blocks" is on.</p>
+<div id="sections"><p class="note">Loading…</p></div>
+
+<div class="modal" id="modal" onclick="this.classList.remove('open')"><img id="modal-img" src="" alt=""></div>
+
+<script>
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location.href; } catch (e) {} }
+(async () => {
+  const root = document.getElementById('sections');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const fmt = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return ''; const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const ID = /^[A-Z]{1,4}\d{0,3}-\d{1,4}$/;
+  let data;
+  try {
+    const res = await fetch('data/block_exceptions.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    data = await res.json();
+  } catch (e) {
+    root.replaceChildren(el('p', 'note', 'The exceptions list could not be loaded right now.'));
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const sections = (Array.isArray(data.sections) ? data.sections : [])
+    .sort((a, b) => (b.block ? 1 : 0) - (a.block ? 1 : 0));   // sections that grant a block first
+  root.replaceChildren();
+  sections.forEach(sec => {
+    const cards = (Array.isArray(sec.cards) ? sec.cards : []).filter(id => ID.test(id));
+    if (!cards.length) return;
+    root.appendChild(el('h2', '', String(sec.title || '')));
+    const block = /^(X|\d{1,2})$/.test(String(sec.block)) ? String(sec.block) : '';
+    const until = /^\d{4}-\d{2}-\d{2}$/.test(sec.until || '') ? sec.until : '';
+    let rule;
+    if (!block) rule = 'For information: these printings already carry their updated block icon.';
+    else if (until && today > until) rule = `Expired on ${fmt(until)}: no longer legal as Block ${block}.`;
+    else rule = block === 'X'
+      ? `Counts as Block X: generally legal in Standard (${cards.length} card numbers)`
+      : `Counts as Block ${block} in Standard${until ? ' until ' + fmt(until) : ''} (${cards.length} cards)`;
+    root.appendChild(el('div', 'rule', rule));
+    if (sec.note) root.appendChild(el('p', 'note', String(sec.note)));
+    if (sec.updated) root.appendChild(el('p', 'note', `Official list updated ${fmt(sec.updated)}.`));
+    const grid = el('div', 'grid');
+    cards.forEach(id => {
+      const t = el('div', 'tile');
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = id;
+      img.src = `https://optcg-api.arjunbansal-ai.workers.dev/images/${id}`;
+      img.onerror = () => { img.onerror = null; img.src = `https://en.onepiece-cardgame.com/images/cardlist/card/${id}.png`; };
+      img.onclick = () => { document.getElementById('modal-img').src = img.src; document.getElementById('modal').classList.add('open'); };
+      t.appendChild(img);
+      t.appendChild(el('div', 'id', id));
+      t.appendChild(el('div', '', String((sec.names && sec.names[id]) || '')));
+      grid.appendChild(t);
+    });
+    root.appendChild(grid);
+  });
+  if (!root.children.length) root.appendChild(el('p', 'note', 'No exceptions are listed right now.'));
+})();
+</script>
+<script src="status-banner.js"></script>
+</body>
+</html>

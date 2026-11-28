@@ -3,6 +3,12 @@
 import json, csv, urllib.request, os, re, hashlib, subprocess, datetime, sys, time
 import html as html_lib
 from pathlib import Path
+from scraper_status import report, ScraperBroken
+
+FIX_CARDS = "Fix parse_official_page()/fetch_official() in scripts/update_cards.py."
+FIX_RULES = "Fix find_comprehensive_pdf_url()/update_rules() in scripts/update_cards.py."
+FIX_BLOCKS = "Fix parse_block_exceptions() in scripts/update_cards.py."
+FIX_OPTCGJSON = "Fix fetch_optcgjson() in scripts/update_cards.py."
 
 OUTPUT_URL = "https://raw.githubusercontent.com/hugoprudente/optcgjson/main/output/"
 SETS = ["AllSets"]  # or list individual sets if AllSets is too large
@@ -96,6 +102,8 @@ def find_comprehensive_pdf_url():
             url = "https://en.onepiece-cardgame.com" + url
         return url
     # Fallback to the known base
+    print("::warning title=Rules page changed::No rule_comprehensive.pdf link found on "
+          f"{RULES_PAGE}; trying the known PDF address instead. {FIX_RULES}")
     return "https://en.onepiece-cardgame.com/pdf/rule_comprehensive.pdf"
 
 def pdf_to_text(pdf_path):
@@ -168,13 +176,14 @@ p.rule {{ margin-left:18px; }}
 <body>
 <h1>One Piece TCG Comprehensive Rules</h1>
 <p class="note">Official rules text, displayed as stored from the Bandai Comprehensive Rules PDF. Formatting is for readability only; wording is unchanged.</p>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a> <a href="rotation.html">Rotation</a></p>
 {body}
 <div class="changelog">
 <strong>Rule changes log</strong><br>
 {log_escaped}
 </div>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a> <a href="rotation.html">Rotation</a></p>
+<script src="status-banner.js"></script>
 </body>
 </html>
 """
@@ -195,6 +204,10 @@ def update_rules():
             RULES_PDF.write_bytes(pdf_bytes)
         # Convert to text
         text = pdf_to_text(RULES_PDF)
+        numbered = len(re.findall(r"(?m)^\s*\d+-\d+-\d+\.", text))
+        if "comprehensive rules" not in text.lower() or numbered < 50:
+            raise ScraperBroken(f"the rules PDF no longer looks like the Comprehensive Rules "
+                                f"({numbered} numbered rules found); stored rules were NOT replaced")
         new_hash = hashlib.sha256(text.encode()).hexdigest()[:12]
         old_text = RULES_TXT.read_text(encoding="utf-8") if RULES_TXT.exists() else ""
         old_hash = hashlib.sha256(old_text.encode()).hexdigest()[:12] if old_text else "none"
@@ -211,7 +224,9 @@ def update_rules():
             generate_rules_html()
     except Exception as e:
         print(f"Rules update failed: {e}")
+        report("rules", False, f"rules update failed: {e}", broken=isinstance(e, ScraperBroken), fix_hint=FIX_RULES)
         return False
+    report("rules", True)
     return True
 
 BLOCK_PAGE = "https://en.onepiece-cardgame.com/news/blockicon-card.html"
@@ -244,11 +259,12 @@ def parse_block_exceptions(page):
         title = _clean(part.split("</h3>", 1)[0])
         rest = part.split("</h3>", 1)[1] if "</h3>" in part else ""
         rest = rest.split("RELATED PAGE", 1)[0]
-        ids = []
-        for cid in re.findall(r"freewords=([A-Za-z0-9-]+)", rest):
+        ids, names = [], {}
+        for cid, label in re.findall(r'freewords=([A-Za-z0-9-]+)[^>]*>(.*?)</a>', rest, re.S):
             cid = cid.upper()
             if re.fullmatch(r"[A-Z]{1,4}\d{0,3}-\d{1,4}", cid) and cid not in ids:
                 ids.append(cid)
+                names[cid] = _clean(label).replace(cid, "", 1).strip()[:80]
         if not ids:
             continue
         note = _clean(re.sub(r"</p>", " ", rest.split("<ul", 1)[0]))
@@ -262,7 +278,8 @@ def parse_block_exceptions(page):
                 block = CIRCLED.get(m.group(1), m.group(1))
         until = re.search(r"\bto\s+([A-Za-z]+\.? \d{1,2}, \d{4})", note)
         sections.append({"title": title, "note": note[:400], "updated": _iso(updated.group(1)) if updated else "",
-                         "block": block, "until": _iso(until.group(1)) if until else "", "cards": sorted(ids)})
+                         "block": block, "until": _iso(until.group(1)) if until else "", "cards": sorted(ids),
+                         "names": dict(sorted(names.items()))})
     cards = {}
     for sec in sections:
         for cid in sec["cards"]:
@@ -274,28 +291,45 @@ def parse_block_exceptions(page):
 def update_block_exceptions():
     """Refresh data/block_exceptions.json from the official page; log changes in the rules log."""
     try:
-        data = parse_block_exceptions(http_get(BLOCK_PAGE))
+        page = http_get(BLOCK_PAGE)
     except Exception as e:
-        print(f"Block exceptions update failed: {e}")
+        report("block_exceptions", False, f"could not download {BLOCK_PAGE}: {e}", fix_hint=FIX_BLOCKS)
         return False
-    if not data["cards"]:
-        print("ERROR: no block exceptions found on the official page; keeping the old file")
+    data = parse_block_exceptions(page)
+    # Prefer our card list's names (the official page has the odd typo); fall back to the page's.
+    try:
+        with open(CARDS_CSV, newline="", encoding="utf-8") as f:
+            csv_names = {r["id"]: r["name"] for r in csv.DictReader(f) if "_" not in r["id"]}
+        for sec in data["sections"]:
+            sec["names"] = {cid: csv_names.get(cid) or nm for cid, nm in sec["names"].items()}
+    except Exception:
+        pass
+    granting = [s for s in data["sections"] if s["block"]]
+    if not data["sections"] or not granting or not data["cards"]:
+        report("block_exceptions", False,
+               f"the page loaded but no exception lists were found ({len(data['sections'])} sections with card links, "
+               f"{len(granting)} that grant a block). Keeping the previous data/block_exceptions.json.",
+               broken=True, fix_hint=FIX_BLOCKS)
         return False
-    old = {}
+    if any(s["block"] != "X" and not s["until"] for s in granting):
+        print("::warning title=Block exceptions::a Block Number section has no 'to <date>' end date; check the parser")
+    old_full = {}
     if BLOCK_JSON.exists():
         try:
-            old = json.loads(BLOCK_JSON.read_text(encoding="utf-8")).get("cards", {})
+            old_full = json.loads(BLOCK_JSON.read_text(encoding="utf-8"))
         except Exception:
-            old = {}
+            old_full = {}
+    old = old_full.get("cards", {})
     new = data["cards"]
-    if new == old and BLOCK_JSON.exists():
+    report("block_exceptions", True)
+    if data == old_full:
         print(f"Block exceptions unchanged ({len(new)} cards)")
         return True
     BLOCK_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     added = sorted(set(new) - set(old))
     removed = sorted(set(old) - set(new))
     changed = sorted(k for k in set(new) & set(old) if new[k] != old[k])
-    if old:
+    if old and (added or removed or changed):
         now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         parts = [f"+{', '.join(f'{k} (B{new[k]['block']})' for k in added)}" if added else "",
                  f"-{', '.join(removed)}" if removed else "",
@@ -393,11 +427,13 @@ def fetch_official():
     """Scrape every series on the official English card list. Returns {id: card}."""
     index = http_get(OFFICIAL_CARDLIST)
     select = re.search(r'<select[^>]*name="series".*?</select>', index, re.S)
-    series = sorted(set(re.findall(r'<option value="(\d+)"', select.group(0) if select else index)))
+    if not select:
+        raise ScraperBroken('the card list page no longer has the <select name="series"> menu')
+    series = sorted(set(re.findall(r'<option value="(\d+)"', select.group(0))))
     print(f"Official: {len(series)} series")
     if not series:
-        raise RuntimeError("no series found on official card list page")
-    cards, failed = {}, []
+        raise ScraperBroken("the series menu on the card list page has no options")
+    cards, failed, empty = {}, [], []
     for sid in series:
         try:
             page = http_get(f"{OFFICIAL_CARDLIST}?series={sid}")
@@ -406,14 +442,32 @@ def fetch_official():
                 cards.setdefault(c["id"], c)
                 n += 1
             if n == 0:
-                failed.append(sid)
+                empty.append(sid)
         except Exception as e:
             print(f"  series {sid}: failed ({e})")
             failed.append(sid)
         time.sleep(1)  # be polite to the official site
+    if empty and (len(empty) == len(series) or len(empty) > max(2, len(series) * 0.2)):
+        raise ScraperBroken(f"{len(empty)} of {len(series)} series pages loaded but contained no cards "
+                            f'(no <dl class="modalCol"> blocks)')
+    if empty:
+        print(f"::warning title=Empty card series::{len(empty)} series pages had no cards: {empty} "
+              "(fine for a brand-new set; if it persists, check the parser)")
     if failed:
         # A partially-scraped list is not "complete"; let main() decide to fall back.
-        raise RuntimeError(f"{len(failed)} series failed or were empty: {failed}")
+        raise RuntimeError(f"{len(failed)} series could not be downloaded: {failed}")
+    # Field sanity: if the HTML changed, cards still "parse" but with empty fields.
+    def share(test):
+        return sum(1 for c in cards.values() if test(c)) / max(1, len(cards))
+    problems = [f"{label}: {share(t):.0%} of cards" for label, t in [
+        ("no category", lambda c: c["category"] not in ("LEADER", "CHARACTER", "EVENT", "STAGE")),
+        ("no name", lambda c: not c["name"]),
+        ("no color", lambda c: not c["colors"]),
+        ("no block icon", lambda c: not c["blockIcon"]),
+        ("no type", lambda c: not c["types"]),
+    ] if share(t) > 0.03]
+    if problems:
+        raise ScraperBroken("card fields no longer parse correctly (" + "; ".join(problems) + ")")
     print(f"Official: {len(cards)} cards")
     return cards
 
@@ -445,6 +499,8 @@ def fetch_optcgjson():
                 raw.extend(fetch_set(s)["data"]["cards"])
             except Exception as e:
                 print(f"  set {s}: skipped ({e})")
+    if not raw:
+        raise ScraperBroken("optcgjson returned no cards (AllSets and the per-set files had none in data.cards)")
     cards = {}
     for c in raw:
         cid = c.get("id") or c.get("number")
@@ -477,6 +533,7 @@ def main():
         # Supplement: some cards (mostly P- promos) exist only in the community dataset.
         # Only *base* ids are merged; alt-art suffixes (_p/_r) are numbered differently
         # upstream and would create duplicates.
+        report("cards", True)
         try:
             extra = {cid: c for cid, c in fetch_optcgjson().items()
                      if "_" not in cid and cid not in by_id}
@@ -484,11 +541,19 @@ def main():
                 c["source"] = "optcgjson"
             by_id.update(extra)
             print(f"Supplemented {len(extra)} base cards from optcgjson")
+            report("optcgjson", True)
         except Exception as e:
             print(f"optcgjson supplement skipped ({e})")
+            report("optcgjson", False, f"promo supplement failed: {e}", broken=isinstance(e, ScraperBroken), fix_hint=FIX_OPTCGJSON)
     except Exception as e:
         print(f"Official card list failed ({e}); falling back to optcgjson")
-        by_id, source = fetch_optcgjson(), "optcgjson"
+        report("cards", False, f"official card list could not be read: {e}. Using the community data (optcgjson) instead.",
+               broken=isinstance(e, ScraperBroken), fix_hint=FIX_CARDS)
+        try:
+            by_id, source = fetch_optcgjson(), "optcgjson"
+        except Exception as e2:
+            report("optcgjson", False, f"fallback also failed: {e2}", broken=isinstance(e2, ScraperBroken), fix_hint=FIX_OPTCGJSON)
+            by_id, source = {}, "none"
         for c in by_id.values():
             c["source"] = "optcgjson"
 
@@ -499,11 +564,15 @@ def main():
             old_rows = {r["id"]: r for r in csv.DictReader(f)}
     if not by_id:
         print("ERROR: fetched 0 cards; refusing to overwrite data/cards.csv")
+        update_block_exceptions()
         update_rules()
         return 1
     if old_rows and len(by_id) < len(old_rows) * MIN_KEEP_RATIO:
         print(f"ERROR: fetched {len(by_id)} cards vs {len(old_rows)} existing "
               f"(< {MIN_KEEP_RATIO:.0%}); refusing to overwrite data/cards.csv")
+        report("cards", False, f"only {len(by_id)} cards found vs {len(old_rows)} in the current CSV; CSV not replaced",
+               broken=source == "official", fix_hint=FIX_CARDS)
+        update_block_exceptions()
         update_rules()
         return 1
 

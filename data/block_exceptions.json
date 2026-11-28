@@ -48,7 +48,49 @@
         "OP17-118",
         "OP18-031",
         "OP18-065"
-      ]
+      ],
+      "names": {
+        "EB01-006": "Tony Tony.Chopper",
+        "EB02-061": "Monkey.D.Luffy",
+        "EB03-061": "Uta",
+        "EB04-044": "Koby",
+        "EB05-014": "Shirahoshi",
+        "OP01-016": "Nami",
+        "OP01-120": "Shanks",
+        "OP02-013": "Portgas.D.Ace",
+        "OP03-122": "Sogeking",
+        "OP04-083": "Sabo",
+        "OP05-069": "Trafalgar Law",
+        "OP05-074": "Eustass\"Captain\"Kid",
+        "OP05-119": "Monkey.D.Luffy",
+        "OP06-118": "Roronoa Zoro",
+        "OP06-119": "Sanji",
+        "OP07-051": "Boa Hancock",
+        "OP08-118": "Silvers Rayleigh",
+        "OP09-004": "Shanks",
+        "OP09-051": "Buggy",
+        "OP09-093": "Marshall.D.Teach",
+        "OP09-118": "Gol.D.Roger",
+        "OP09-119": "Monkey.D.Luffy",
+        "OP10-119": "Trafalgar Law",
+        "OP11-118": "Monkey.D.Luffy",
+        "OP12-118": "Jewelry Bonney",
+        "OP13-118": "Monkey.D.Luffy",
+        "OP13-119": "Portgas.D.Ace",
+        "OP13-120": "Sabo",
+        "OP14-119": "Dracule Mihawk",
+        "OP15-118": "Enel",
+        "OP16-063": "Kuzan",
+        "OP16-065": "Sakazuki",
+        "OP16-073": "Borsalino",
+        "OP17-005": "Edward.Newgate",
+        "OP17-022": "Shanks",
+        "OP17-062": "Kaido",
+        "OP17-112": "Charlotte Linlin",
+        "OP17-118": "Rocks.D.Xebec",
+        "OP18-031": "Nico Robin",
+        "OP18-065": "Saint Gunko"
+      }
     },
     {
       "title": "Cards Eligible for Use Under Block Number ④",
@@ -72,7 +114,24 @@
         "ST01-011",
         "ST02-007",
         "ST06-008"
-      ]
+      ],
+      "names": {
+        "OP01-039": "Killer",
+        "OP01-055": "You Can Be My Samurai!!",
+        "OP02-005": "Curly.Dadan",
+        "OP02-068": "Gum-Gum Rain",
+        "OP03-008": "Buggy",
+        "OP03-044": "Kaya",
+        "OP03-048": "Nojiko",
+        "OP03-072": "Gum-Gum Jet Gatling",
+        "OP03-097": "Six King Pistol",
+        "OP04-016": "Bad Manners Kick Course",
+        "OP04-077": "Ideo",
+        "OP04-096": "Corrida Coliseum",
+        "ST01-011": "Brook",
+        "ST02-007": "Jewelry Bonney",
+        "ST06-008": "Hina"
+      }
     },
     {
       "title": "Updated Block Number and cards that have been reprinted",
@@ -84,7 +143,12 @@
         "EB04-061",
         "OP01-016",
         "OP04-016"
-      ]
+      ],
+      "names": {
+        "EB04-061": "Monkey.D.Luffy",
+        "OP01-016": "Nami",
+        "OP04-016": "Bad Manners Kick Course"
+      }
     }
   ],
   "cards": {

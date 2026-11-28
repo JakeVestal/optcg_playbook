@@ -132,6 +132,7 @@ button.secondary { background: #2a3650; }
 .imp-head { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .imp-head input { accent-color: #3fb950; }
 .imp-line { padding: 2px 0 2px 24px; }
+.warn-box { background: #3a1214; border: 2px solid #f85149; color: #ffdcd7; border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: 0.9em; }
 
 /* Cost / Power / Counter filter dropdowns next to the sort buttons */
 .dd { position: relative; display: inline-flex; }
@@ -189,6 +190,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <a href="playbooks/brook.html">Brook</a> ·
   <a href="playbooks/franky.html">Franky</a> ·
   <a href="playbooks/karoo.html">Karoo</a> ·
+  <a href="rotation.html">Rotation</a> ·
   <a href="rules.html">Rules</a> ·
   <a href="https://github.com/JakeVestal/optcg_playbook" target="_blank">GitHub</a>
 </p>
@@ -203,6 +205,12 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button onclick="toggleBlock(this,'5')">5</button>
   <button onclick="toggleBlock(this,'X')">X</button>
   <button class="secondary" onclick="clearBlocks()">All Blocks</button>
+</div>
+
+<div class="toolbar" id="exception-filter" style="margin-top:-4px;">
+  <button id="exc-toggle" class="active" onclick="toggleIncludeExceptions()"
+    title="On: cards from rotated-out blocks that Bandai still allows (official exceptions) also match the Block filter. Off: the Block filter is strict.">Include legal cards in rotated-out blocks</button>
+  <a href="rotation.html" class="meta">see the list</a>
 </div>
 
 <div class="toolbar" id="color-filter">
@@ -437,6 +445,9 @@ let activeCats = new Set();
 let activeTags = new Set();
 let activeTypes = new Set();
 let sortKey = '';
+// On: official rotation exceptions count toward the Block filter (e.g. ST02-007 shows as Block 4).
+// Off: strict, only the block icons actually printed on a card's printings count.
+let includeExceptions = true;
 
 async function load() {
   const res = await fetch('data/cards.csv');
@@ -589,7 +600,10 @@ function filterContext() {
 function passesFilters(c, ignore = null, ctx = filterContext()) {
   const { search, counts } = ctx;
   if (setAside.has(c.id)) return false;
-  if (activeBlocks.size && !(c.blocks || [c.blockIcon]).some(b => activeBlocks.has(b))) return false;
+  if (activeBlocks.size) {
+    const blocks = includeExceptions ? (c.blocks || [c.blockIcon]) : (c.printedBlocks || c.blocks || [c.blockIcon]);
+    if (!blocks.some(b => activeBlocks.has(b))) return false;
+  }
   const colors = (c.colors || '').split('|');
   if (activeColors.size && !colors.some(col => activeColors.has(col))) return false;
   if (activeCats.size && !activeCats.has((c.category || '').toUpperCase())) return false;
@@ -630,6 +644,12 @@ function afterListChange(id) {
   const mainId = mainIdByBase[baseId(id)];
   const el = mainId && document.querySelector(`#cards .card[data-id="${mainId}"] .inlist`);
   if (el) el.innerHTML = indicatorHTML(mainId, listCounts());
+}
+
+function toggleIncludeExceptions() {
+  includeExceptions = !includeExceptions;
+  document.getElementById('exc-toggle').classList.toggle('active', includeExceptions);
+  render(); refreshTypesList();
 }
 
 function toggleHide(btn, list) {
@@ -1745,7 +1765,8 @@ async function previewImport(payload) {
   const known = new Set(importedOrders);
   const seen = new Set();
   const fresh = [];
-  let already = 0;
+  let already = 0, unreadable = 0;
+  if (payload.v !== 1) alert('This import came from a different version of the OPTCG import bookmark. It may not be read correctly; reinstall the bookmark from tools/ on Jacob\'s computer.');
   payload.orders.forEach(o => {
     if (!o || typeof o.k !== 'string' || !/^[0-9a-f]{8,64}$/.test(o.k) || seen.has(o.k)) return;
     seen.add(o.k);
@@ -1757,6 +1778,7 @@ async function previewImport(payload) {
       const [pid, qtyRaw, priceRaw, name] = it;
       const qty = Math.floor(Number(qtyRaw));
       if (!(qty > 0)) return;
+      if (!Number(pid)) { unreadable++; skipped.push({ qty, name: String(name || 'Unknown item').slice(0, 120), unreadable: true }); return; }
       const v = tcgByPid.get(Number(pid));
       if (!v || !VALID_ID.test(v.num)) { skipped.push({ qty, name: String(name || 'Unknown item').slice(0, 120) }); return; }
       const price = priceRaw == null ? NaN : Number(priceRaw);
@@ -1766,28 +1788,31 @@ async function previewImport(payload) {
     fresh.push({ k: o.k, date, est, status: String(o.s || '').replace(/:$/, '').slice(0, 60), lines, skipped });
   });
   fresh.sort((a, b) => b.date.localeCompare(a.date));
-  importDraft = { fresh, already };
+  importDraft = { fresh, already, unreadable };
   renderImportPreview();
 }
 
 function renderImportPreview() {
   const el = document.getElementById('import-preview');
   if (!importDraft) { el.innerHTML = ''; return; }
-  const { fresh, already } = importDraft;
+  const { fresh, already, unreadable } = importDraft;
+  const warn = unreadable
+    ? `<div class="warn-box">🛑 ${unreadable} item${unreadable > 1 ? 's' : ''} had no product id. TCGplayer's Order History page has probably changed and the
+       OPTCG import bookmark needs to be rewritten (tools/tcgplayer-import.js). Those items are skipped below.</div>` : '';
   const cards = fresh.reduce((s, o) => s + o.lines.reduce((t, l) => t + l.qty, 0), 0);
   const paid = fresh.reduce((s, o) => s + o.lines.reduce((t, l) => t + (l.price != null ? l.price * l.qty : 0), 0), 0);
   if (!fresh.length) {
-    el.innerHTML = `<p class="shop-total">Nothing new to import.</p><p class="meta">${already} order${already === 1 ? ' was' : 's were'} already imported earlier.</p>`;
+    el.innerHTML = warn + `<p class="shop-total">Nothing new to import.</p><p class="meta">${already} order${already === 1 ? ' was' : 's were'} already imported earlier.</p>`;
     return;
   }
-  el.innerHTML = `<p class="shop-total">${fresh.length} new order${fresh.length > 1 ? 's' : ''} · ${cards} cards · ${money(paid)} paid</p>
+  el.innerHTML = warn + `<p class="shop-total">${fresh.length} new order${fresh.length > 1 ? 's' : ''} · ${cards} cards · ${money(paid)} paid</p>
     <p class="meta">${already ? `${already} order${already > 1 ? 's' : ''} already imported earlier ${already > 1 ? 'are' : 'is'} skipped. ` : ''}
     Everything goes to <strong>In the mail</strong>. Check cards off there as the envelopes arrive.</p>` +
     fresh.map((o, i) => `<div class="imp-order">
       <div class="imp-head">
         <span><strong>${esc(fmtDate(o.date) || 'Unknown date')}</strong>${o.est ? ` · est. ${esc(fmtDate(o.est))}` : ''}${o.status ? ` · ${esc(o.status)}` : ''}</span></div>` +
       o.lines.map(l => `<div class="imp-line">${l.qty}x ${esc(l.id)} ${esc(versionName(l.id, l.pid))} · ${money(l.price)}${l.qty > 1 && l.price != null ? ` each (${money(l.price * l.qty)})` : ''}</div>`).join('') +
-      o.skipped.map(s => `<div class="imp-line meta">skipped: ${s.qty}x ${esc(s.name)} (not a One Piece single we know)</div>`).join('') +
+      o.skipped.map(s => `<div class="imp-line meta">skipped: ${s.qty}x ${esc(s.name)} (${s.unreadable ? 'the bookmark could not read its product id' : 'not a One Piece single we know'})</div>`).join('') +
       `</div>`).join('') +
     `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
       <button class="active" onclick="confirmImport()">Add ${fresh.length} order${fresh.length > 1 ? 's' : ''} to the collection</button>
@@ -1826,6 +1851,7 @@ function collectState() {
     powerFilter: [...rangeSel.power],
     counterFilter: [...rangeSel.counter],
     hideIn: [...hideIn],
+    includeExceptions,
     sortKey,
     search: document.getElementById('search')?.value || ''
   };
@@ -1845,6 +1871,7 @@ function applyState(s) {
   rangeSel.power = new Set(s.powerFilter || []);
   rangeSel.counter = new Set(s.counterFilter || []);
   hideIn = new Set(s.hideIn || []);
+  includeExceptions = s.includeExceptions !== false;   // on unless a state explicitly turns it off
   // intentionally do not restore activeTypes — types list is rebuilt from other filters
   activeTypes = new Set();
   sortKey = s.sortKey || '';
@@ -1860,6 +1887,8 @@ function applyState(s) {
   document.querySelectorAll('#cat-filter button:not(.secondary)').forEach(b => b.classList.toggle('active', isActive(b, activeCats)));
   document.querySelectorAll('#tag-filter button:not(.secondary)').forEach(b => b.classList.toggle('active', isActive(b, activeTags)));
   document.querySelectorAll('#hide-filter button').forEach(b => b.classList.toggle('active', isActive(b, hideIn)));
+  const exc = document.getElementById('exc-toggle');
+  if (exc) exc.classList.toggle('active', includeExceptions);
 
   render();
   refreshTypesList();
@@ -1987,5 +2016,6 @@ async function loadDefaultState() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
+<script src="status-banner.js"></script>
 </body>
 </html>

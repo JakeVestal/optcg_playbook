@@ -1,0 +1,12 @@
+{
+  "scrapers": {
+    "block_exceptions": {
+      "name": "Official block-number exceptions page",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-28",
+      "lastOk": "2026-11-28"
+    }
+  }
+}

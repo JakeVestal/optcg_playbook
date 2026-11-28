@@ -33,6 +33,8 @@ Everything else is a static file that the nightly job refreshes.
 |---|---|
 | `index.html` | Utility Cards tool (the main page). Loads `data/cards.csv` at runtime. |
 | `playbooks/{bonney,zoro,brook,franky,karoo}.html` | The five Leader playbooks, one page each. |
+| `rotation.html` | Reference page: official rotation exceptions (cards from rotated-out blocks that are still legal), rendered from `data/block_exceptions.json`. |
+| `status-banner.js` | Loaded by `index.html`, `rotation.html` and `rules.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
 | `rules.html` | **Generated** by `scripts/update_cards.py`. Do not hand-edit it; edit the generator. |
 | `data/tcgplayer.json` | TCGplayer products and market prices per card number, built nightly by `scripts/update_prices.py` from tcgcsv.com. |
 | `scripts/update_prices.py` | Nightly price sync: tcgcsv.com category 68 (One Piece), all groups, products + prices. |
@@ -46,6 +48,8 @@ Everything else is a static file that the nightly job refreshes.
 | `saved_states/collection.json` | The shared household collection: owned cards per version, imported TCGplayer purchases, and imported order keys. It's the single source of truth, written only by "Save Collection". |
 | `tools/` (**git-ignored, local only**) | `tcgplayer-import.js` (the "OPTCG import" bookmarklet) and `build_bookmarklet.py` (it copies the bookmark to the clipboard). These are never committed or served; see §9. |
 | `saved_states/<name>.json` | Other saved states, written through the Worker (each save is a commit to `main`). |
+| `scripts/scraper_status.py` | Shared health reporting for every scraper (`report()`, `ScraperBroken`). It writes `data/scraper-status.json` plus GitHub `::error` annotations and the run summary. |
+| `data/scraper-status.json` | Health of each scraper (`ok` / `failed` / `broken`, since, last OK). It changes only when a status changes. |
 | `scripts/update_cards.py` | Nightly updater: cards, then rules, then `rules.html`. |
 | `.github/workflows/update-cards.yml` | Runs the updater daily at 06:00 UTC (and on manual dispatch), then commits. |
 | `scripts/apply-latest-patch.sh`, `patch-record.txt` | Local dev helper: applies `optcg-NNN-*.patch` files from `~/Downloads` and records them. |
@@ -126,6 +130,12 @@ Everything else is a static file that the nightly job refreshes.
   - Category: multi-select.
   - Tags: multi-select, **AND** (the card must have every selected tag).
   - Archetypes panel (card `types`): OR.
+- **"Include legal cards in rotated-out blocks"** (a toggle under the Block row; saved in states;
+  `default.json` turns it on; states without the key count as on):
+  - **On:** official rotation exceptions count toward the Block filter, using `card.blocks`.
+  - **Off:** strict. Only block icons printed on the card's printings count, using
+    `card.printedBlocks`. A card with a printing that carries a newer icon (e.g. OP05-004 "B1/2")
+    still matches Block 2.
 - **Cost / Power / Counter dropdowns** (▾ next to each sort button): multi-select checkboxes,
   OR within one property and AND with every other filter. Counts work like the Archetypes panel.
   The options run from 0 to the **max value in the CSV** (cost in steps of 1, power and counter in
@@ -285,7 +295,7 @@ Everything else is a static file that the nightly job refreshes.
 - Card ids, names and effects mentioned in a playbook must match `data/cards.csv`. Check them
   against the CSV and do not rely on memory, because OPTCG cards change often.
 - Rules claims must agree with `data/rules/comprehensive_rules.txt`.
-- Keep the nav bar consistent on every page: Utility Cards, all the other playbooks, and Rules. Each page leaves out its own link. When you add
+- Keep the nav bar consistent on every page: Utility Cards, all the other playbooks, Rotation and Rules. Each page leaves out its own link. When you add
   a playbook, update the nav in **every** page **and** in the `rules.html` template inside
   `update_cards.py`.
 
@@ -366,4 +376,40 @@ bookmarklet**. Every rule below protects that path.
    - it commits only the listed data paths;
    - fetched data is only parsed, never executed.
 7. **No secrets live in the repo.** The Worker's secrets live only in Cloudflare.
+
+## 10. Scraper monitoring (every parser that depends on someone else's page structure)
+
+- **Nightly scrapers** report through `scripts/scraper_status.py`:
+  - `cards`: official card list (series menu, card blocks, field sanity: more than 3% of cards
+    missing category, name, color, block or type means broken);
+  - `optcgjson`: the promo supplement;
+  - `rules`: the PDF link and a text sanity check (needs "Comprehensive Rules" and at least 50
+    numbered rules);
+  - `block_exceptions`: needs sections with card links and at least one section that grants a
+    block;
+  - `prices`: needs tcgcsv groups and products with a card `Number`.
+- **Broken vs failed:**
+  - `broken`: the source was reachable but its structure changed, so the scraper must be
+    rewritten. The message names the function to fix.
+  - `failed`: couldn't update, usually the network.
+
+  Either way the **last good data is kept**.
+- **Where a failure shows:**
+  - red `::error` annotations on the Actions run (and in GitHub's failure e-mail);
+  - a 🛑 section in the run summary;
+  - the "Scraper health" step's table, which runs every night and fails the job if anything isn't
+    `ok`;
+  - the site's red banner (`status-banner.js`). A `broken` state is shown at once; a `failed` one
+    after it has lasted more than a day.
+- **The bookmarklet** (local `tools/tcgplayer-import.js`) checks TCGplayer's page itself:
+  - not logged in → asks the user to log in;
+  - no `.orderWrap` blocks, no readable order numbers, or no readable product ids or prices → a
+    red "TCGplayer's page has changed" box saying nothing was imported and the bookmark must be
+    rewritten;
+  - some items unreadable → a yellow warning.
+
+  The site's import preview also flags items without a product id. After editing the bookmarklet,
+  it has to be reinstalled (`python3 tools/build_bookmarklet.py`).
+- **Adding a new scraper:** call `report(name, ok, message, broken=..., fix_hint=...)` and add
+  its name to `NAMES` in `scraper_status.py`.
 

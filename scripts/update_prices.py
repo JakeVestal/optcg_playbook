@@ -19,6 +19,9 @@ Mass Entry line: "{qty}-{productId}"
 """
 import json, re, sys, time, urllib.request, urllib.error
 from pathlib import Path
+from scraper_status import report
+
+FIX = "Fix scripts/update_prices.py (tcgcsv.com JSON format)."
 
 BASE = "https://tcgcsv.com"
 CATEGORY = 68  # One Piece Card Game
@@ -83,16 +86,26 @@ def write(updated, cards):
 
 
 def main():
+    try:
+        return run()
+    except Exception as e:
+        report("prices", False, f"price sync crashed: {e}", fix_hint=FIX)
+        return 1
+
+
+def run():
     existing = load_existing()
     updated = get("/last-updated.txt", as_json=False).strip()
     if existing and existing.get("updated") == updated:
         print(f"tcgcsv unchanged since {updated}; nothing to do")
+        report("prices", True)
         return 0
 
     groups = (get(f"/tcgplayer/{CATEGORY}/groups") or {}).get("results") or []
     print(f"tcgcsv: {len(groups)} One Piece groups (data as of {updated})")
     if not groups:
-        print("ERROR: no groups returned")
+        report("prices", False, "tcgcsv returned no One Piece groups (category 68); the feed format may have changed",
+               broken=True, fix_hint=FIX)
         return 1
 
     cards, failed, n_products = {}, [], 0
@@ -122,7 +135,11 @@ def main():
             n_products += 1
 
     if len(failed) > len(groups) * MAX_FAILED_GROUPS:
-        print(f"ERROR: {len(failed)}/{len(groups)} groups failed; not writing {OUT}")
+        report("prices", False, f"{len(failed)} of {len(groups)} groups could not be downloaded; prices not updated", fix_hint=FIX)
+        return 1
+    if n_products == 0 and len(failed) < len(groups):
+        report("prices", False, "groups downloaded but no product had a card 'Number' in extendedData; "
+               "the feed format may have changed. Prices not updated.", broken=True, fix_hint=FIX)
         return 1
     if failed and existing:
         # Keep the previous products of groups that failed today, rather than dropping them.
@@ -139,14 +156,18 @@ def main():
     n_products = sum(len(prods) for prods in cards.values())
     old_n = sum(len(v) for v in (existing or {}).get("cards", {}).values())
     if old_n and n_products < old_n * MIN_KEEP_RATIO:
-        print(f"ERROR: {n_products} products vs {old_n} before; not writing {OUT}")
+        report("prices", False, f"only {n_products} products found vs {old_n} before; prices not updated", fix_hint=FIX)
         return 1
     for prods in cards.values():
         prods.sort(key=lambda x: x[0])
 
     write(updated, cards)
     print(f"Wrote {n_products} products for {len(cards)} card numbers to {OUT}")
-    return 1 if failed else 0
+    if failed:
+        report("prices", False, f"{len(failed)} groups failed today; kept their previous prices", fix_hint=FIX)
+        return 1
+    report("prices", True)
+    return 0
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/rules/ rules.html
+          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/scraper-status.json data/rules/ rules.html
           if git diff --staged --quiet; then
             echo "No changes"
           else
@@ -50,6 +50,28 @@ jobs:
             done
             if [ "$pushed" != 1 ]; then echo "push failed after 3 attempts"; exit 1; fi
           fi
+      - name: Scraper health
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          data = json.load(open("data/scraper-status.json")).get("scrapers", {})
+          icon = {"ok": "✅", "failed": "⚠️", "broken": "🛑"}
+          lines = ["## Scraper health", "", "| | Source | Status | Since | Last OK |", "|---|---|---|---|---|"]
+          bad = []
+          for key, e in data.items():
+              lines.append(f"| {icon.get(e['state'], '?')} | {e['name']} | {e['state']}{(': ' + e['message']) if e['message'] else ''} | {e['since']} | {e['lastOk'] or 'never'} |")
+              if e["state"] != "ok":
+                  bad.append(e)
+          if any(e["state"] == "broken" for e in bad):
+              lines += ["", "### 🛑 A source page changed its structure: the scraper must be rewritten.",
+                        "The site keeps showing the last good data and displays a warning banner until this is fixed."]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          for e in bad:
+              print(f"::error title={'SCRAPER BROKEN' if e['state'] == 'broken' else 'Scraper failed'}: {e['name']}::{e['message']} {e['fix']}")
+          raise SystemExit(1 if bad else 0)
+          PY
       - name: Fail if an update step failed
         if: steps.update.outcome == 'failure' || steps.prices.outcome == 'failure'
         run: |
