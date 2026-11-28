@@ -60,6 +60,14 @@
     {
       "id": "OP17-032",
       "qty": 4
+    },
+    {
+      "id": "OP05-030",
+      "qty": 4
+    },
+    {
+      "id": "ST02-007",
+      "qty": 3
     }
   ],
   "table": [],
@@ -81,6 +89,7 @@
   "powerFilter": [],
   "counterFilter": [],
   "hideIn": [],
+  "includeExceptions": true,
   "sortKey": "",
-  "search": ""
+  "search": "bonney"
 }
