@@ -363,6 +363,16 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 </div>
 
+<div class="modal" id="state-modal" onclick="closeStatePicker()" style="overflow-y:auto; align-items:flex-start; padding-top:60px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:420px; width:92%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; color:var(--gold);">Load a saved state</h3>
+      <button onclick="closeStatePicker()">Cancel</button>
+    </div>
+    <div id="state-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+</div>
+
 <div class="modal" id="view-modal" onclick="closeViewCollection()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:1100px; width:94%;" onclick="event.stopPropagation()">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1943,11 +1953,39 @@ async function saveState() {
   }
 }
 
+// Load State: after the password, show the list of saved states to pick from. With an older
+// Worker that has no "list" action, fall back to typing the name.
+let statePassword = '';   // held in memory only while the picker is open
 async function loadState() {
   const password = prompt("Password:");
   if (!password) return;
-  const name = prompt("State name to load:", "default");
-  if (!name) return;
+  let names = null;
+  try {
+    const { res, data } = await workerCall({ action: "list", password });
+    if (res.status === 401) { alert("Load failed: bad password"); return; }
+    if (res.ok && Array.isArray(data.names)) names = data.names.filter(n => typeof n === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(n));
+  } catch (e) { /* fall back to typing the name */ }
+  if (!names) {
+    const name = prompt("State name to load:", "default");
+    if (name) await loadNamedState(password, name);
+    return;
+  }
+  if (!names.length) { alert("There are no saved states yet."); return; }
+  statePassword = password;
+  const list = document.getElementById('state-list');
+  list.replaceChildren();
+  names.forEach(n => {
+    const b = document.createElement('button');
+    b.textContent = n + (n === currentStateName ? '  (loaded now)' : '');
+    b.className = n === currentStateName ? 'active' : '';
+    b.addEventListener('click', async () => { const pw = statePassword; closeStatePicker(); await loadNamedState(pw, n); });
+    list.appendChild(b);
+  });
+  document.getElementById('state-modal').classList.add('open');
+}
+function closeStatePicker() { statePassword = ''; document.getElementById('state-modal').classList.remove('open'); }
+
+async function loadNamedState(password, name) {
   if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is the shared collection, not a saved state. It loads automatically.'); return; }
   try {
     const { res, data } = await workerCall({ action: "load", password, name });

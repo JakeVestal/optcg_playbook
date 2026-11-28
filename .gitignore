@@ -3,4 +3,6 @@
 *.csv.tmp
 # The TCGplayer import bookmarklet runs inside the logged-in TCGplayer session: keep it local only.
 /tools/
+# Cloudflare Worker source: copied into the Cloudflare dashboard by hand; kept local only.
+/worker/
 __pycache__/

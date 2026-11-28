@@ -38,7 +38,7 @@ Everything else is a static file that the nightly job refreshes.
 | `rules.html` | **Generated** by `scripts/update_cards.py`. Do not hand-edit it; edit the generator. |
 | `data/tcgplayer.json` | TCGplayer products and market prices per card number, built nightly by `scripts/update_prices.py` from tcgcsv.com. |
 | `scripts/update_prices.py` | Nightly price sync: tcgcsv.com category 68 (One Piece), all groups, products + prices. |
-| `worker/optcg-state.js` | Source of the Cloudflare Worker behind Save/Load State. It is deployed by hand in the Cloudflare dashboard; the repo copy is the reference. |
+| `worker/optcg-state.js` (**git-ignored, local only**) | Source of the Cloudflare Worker behind Save/Load State and Save Collection. It is pasted into the Cloudflare dashboard by hand. It is kept on the owner's computer (back it up with `tools/`) and is no longer on GitHub; older versions remain in git history. |
 | `data/cards.csv` | **Source of truth for all card data.** |
 | `data/rules/comprehensive_rules.{pdf,txt}` | **Source of truth for the official rules.** |
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
@@ -268,7 +268,10 @@ Everything else is a static file that the nightly job refreshes.
   codes, with the standard version unless alt arts are picked.
 - **Save/Load State:** password-protected, through the Worker
   `optcg-state.46jwnf9v56.workers.dev`. Every call is a POST with
-  `{action: save|load|exists, password, name, state?}` (see `worker/optcg-state.js`). State holds: setAside, deck, table, blocks, colors, cats, tags,
+  `{action: save|load|exists|list, password, name?, state?}` (see `worker/optcg-state.js`).
+  **Load State** asks for the password, then shows a picker of the saved states (`list` returns the
+  names of the files in `saved_states/`, without `collection`). With an older Worker that has no
+  `list` action, it falls back to typing the name. State holds: setAside, deck, table, blocks, colors, cats, tags,
   cost/power/counter filters, hideIn, sortKey, search. Saved states are files at `saved_states/<name>.json` in the public repo. An `owned` key in older
   state files is ignored. The archetype selection
   is deliberately not restored.
@@ -362,7 +365,7 @@ bookmarklet**. Every rule below protects that path.
 4. **The Content-Security-Policy `<meta>` in `index.html`** limits scripts to this site, network
    requests to this site and the Worker, and images to the three listed hosts. Add a host there if
    you add one. A frame-buster stops the page from running inside another site's frame.
-5. **The Worker** (`worker/optcg-state.js`):
+5. **The Worker** (`worker/optcg-state.js`, local only):
    - it is password-protected (constant-time compare, a 1 s delay on a wrong password, no password
      in URLs);
    - it writes only `saved_states/<sanitized-name>.json`;
