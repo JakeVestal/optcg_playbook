@@ -7,6 +7,38 @@
       "fix": "",
       "since": "2026-11-28",
       "lastOk": "2026-11-28"
+    },
+    "cards": {
+      "name": "Official card list (en.onepiece-cardgame.com/cardlist)",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-28",
+      "lastOk": "2026-11-28"
+    },
+    "optcgjson": {
+      "name": "Community card data (optcgjson, promo supplement)",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-28",
+      "lastOk": "2026-11-28"
+    },
+    "rules": {
+      "name": "Official Comprehensive Rules PDF",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-28",
+      "lastOk": "2026-11-28"
+    },
+    "prices": {
+      "name": "TCGplayer prices (tcgcsv.com)",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-28",
+      "lastOk": "2026-11-28"
     }
   }
 }
