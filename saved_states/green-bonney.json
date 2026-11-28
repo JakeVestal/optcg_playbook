@@ -10,10 +10,6 @@
       "qty": 3
     },
     {
-      "id": "OP09-032",
-      "qty": 4
-    },
-    {
       "id": "EB01-015",
       "qty": 4
     },
@@ -82,9 +78,7 @@
   ],
   "activeTags": [],
   "costFilter": [],
-  "powerFilter": [
-    "1000"
-  ],
+  "powerFilter": [],
   "counterFilter": [],
   "hideIn": [],
   "sortKey": "",
