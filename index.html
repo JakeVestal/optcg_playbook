@@ -164,6 +164,8 @@ button.secondary { background: #2a3650; }
 .list-row .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row button { padding: 1px 6px; font-size: 0.85em; border-radius: 8px; }
 .leader-row { color: var(--gold); font-weight: 600; }
+.state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap; }
+.state-chip:empty { display: none; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
 .pick-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .shop-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 0.78em; position: relative; }
@@ -272,7 +274,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="set-aside-list" style="font-size:0.85em;color:var(--muted);">Click × on a card to set it aside.</div>
     </div>
     <div class="panel" style="margin-top:12px;" id="deck-panel">
-      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span></h3>
+      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
       <div id="deck-warnings" class="warnings"></div>
       <div id="deck-list" style="font-size:0.8em;"></div>
       <button class="secondary" style="margin-top:8px;" onclick="copyDeck()">Copy OPTCGSim</button>
@@ -283,7 +285,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       </div>
     </div>
     <div class="panel" style="margin-top:12px;" id="table-panel">
-      <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span></h3>
+      <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <span class="state-chip" id="table-state"></span></h3>
       <div id="table-list"></div>
     </div>
     <div class="panel" style="margin-top:12px;" id="owned-panel">
@@ -445,6 +447,16 @@ let activeCats = new Set();
 let activeTags = new Set();
 let activeTypes = new Set();
 let sortKey = '';
+// Name of the saved state currently loaded ("default" at page load). Shown on the Deck and Table
+// panels unless it's "default".
+let currentStateName = 'default';
+function renderStateName() {
+  const label = currentStateName && currentStateName.toLowerCase() !== 'default' ? 'State: ' + currentStateName : '';
+  ['deck-state', 'table-state'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = label; el.title = label ? `Loaded saved state "${currentStateName}"` : ''; }
+  });
+}
 // On: official rotation exceptions count toward the Block filter (e.g. ST02-007 shows as Block 4).
 // Off: strict, only the block icons actually printed on a card's printings count.
 let includeExceptions = true;
@@ -748,6 +760,7 @@ function render() {
   renderTable();
   renderOwned();
   renderIncoming();
+  renderStateName();
   // types list updated only from refreshTypesList()
 }
 
@@ -1923,7 +1936,7 @@ async function saveState() {
 
   try {
     const { res, data } = await workerCall({ action: "save", password, name, state: collectState() });
-    if (res.ok) alert("Saved as " + data.name);
+    if (res.ok) { currentStateName = data.name || name; renderStateName(); alert("Saved as " + data.name); }
     else alert("Save failed: " + (data.error || res.status));
   } catch (e) {
     alert("Save error: " + e.message);
@@ -1939,6 +1952,7 @@ async function loadState() {
   try {
     const { res, data } = await workerCall({ action: "load", password, name });
     if (res.ok) {
+      currentStateName = data.name || name;
       applyState(data.state);
       alert("Loaded " + data.name);
     } else alert("Load failed: " + (data.error || res.status));

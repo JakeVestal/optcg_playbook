@@ -272,6 +272,9 @@ Everything else is a static file that the nightly job refreshes.
   cost/power/counter filters, hideIn, sortKey, search. Saved states are files at `saved_states/<name>.json` in the public repo. An `owned` key in older
   state files is ignored. The archetype selection
   is deliberately not restored.
+- **Loaded-state chip:** after a successful Load or Save State with any name except `default`, the
+  Deck and Table headers show "State: <name>" (`currentStateName`, the sanitized name the Worker
+  stores). Loading or saving `default` clears it. A failed load keeps the current name.
 - **Default state:** on load, the page fetches `saved_states/default.json` from
   the same origin and applies it before the first render.
 - **Image modal:** click a thumbnail to enlarge it.
