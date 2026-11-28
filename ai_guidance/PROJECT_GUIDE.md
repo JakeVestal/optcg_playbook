@@ -40,6 +40,7 @@ Everything else is a static file that the nightly job refreshes.
 | `data/cards.csv` | **Source of truth for all card data.** |
 | `data/rules/comprehensive_rules.{pdf,txt}` | **Source of truth for the official rules.** |
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
+| `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
 | `saved_states/default.json` | Default Utility Cards filter/deck state, auto-loaded on page open. |
 | `saved_states/collection.json` | The shared household collection: owned cards per version, imported TCGplayer purchases, and imported order keys. It's the single source of truth, written only by "Save Collection". |
@@ -109,6 +110,18 @@ Everything else is a static file that the nightly job refreshes.
     (`card.blocks`), because legality follows the icon printed on the copy you play and reprints
     can carry a newer icon. For example, OP05-004 is Block 1 but its reprints are Block 2. The
     badge shows every icon (e.g. "B1/2").
+  - **Official rotation exceptions** come from `data/block_exceptions.json`. The nightly job reads
+    https://en.onepiece-cardgame.com/news/blockicon-card.html, where each `<h3>` section has a
+    list of `?freewords=<card>` links:
+    - "Cards Generally Permitted in Standard Regulation" (Super Parallel card numbers) count as
+      Block **X**;
+    - "Cards Eligible for Use Under Block Number ④" count as Block **4** until the "to <date>" in
+      the section text (currently 2029-03-31). ST02-007 Searcher Bonney is one of these.
+
+    While an exception hasn't expired, its block is added to `card.blocks` (`card.printedBlocks`
+    keeps the printed icons). The card shows "B1 →B4" and a green "Rotation exception" note
+    linking to the official list. Informational sections, such as "reprinted with an updated
+    number", don't change anything, because the printings already carry the new icon.
   - Color: multi-select, OR (a card matches if any of its colors is selected).
   - Category: multi-select.
   - Tags: multi-select, **AND** (the card must have every selected tag).
@@ -294,7 +307,10 @@ Everything else is a static file that the nightly job refreshes.
    For a group that fails, yesterday's products for that group are kept.
    tcgcsv blocks browser (CORS) requests and asks not to be called from user-facing apps, so the
    page only ever reads `data/tcgplayer.json`. Keep the pause between requests (about 180 per run).
-6. Rule changes are logged in `rule-changes-log.txt`. Card changes are logged in
+6. Block exceptions: `update_block_exceptions()` keeps the old file if the page fails or lists
+   no cards, and logs added, removed or changed exceptions in `rule-changes-log.txt`, so they show
+   on the Rules page.
+7. Rule changes are logged in `rule-changes-log.txt`. Card changes are logged in
    `card-changes-log.txt`.
 
 ## 8. Working conventions

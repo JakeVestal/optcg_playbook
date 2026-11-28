@@ -38,7 +38,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/rules/ rules.html
+          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/rules/ rules.html
           if git diff --staged --quiet; then
             echo "No changes"
           else

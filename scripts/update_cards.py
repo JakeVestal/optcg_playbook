@@ -214,6 +214,98 @@ def update_rules():
         return False
     return True
 
+BLOCK_PAGE = "https://en.onepiece-cardgame.com/news/blockicon-card.html"
+BLOCK_JSON = Path("data/block_exceptions.json")
+CIRCLED = {c: str(i) for i, c in enumerate("①②③④⑤⑥⑦⑧⑨⑩", 1)}
+MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july",
+                                      "august", "september", "october", "november", "december"], 1)}
+
+
+def _iso(text):
+    """'March 31, 2029' -> '2029-03-31' ('' if it doesn't parse)."""
+    m = re.match(r"([A-Za-z]+)\.?\s+(\d{1,2}),\s*(\d{4})", text or "")
+    if not m or m.group(1).lower() not in MONTHS:
+        return ""
+    return f"{int(m.group(3)):04d}-{MONTHS[m.group(1).lower()]:02d}-{int(m.group(2)):02d}"
+
+
+def parse_block_exceptions(page):
+    """Parse Bandai's "Overview of Cards Subject to Block Number Updates" page.
+
+    Each section is an <h3> heading, a description, a list of card links (?freewords=OP01-039)
+    and an "Updated as of ..." line. Sections that grant a block:
+      "Cards Generally Permitted in Standard Regulation"  -> block "X" (Super Parallel numbers)
+      "Cards Eligible for Use Under Block Number ④"        -> block "4", legal "... to <date>"
+    Other sections (e.g. reprinted with an updated number) are informational.
+    """
+    sections = []
+    parts = re.split(r"<h3[^>]*>", page)[1:]
+    for part in parts:
+        title = _clean(part.split("</h3>", 1)[0])
+        rest = part.split("</h3>", 1)[1] if "</h3>" in part else ""
+        rest = rest.split("RELATED PAGE", 1)[0]
+        ids = []
+        for cid in re.findall(r"freewords=([A-Za-z0-9-]+)", rest):
+            cid = cid.upper()
+            if re.fullmatch(r"[A-Z]{1,4}\d{0,3}-\d{1,4}", cid) and cid not in ids:
+                ids.append(cid)
+        if not ids:
+            continue
+        note = _clean(re.sub(r"</p>", " ", rest.split("<ul", 1)[0]))
+        updated = re.search(r"Updated as of\s+([A-Za-z]+\.? \d{1,2}, \d{4})", _clean(rest))
+        block = None
+        if re.search(r"generally permitted in standard", title, re.I):
+            block = "X"
+        else:
+            m = re.search(r"Block Number\s*([①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2})", title)
+            if m:
+                block = CIRCLED.get(m.group(1), m.group(1))
+        until = re.search(r"\bto\s+([A-Za-z]+\.? \d{1,2}, \d{4})", note)
+        sections.append({"title": title, "note": note[:400], "updated": _iso(updated.group(1)) if updated else "",
+                         "block": block, "until": _iso(until.group(1)) if until else "", "cards": sorted(ids)})
+    cards = {}
+    for sec in sections:
+        for cid in sec["cards"]:
+            if sec["block"]:
+                cards[cid] = {"block": sec["block"], "until": sec["until"], "section": sec["title"]}
+    return {"source": BLOCK_PAGE, "sections": sections, "cards": dict(sorted(cards.items()))}
+
+
+def update_block_exceptions():
+    """Refresh data/block_exceptions.json from the official page; log changes in the rules log."""
+    try:
+        data = parse_block_exceptions(http_get(BLOCK_PAGE))
+    except Exception as e:
+        print(f"Block exceptions update failed: {e}")
+        return False
+    if not data["cards"]:
+        print("ERROR: no block exceptions found on the official page; keeping the old file")
+        return False
+    old = {}
+    if BLOCK_JSON.exists():
+        try:
+            old = json.loads(BLOCK_JSON.read_text(encoding="utf-8")).get("cards", {})
+        except Exception:
+            old = {}
+    new = data["cards"]
+    if new == old and BLOCK_JSON.exists():
+        print(f"Block exceptions unchanged ({len(new)} cards)")
+        return True
+    BLOCK_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    added = sorted(set(new) - set(old))
+    removed = sorted(set(old) - set(new))
+    changed = sorted(k for k in set(new) & set(old) if new[k] != old[k])
+    if old:
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        parts = [f"+{', '.join(f'{k} (B{new[k]['block']})' for k in added)}" if added else "",
+                 f"-{', '.join(removed)}" if removed else "",
+                 f"~{', '.join(f'{k} (B{new[k]['block']})' for k in changed)}" if changed else ""]
+        with open(RULES_LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{now}] Block number exceptions updated: {' '.join(p for p in parts if p)} url={BLOCK_PAGE}\n")
+    print(f"Wrote {len(new)} block exceptions to {BLOCK_JSON}")
+    return True
+
+
 OFFICIAL_BASE = "https://en.onepiece-cardgame.com"
 OFFICIAL_CARDLIST = OFFICIAL_BASE + "/cardlist/"
 UA = {"User-Agent": "Mozilla/5.0 (compatible; optcg-playbook-bot/1.0; nightly card list sync)"}
@@ -429,9 +521,10 @@ def main():
     print(f"Wrote {len(by_id)} cards to data/cards.csv (source: {source})")
     log_card_changes(old_rows, new_rows)
 
+    blocks_ok = update_block_exceptions()
     rules_ok = update_rules()
     # Falling back to the community source still counts as a failure worth noticing.
-    return 0 if (rules_ok and source == "official") else 1
+    return 0 if (rules_ok and blocks_ok and source == "official") else 1
 
 
 CARDS_CSV = Path("data/cards.csv")

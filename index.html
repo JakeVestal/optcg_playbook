@@ -86,6 +86,9 @@ button.secondary { background: #2a3650; }
   font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 6px;
 }
 .meta { color: var(--muted); font-size: 0.8em; }
+.block-badge.exc { background: #3fb950; }
+.exc-note { font-size: 0.75em; color: #3fb950; margin-top: 2px; }
+.exc-note a { color: #3fb950; text-decoration: underline; }
 .badges { margin-top: 4px; }
 .badge {
   display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 0.65em;
@@ -459,6 +462,7 @@ async function load() {
     const base = c.id.replace(/_[pr]\d+$/, '');
     c.blocks = [...new Set((variants[base] || [c]).map(v => v.blockIcon).filter(Boolean))].sort();
   });
+  await applyBlockExceptions();
   cardIndex = new Map(allCards.map(c => [c.id, c]));
   window.cardVariants = variants;
   mainIdByBase = Object.fromEntries(allCards.map(c => [baseId(c.id), c.id]));
@@ -499,6 +503,38 @@ function parseCSV(text) {
   row.push(field.trim());
   if (row.some(f => f !== '')) rows.push(row);
   return rows;
+}
+
+// Official rotation exceptions (data/block_exceptions.json, refreshed nightly from Bandai's
+// "Overview of Cards Subject to Block Number Updates"): e.g. ST02-007 is Block 1 but is treated
+// as Block 4 in Standard until 2029-03-31; Super Parallel card numbers count as Block X.
+// Until it expires, the exception block is added to the card's blocks for the Block filter.
+const BLOCK_EXCEPTIONS_URL = 'https://en.onepiece-cardgame.com/news/blockicon-card.html';
+async function applyBlockExceptions() {
+  let data = {};
+  try {
+    const res = await fetch('data/block_exceptions.json', { cache: 'no-cache' });
+    if (res.ok) data = await res.json();
+  } catch (e) { console.warn('block exceptions load failed', e); }
+  const ex = data && data.cards && typeof data.cards === 'object' ? data.cards : {};
+  const today = isoToday();
+  allCards.forEach(c => {
+    const e = Object.prototype.hasOwnProperty.call(ex, baseId(c.id)) ? ex[baseId(c.id)] : null;
+    if (!e || !/^(X|\d{1,2})$/.test(String(e.block))) return;
+    const until = ISO_DATE.test(e.until || '') ? e.until : '';
+    if (until && today > until) return;   // expired
+    c.printedBlocks = c.blocks;
+    c.blockException = { block: String(e.block), until };
+    if (!c.blocks.includes(c.blockException.block)) c.blocks = [...c.blocks, c.blockException.block].sort();
+  });
+}
+function exceptionNote(c) {
+  const e = c.blockException;
+  if (!e) return '';
+  const what = e.block === 'X'
+    ? 'Super Parallel card number: generally legal in Standard (counts as Block X)'
+    : `treated as Block ${e.block} in Standard${e.until ? ' until ' + fmtDate(e.until) : ''}`;
+  return `<div class="exc-note">⟳ Rotation exception: ${esc(what)} · <a href="${BLOCK_EXCEPTIONS_URL}" target="_blank" rel="noopener">official list</a></div>`;
 }
 
 // HTML-escape text before putting it in innerHTML (card text contains <Slash>, <Strike>, quotes, etc.)
@@ -669,7 +705,7 @@ function render() {
           <div>
             <span class="card-id">${esc(c.id)}</span>
             <span class="card-name">${esc(c.name)}</span>
-            <span class="block-badge" title="Block icon(s) across all printings">B${esc((c.blocks && c.blocks.length ? c.blocks : [c.blockIcon || '?']).join('/'))}</span>
+            <span class="block-badge" title="Block icon(s) printed on this card's printings">B${esc(((c.printedBlocks || c.blocks) && (c.printedBlocks || c.blocks).length ? (c.printedBlocks || c.blocks) : [c.blockIcon || '?']).join('/'))}</span>${c.blockException ? `<span class="block-badge exc" title="Official rotation exception">→B${esc(c.blockException.block)}</span>` : ''}
           </div>
           <div class="card-actions">
             <button onclick="this.closest('.card').classList.toggle('minimized')">−</button>
@@ -680,6 +716,7 @@ function render() {
           </div>
         </div>
         <div class="meta">${esc(c.category)} · ${esc(c.cost || '—')}c · ${esc(c.power || '—')} · ${c.counterValue ? '+' + esc(c.counterValue) : '—'} · ${esc(c.colors)}</div>
+        ${exceptionNote(c)}
         <div class="inlist">${indicatorHTML(c.id, counts)}</div>
         <div class="badges">${tags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>
         <div class="card-text">${esc(c.effect)}${c.trigger ? `<div style="margin-top:4px;color:var(--gold);">${esc(c.trigger)}</div>` : ''}</div>

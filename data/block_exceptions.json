@@ -1,0 +1,367 @@
+{
+  "source": "https://en.onepiece-cardgame.com/news/blockicon-card.html",
+  "sections": [
+    {
+      "title": "Cards Generally Permitted in Standard Regulation",
+      "note": "Super Parallel Rare cards from past products, as well as cards that share the same card number, will generally remain legal for use in Standard Regulation regardless of whether they have been reprinted. Starting from April 2026, newly released Super Parallel Rare cards and cards with the same card number will be introduced with the Block Number “X”, and—like previous Super Parallel Rares—will gene",
+      "updated": "2026-11-20",
+      "block": "X",
+      "until": "",
+      "cards": [
+        "EB01-006",
+        "EB02-061",
+        "EB03-061",
+        "EB04-044",
+        "EB05-014",
+        "OP01-016",
+        "OP01-120",
+        "OP02-013",
+        "OP03-122",
+        "OP04-083",
+        "OP05-069",
+        "OP05-074",
+        "OP05-119",
+        "OP06-118",
+        "OP06-119",
+        "OP07-051",
+        "OP08-118",
+        "OP09-004",
+        "OP09-051",
+        "OP09-093",
+        "OP09-118",
+        "OP09-119",
+        "OP10-119",
+        "OP11-118",
+        "OP12-118",
+        "OP13-118",
+        "OP13-119",
+        "OP13-120",
+        "OP14-119",
+        "OP15-118",
+        "OP16-063",
+        "OP16-065",
+        "OP16-073",
+        "OP17-005",
+        "OP17-022",
+        "OP17-062",
+        "OP17-112",
+        "OP17-118",
+        "OP18-031",
+        "OP18-065"
+      ]
+    },
+    {
+      "title": "Cards Eligible for Use Under Block Number ④",
+      "note": "Regardless of reprints, these cards will be treated as belonging to the specified Block Number. They will be legal for use in the Standard Regulation from April 1, 2026, to March 31, 2029.",
+      "updated": "2025-07-23",
+      "block": "4",
+      "until": "2029-03-31",
+      "cards": [
+        "OP01-039",
+        "OP01-055",
+        "OP02-005",
+        "OP02-068",
+        "OP03-008",
+        "OP03-044",
+        "OP03-048",
+        "OP03-072",
+        "OP03-097",
+        "OP04-016",
+        "OP04-077",
+        "OP04-096",
+        "ST01-011",
+        "ST02-007",
+        "ST06-008"
+      ]
+    },
+    {
+      "title": "Updated Block Number and cards that have been reprinted",
+      "note": "",
+      "updated": "2026-08-21",
+      "block": null,
+      "until": "",
+      "cards": [
+        "EB04-061",
+        "OP01-016",
+        "OP04-016"
+      ]
+    }
+  ],
+  "cards": {
+    "EB01-006": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "EB02-061": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "EB03-061": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "EB04-044": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "EB05-014": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP01-016": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP01-039": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP01-055": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP01-120": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP02-005": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP02-013": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP02-068": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-008": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-044": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-048": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-072": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-097": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP03-122": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP04-016": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP04-077": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP04-083": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP04-096": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "OP05-069": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP05-074": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP05-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP06-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP06-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP07-051": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP08-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP09-004": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP09-051": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP09-093": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP09-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP09-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP10-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP11-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP12-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP13-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP13-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP13-120": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP14-119": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP15-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP16-063": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP16-065": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP16-073": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP17-005": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP17-022": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP17-062": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP17-112": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP17-118": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP18-031": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "OP18-065": {
+      "block": "X",
+      "until": "",
+      "section": "Cards Generally Permitted in Standard Regulation"
+    },
+    "ST01-011": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "ST02-007": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    },
+    "ST06-008": {
+      "block": "4",
+      "until": "2029-03-31",
+      "section": "Cards Eligible for Use Under Block Number ④"
+    }
+  }
+}
