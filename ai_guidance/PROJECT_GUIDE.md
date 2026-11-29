@@ -45,6 +45,8 @@ Everything else is a static file that the nightly job refreshes.
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
 | `data/market_value.csv` | Nightly total market value of the collection and of each saved deck (feeds the graph). |
 | `scripts/market_value.py` | Nightly market value calculation. |
+| `scripts/art_fingerprints.py` | Nightly art grouping of TCGplayer printings by image (keypoint matching), see §13. |
+| `data/art_groups.json`, `data/art_pairs.json`, `data/art_fingerprints.json` | Art groups per card number, plus their caches (§13). |
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
 | `saved_states/default.json` | Default Utility Cards filter/deck state, auto-loaded on page open. |
 | `saved_states/collection.json` | The shared household collection: owned cards per version, imported TCGplayer purchases, and imported order keys. It's the single source of truth, written only by "Save Collection". |
@@ -162,16 +164,27 @@ Everything else is a static file that the nightly job refreshes.
 - **Sort:** by cost, power or counter (descending), or Default.
 - **Alternate arts of a card** (`cardArts()`), shown by the "Alts ×N" popup (`viewCardArts()`) and
   the hover strip on the card image (`altsHover()`):
-  - **Source:** TCGplayer's versions, each with its nightly market price, used whenever TCGplayer
-    lists special printings.
-  - **What's shown:** the standard version (`defaultVersion()`), then special printings by price.
-    A special printing is a name with a qualifier such as "(Alternate Art)", "(Manga)", "(SP)",
-    "(Gift Collection 2023)" or "[Winner]".
-  - **What's hidden:** reprints, deck reprints, Pirate Foil and same-art printings from other sets
-    (`SAME_ART`, or no qualifier besides a collector number).
-  - **Fallback:** cards with no TCGplayer special printings show the official card list's `_pN`
-    images, without prices. Official `_pN` numbers can't be matched to TCGplayer products.
-  - **Redraw:** the card list is drawn again once the TCGplayer data loads, so the counts use it.
+  - **Rule:** one tile per distinct **picture**, made for someone who just wants to see which
+    pictures exist and what the cheapest one costs. Reprints and special editions of the same
+    picture (Winner, Tournament, Celebration, Anniversary, stamps, "EN" marks, full-art framing)
+    are folded in.
+  - **Each tile shows:** the cleanest printing's image (standard, then a plain reprint, then a style
+    printing, then a special edition); the cheapest market price among all printings of that
+    picture ("cheapest" when there are several); and a quiet "+N other printings" line, with the
+    full list (names, sets, prices) on mouse-over.
+  - **Labels:** "Standard"; the style of the picture ("Alternate Art", "Manga", "Parallel", "SP"…);
+    "Commemorative" when the picture only exists as special editions. `COMMEMORATIVE` and `STYLE`
+    in index.html are display-only name patterns: grouping itself is by image.
+  - **The version picker (+Own)** still lists every printing, because the collection records the
+    exact printing.
+  - **Groups** come from `data/art_groups.json` (§13). The standard art (the group containing
+    `defaultVersion()`) is first; the rest are sorted by price.
+  - **Printings without a usable image** on TCGplayer are only counted ("N more printings without a
+    picture"), with the list on mouse-over.
+  - **Completeness note:** if the official list has more `_pN` printings than TCGplayer has
+    distinct alternate arts, the popup says so.
+  - **Fallback:** no groups → the old name-based filter; not on TCGplayer → the official card
+    list's images, without prices.
 - **Card actions** (each card in the main list):
   - `−` minimizes the card text.
   - `×` sets the card aside, moving it to the "Set Aside" panel. Clicking it there restores it.
@@ -481,6 +494,11 @@ bookmarklet**. Every rule below protects that path.
 - **Market value** (`priceOf()`, `stdPrice()`): a recorded version is priced at its own TCGplayer
   market price; a card without a version at the standard version (`defaultVersion()`). The
   Collection box shows the collection's total; the Deck box shows the deck's (standard versions).
+- **The Deck box also breaks that value down** (`deckBreakdown()`, all at standard-version prices,
+  so the three add up to the total):
+  - **Owned (from collection):** allocated copies.
+  - **In the mail:** this deck's cards on their way, capped at what the deck still needs.
+  - **Still to buy ≈** value − owned − in the mail: roughly what the shopping list would cost.
 - **Collection table** (hand-built, no library): the columns are image, Qty, MktVal (one card),
   Card Name (the version), Card Number, Color, MktVal_tot (MktVal × Qty), and an unlabeled column
   of + / − / ↩ buttons.
@@ -530,4 +548,77 @@ bookmarklet**. Every rule below protects that path.
 - **Merge:** per deck, this page's change wins if it changed that deck's allocation; otherwise the
   other copy's. A collection file saved by an older page (no `allocations` key) keeps the existing
   allocations.
+
+## 13. Art grouping (scripts/art_fingerprints.py, nightly)
+
+- **Why images:** TCGplayer names can't tell same-art reprints from new arts. For example, Nami
+  OP01-016's ST-31 printing is a different drawing, while Bonney ST02-007's "Winner" promo is the
+  same drawing on a tinted background.
+- **Method:** OpenCV **ORB keypoint matching** on the illustration area of each 400px TCGplayer
+  image (`ART_BOX`). Left out: the frame's top band, the counter strip and the text box.
+  TCGplayer's "SAMPLE" watermark band (`SAMPLE_BAND`) is masked, because those shared elements
+  made different arts look alike.
+  - Keypoints are matched between two printings, and RANSAC fits one upright move + zoom that
+    most matches agree on (`estimateAffinePartial2D`). Each pair stores
+    `[agreeing matches, zoom, rotation]`.
+  - **Same picture** when either:
+    - there are at least `STRONG_INLIERS` (40) agreeing matches, whatever the transform. Every such
+      pair with odd geometry was the same picture: tilted product photos (Winner Pack Vol. 1, up
+      to 24°), Box Toppers (the drawing at half size), a close-up crop; or
+    - there are `MIN_INLIERS` (20) to 39 agreeing matches **and** a clean transform: rotation
+      within `MAX_ROTATION` (3°) and zoom within `ZOOM_RANGE` (0.55–1.8). At these counts, odd
+      geometry is coincidence.
+  - **Always separate:** **Manga** versions (a reused figure on a manga background, its own style
+    and price). The check is name-based: an edge is never drawn between a printing named "Manga"
+    and one that isn't.
+  - Only printings of the same card number are compared; groups are single-linkage.
+  - Whole-image hashes (dHash, edge hashes) and an edge-correlation check after alignment were
+    tried and rejected: recolours, stamps and full-art framing beat the hashes, and the
+    correlation scored "similar pose" as high as "same drawing".
+- **Rule:** same illustration = same art, including recolours, tinted "Winner" backgrounds, silver
+  or monochrome "Anniversary" treatments, black-and-white "Parallel" versions, stamps, full art and
+  Celebration / Championship packs.
+- **How it was calibrated:** aligned overlays. Warp one image onto the other with the fitted
+  transform and view them as a red/cyan overlay; the same drawing lines up everywhere.
+  - An earlier rule, "at least 85 matches", was set from hand labels made by eye, and two of those
+    labels were wrong. LittleOars ST22-013's B&W Parallel looked like a different composition but
+    overlays exactly. As a result the 85 rule split many Winner / Tournament / Celebration
+    variants into separate tiles.
+  - Spot checks: Nami OP01-016, Bonney ST02-007, Robin OP18-031, Law ST03-008, Luffy P-001,
+    Shirahoshi OP03-116, Okiku OP01-035, plus ~70 sampled pairs across the whole score range.
+- **Caches** (commit them; the first full run takes ~15 minutes, nightly runs take seconds):
+  - `data/art_pairs.json`: `[matches, zoom, rotation]` per compared pair. Each pair is computed
+    once, so changing the thresholds needs no recompute (older plain-number entries are recomputed).
+  - `data/art_fingerprints.json`: a small hash per product, used to spot TCGplayer's placeholder
+    picture (the same hash on 5 or more card numbers). Products with no image (TCGplayer answers
+    403) or a placeholder are stored as `missing:<date>` / `placeholder:<date>`, are re-checked
+    every 7 days, and fold in automatically once a real image appears.
+- **The nightly job** installs pinned `numpy==2.5.5` and `opencv-python-headless==5.1.0.95`. It
+  reports through `scraper_status` as `art`.
+- **Re-verifying after a change:** render contact sheets (one row per group) for heavily
+  reprinted cards, plus aligned overlays for pairs near the thresholds, and look at them.
+
+## 14. Changes box and "Save changes"
+
+- **The Changes box** (`#changes-box`) is a full-width box above the three columns. It lists
+  everything unsaved, as a **diff against the last load or save** rather than a running history,
+  so an undone edit disappears from it.
+  - **Collection** (vs `collectionBase`): owned +/− per card and version; "Arrived" / "Back to In
+    the mail" / "Removed"; unsaved TCGplayer imports; deck allocation updates.
+  - **State "name"** (vs `stateBase`): Deck +/− per card and copies taken from the collection;
+    Table and Set Aside additions and removals; which filters changed.
+  - **Not counted as changes:** search text and sort order.
+- **When `stateBase` is set** (`markStateSaved()`): after the default state is applied at page
+  load, after Load State, and after Save State.
+- **`renderChanges()`** runs through `scheduleChanges()`, which is called by `render()`,
+  `collectionChanged()` and each panel's render function.
+- **"Save changes"** (`saveAllChanges()`, one remembered password):
+  1. If the state changed, save it under `currentStateName`. If that's `default`, confirm first,
+     because the default state loads for everyone.
+  2. Record its deck allocations (`recordAllocations`), which also saves the collection.
+  3. Save the collection if it's still dirty.
+- **Leaving the page** warns when the collection or the state has unsaved changes.
+- **Individual save buttons:** "Save State" (Deck box) and "Save Collection" (Collection box) only
+  appear while their part has unsaved changes. Save State's name prompt suggests the loaded
+  state's name.
 

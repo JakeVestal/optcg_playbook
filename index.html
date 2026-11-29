@@ -84,6 +84,23 @@ a:hover { text-decoration: underline; }
 .help-link { font-size: 0.74em; color: var(--muted); text-decoration: underline; margin-left: 4px; }
 .mv-line { font-size: 0.8em; color: var(--gold); font-weight: 600; margin: 2px 0 4px; }
 .mv-line:empty { display: none; }
+/* Changes box (unsaved changes + Save changes) */
+.changes-box { margin-top: 4px; max-height: none; overflow: visible; border-color: #d29922; }
+.changes-box.clean { border-color: var(--border); padding: 8px 12px; }
+.changes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.changes-head h3 { margin: 0; }
+.changes-box.clean .changes-head h3 { color: #3fb950; font-size: 0.85em; }
+.save-all { font-size: 1em; font-weight: 700; padding: 8px 22px; border-radius: 18px; background: #1e3a2f; border-color: #3fb950; color: #3fb950; }
+.save-all:hover { background: #24503d; }
+.save-all:disabled { display: none; }
+.changes-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; margin-top: 8px; }
+.changes-cols:empty { display: none; }
+.changes-sec h4 { margin: 0 0 4px; font-size: 0.82em; color: #7eb8ff; }
+.changes-sec ul { margin: 0; padding-left: 18px; font-size: 0.8em; line-height: 1.5; }
+.changes-sec .add { color: #3fb950; }
+.changes-sec .del { color: #f85149; }
+.mv-line .mv-sub { font-weight: 500; color: var(--muted); font-size: 0.95em; }
+.mv-line .mv-buy { color: var(--gold); font-weight: 600; }
 .own-thumb { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; flex-shrink: 0; border: 1px solid var(--border); }
 /* hover preview for Set Aside / Deck / In the mail / Table entries */
 /* main card list: hovering a card image shows its alternate arts */
@@ -94,6 +111,7 @@ a:hover { text-decoration: underline; }
 #alts-hover img { width: 104px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; display: block; background: #0b1220; }
 #alts-hover figcaption { color: var(--muted); text-align: center; margin-top: 2px; line-height: 1.3; overflow-wrap: anywhere; }
 .art-price { color: var(--gold); font-weight: 700; }
+.shop-tile .others { margin-top: 2px; line-height: 1.35; }
 #alts-hover .alts-title { font-weight: 600; margin-bottom: 6px; }
 #hover-card { position: fixed; z-index: 1300; pointer-events: none; display: none; width: 170px; background: var(--panel);
   border: 1px solid var(--gold); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 0.78em; }
@@ -274,6 +292,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     card functions box - REST..Clear Tags (500px wide)
     fine tuning box    - Sort: Cost/Power/Counter/Default + "Hide cards in"
     Archetypes box     - top right, beside the filter boxes
+    Changes box        - full width, above the three columns: unsaved changes + "Save changes" (#changes-box)
     Set Aside box      - left column, top (#set-aside)
     Table box          - left column, under the Set Aside box (#table-panel)
     Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
@@ -378,6 +397,15 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 </div>
 
+<!-- Changes box: unsaved changes (collection + loaded state) and one "Save changes" button -->
+<div class="panel changes-box" id="changes-box">
+  <div class="changes-head">
+    <h3 id="changes-title">Unsaved changes</h3>
+    <button id="save-all-btn" class="save-all" onclick="saveAllChanges()">Save changes</button>
+  </div>
+  <div class="changes-cols" id="changes-list"></div>
+</div>
+
 <div class="sidebar">
   <div>
     <!-- Set Aside box -->
@@ -411,7 +439,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="owned-value" class="mv-line"></div>
       <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
       <div class="btn-row">
-        <button class="secondary" onclick="saveCollection()">Save Collection</button>
+        <button class="secondary" id="save-coll-btn" onclick="saveCollection()" style="display:none;" title="Save the collection (there are unsaved changes)">Save Collection</button>
         <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
         <button class="secondary" onclick="reloadCollection()">Reload</button>
         <button class="secondary" onclick="openViewCollection()">View collection</button>
@@ -443,7 +471,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
       <div class="btn-row">
-        <button class="secondary" onclick="saveState()">Save State</button>
+        <button class="secondary" id="save-state-btn" onclick="saveState()" style="display:none;" title="Save the deck, table and filters (there are unsaved changes)">Save State</button>
         <button class="secondary" onclick="loadState()">Load State</button>
         <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
         <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim format">Copy OPTCGSim</button>
@@ -661,7 +689,7 @@ async function load() {
   // overwrites filters the user has already started clicking
   await loadCollection();
   const applied = await loadDefaultState();
-  if (!applied) { render(); refreshTypesList(); }
+  if (!applied) { render(); refreshTypesList(); markStateSaved(); }
   const pendingImport = takeImportFromHash();
   // version names in the Collection / In the mail panels come from the TCGplayer data
   renderValuePlot();
@@ -930,6 +958,7 @@ function render() {
   renderOwned();
   renderIncoming();
   renderStateName();
+  scheduleChanges();
   // types list updated only from refreshTypesList()
 }
 
@@ -944,6 +973,7 @@ function restoreCard(id) {
   refreshTypesList();
 }
 function renderSetAside() {
+  scheduleChanges();   // keep the Changes box current
   const el = document.getElementById('set-aside-list');
   if (!setAside.size) { el.innerHTML = '<div style="color:var(--muted);">None</div>'; return; }
   el.innerHTML = [...setAside].map(id => {
@@ -1153,6 +1183,7 @@ function deckWarnings() {
 
 
 function renderDeck() {
+  scheduleChanges();   // keep the Changes box current
   const main = deck.filter(d => !isLeader(cardById(d.id)));
   document.getElementById('deck-count').textContent = main.reduce((s, d) => s + d.qty, 0);
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
@@ -1166,13 +1197,18 @@ function renderDeck() {
   const el = document.getElementById('deck-warnings');
   el.className = 'warnings' + (w.length ? '' : ' ok');
   el.innerHTML = deck.length ? (w.length ? w.map(x => `<div>${esc(x)}</div>`).join('') : '<div>Tournament legal (1 Leader + 50, ≤4 each, colors match)</div>') : '';
-  const dv = deckValue();
-  document.getElementById('deck-value').textContent = deck.length && tcgData
-    ? `Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · standard versions` : '';
+  const dv = deckValue(), bd = deckBreakdown();
+  const cnt = n => `${n} card${n === 1 ? '' : 's'}`;
+  document.getElementById('deck-value').innerHTML = deck.length && tcgData
+    ? `<div>Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · standard versions</div>` +
+      `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)}</div>` +
+      `<div class="mv-sub">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}</div>` +
+      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail, all at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
   updateShopButtons();
 }
 
 function renderTable() {
+  scheduleChanges();   // keep the Changes box current
   document.getElementById('table-count').textContent = table.length;
   document.getElementById('table-list').innerHTML = table.map(d => {
     const name = d.pid ? versionName(d.id, d.pid) : (cardById(d.id) || {}).name || '';
@@ -1181,6 +1217,126 @@ function renderTable() {
       `<button onclick="removeFromTable('${esc(d.id)}', ${d.pid || 'null'})" title="Remove from table">×</button></div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Table on a card</div>';
   updateShopButtons();
+}
+
+// ---------- Changes box: what's unsaved in the browser, compared with the last load/save.
+// Collection: compared with collectionBase. Loaded state: compared with stateBase (a snapshot taken
+// when a state is loaded or saved). Search text and sort order are not counted as changes.
+let stateBase = null;
+function stateSnapshot() {
+  const st = collectState();
+  delete st.search; delete st.sortKey;
+  Object.keys(st).forEach(k => { if (Array.isArray(st[k]) && st[k].every(v => typeof v === 'string')) st[k] = [...st[k]].sort(); });
+  st.deck = cleanDeck(st.deck).sort((a, b) => a.id.localeCompare(b.id));
+  st.table = cleanTable(st.table).sort((a, b) => (a.id + '|' + (a.pid || '')).localeCompare(b.id + '|' + (b.pid || '')));
+  return st;
+}
+function markStateSaved() { stateBase = JSON.stringify(stateSnapshot()); scheduleChanges(); }
+const stateDirty = () => stateBase !== null && JSON.stringify(stateSnapshot()) !== stateBase;
+
+function nameOf(id, pid) { return `${baseId(id)} ${pid ? versionName(id, pid) : ((cardById(mainIdByBase[baseId(id)]) || cardById(id) || {}).name || '')}`; }
+const li = (cls, text) => `<li class="${cls}">${esc(text)}</li>`;
+function signed(n) { return n > 0 ? `+${n}` : `${n}`; }
+
+function collectionChanges() {
+  const b = collectionBase, out = [];
+  const B = keyMap(b.owned), M = keyMap(owned);
+  new Set([...Object.keys(B), ...Object.keys(M)]).forEach(k => {
+    const d = (M[k] || 0) - (B[k] || 0);
+    if (d) { const { id, pid } = splitKey(k); out.push(li(d > 0 ? 'add' : 'del', `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}`)); }
+  });
+  const bp = new Map(cleanPurchases(b.purchases).map(p => [p.key, p]));
+  let imported = 0;
+  const newOrders = new Set();
+  cleanPurchases(purchases).forEach(p => {
+    const o = bp.get(p.key);
+    if (!o) { imported += p.qty; newOrders.add(p.order); return; }
+    if (p.arrived && !o.arrived) out.push(li('add', `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}`));
+    if (!p.arrived && o.arrived) out.push(li('del', `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}`));
+    if (p.removed && !o.removed) out.push(li('del', `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}`));
+  });
+  if (imported) out.push(li('add', `Imported from TCGplayer: ${imported} cards in ${newOrders.size} order${newOrders.size > 1 ? 's' : ''} (in the mail)`));
+  const bA = cleanAllocations(b.allocations), mA = cleanAllocations(allocations);
+  new Set([...Object.keys(bA), ...Object.keys(mA)]).forEach(n => {
+    if (JSON.stringify(bA[n] || {}) !== JSON.stringify(mA[n] || {})) out.push(li('', `Cards from the collection used by deck "${n}" updated`));
+  });
+  return out;
+}
+
+function stateChanges() {
+  if (stateBase === null) return [];
+  const b = JSON.parse(stateBase), m = stateSnapshot(), out = [];
+  const qty = list => { const r = {}; list.forEach(d => { const k = baseId(d.id); r[k] = (r[k] || 0) + d.qty; }); return r; };
+  const alloc = list => { const r = {}; list.forEach(d => { r[baseId(d.id)] = (r[baseId(d.id)] || 0) + sumAlloc(d); }); return r; };
+  const bq = qty(b.deck), mq = qty(m.deck), ba = alloc(b.deck), ma = alloc(m.deck);
+  new Set([...Object.keys(bq), ...Object.keys(mq)]).forEach(k => {
+    const d = (mq[k] || 0) - (bq[k] || 0), da = (ma[k] || 0) - (ba[k] || 0);
+    if (d) out.push(li(d > 0 ? 'add' : 'del', `Deck ${signed(d)} ${nameOf(k, null)}`));
+    if (da) out.push(li('', `Deck: ${da > 0 ? da + ' more' : -da + ' fewer'} of ${k} from the collection`));
+  });
+  const tkey = d => d.id + '|' + (d.pid || '');
+  const bt = new Set(b.table.map(tkey)), mt = new Set(m.table.map(tkey));
+  m.table.filter(d => !bt.has(tkey(d))).forEach(d => out.push(li('add', `Table + ${nameOf(d.id, d.pid)}${d.pid ? ' (upgrade)' : ''}`)));
+  b.table.filter(d => !mt.has(tkey(d))).forEach(d => out.push(li('del', `Table − ${nameOf(d.id, d.pid)}${d.pid ? ' (upgrade)' : ''}`)));
+  const bs = new Set(b.setAside), ms = new Set(m.setAside);
+  m.setAside.filter(x => !bs.has(x)).forEach(x => out.push(li('add', `Set aside + ${nameOf(x, null)}`)));
+  b.setAside.filter(x => !ms.has(x)).forEach(x => out.push(li('del', `Set aside − ${nameOf(x, null)}`)));
+  const labels = { activeBlocks: 'Block', activeColors: 'Color', activeCats: 'Card type', activeTags: 'Card functions',
+    costFilter: 'Cost', powerFilter: 'Power', counterFilter: 'Counter', hideIn: 'Hide cards in', includeExceptions: 'Rotated-out legal cards' };
+  const changedFilters = Object.keys(labels).filter(k => JSON.stringify(b[k]) !== JSON.stringify(m[k]));
+  if (changedFilters.length) out.push(li('', `Filters changed: ${changedFilters.map(k => labels[k]).join(', ')}`));
+  return out;
+}
+
+let changesQueued = false;
+function scheduleChanges() {
+  if (changesQueued) return;
+  changesQueued = true;
+  setTimeout(() => { changesQueued = false; renderChanges(); }, 0);
+}
+function renderChanges() {
+  const box = document.getElementById('changes-box');
+  if (!box) return;
+  const col = collectionLoadError ? [] : collectionChanges(), st = stateChanges();
+  const sec = (title, items) => items.length ? `<div class="changes-sec"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>` : '';
+  const n = col.length + st.length;
+  document.getElementById('changes-list').innerHTML = sec('Collection', col) + sec(`State "${currentStateName}"`, st);
+  document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
+  document.getElementById('save-all-btn').disabled = !n;
+  box.classList.toggle('clean', !n);
+  // the individual save buttons only show when their part has unsaved changes
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('save-state-btn', st.length > 0);
+  show('save-coll-btn', col.length > 0);
+}
+
+// "Save changes": the loaded state (its own file) and the shared collection, in one go.
+async function saveAllChanges() {
+  const st = stateDirty(), cl = collectionDirty();
+  if (!st && !cl) return;
+  if (collectionLoadError && cl) { alert("The shared collection didn't load, so it can't be saved. Click Reload in the Collection box first."); return; }
+  if (st && currentStateName.toLowerCase() === 'default' &&
+      !confirm('Save these deck/table changes to the "default" state? That state loads for everyone when the page opens.\n\nTo keep them under another name instead, click Cancel and use Save State.')) return;
+  const password = getPassword();
+  if (!password) return;
+  const btn = document.getElementById('save-all-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (st) {
+      const { res, data } = await workerCall({ action: "save", password, name: currentStateName, state: collectState() });
+      if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
+      if (!res.ok) { alert("Saving the state failed: " + (data.error || res.status)); return; }
+      markStateSaved();
+      await recordAllocations(password, currentStateName);   // also saves the collection when allocations changed
+    }
+    if (collectionDirty() && !(await saveCollection({ password, quiet: true }))) return;
+    render(); refreshTypesList();
+  } catch (e) {
+    alert("Save error: " + e.message);
+  } finally {
+    btn.textContent = 'Save changes';
+    renderChanges();
+  }
 }
 
 // ---------- Market value (TCGplayer market prices from data/tcgplayer.json)
@@ -1199,6 +1355,24 @@ function collectionValue() {
     if (p == null) unpriced += q; else total += p * q;
   });
   return { total, unpriced };
+}
+// Market value of the deck split into: copies we own (allocated from the collection), copies of
+// this deck's cards that are in the mail (capped at what the deck still needs), and the rest
+// (still to buy). All at standard-version prices, so "still to buy" = value − owned − in the mail.
+function deckBreakdown() {
+  const mail = {}, usedMail = {};
+  inTheMail().forEach(p => { const b = baseId(p.id); mail[b] = (mail[b] || 0) + p.qty; });
+  const r = { own: 0, mail: 0, buy: 0, nOwn: 0, nMail: 0, nBuy: 0 };
+  deck.forEach(d => {
+    const b = baseId(d.id), price = stdPrice(b) || 0;
+    const owned = Math.min(sumAlloc(d), d.qty);
+    const inMail = Math.min(d.qty - owned, Math.max(0, (mail[b] || 0) - (usedMail[b] || 0)));
+    usedMail[b] = (usedMail[b] || 0) + inMail;
+    const toBuy = d.qty - owned - inMail;
+    r.nOwn += owned; r.nMail += inMail; r.nBuy += toBuy;
+    r.own += owned * price; r.mail += inMail * price; r.buy += toBuy * price;
+  });
+  return r;
 }
 function deckValue() {
   let total = 0, unpriced = 0;
@@ -1256,6 +1430,9 @@ function shoppingUpgrades() {
 // (tcgcsv blocks browser requests, so the page never calls it directly).
 let tcgData = null;   // { updated, cards: { "OP18-031": [[productId, name, setAbbr, marketPrice|null], ...] } }
 let tcgByPid = new Map();   // productId -> { num, name, abbr, price }
+// data/art_groups.json (scripts/art_fingerprints.py): each card number's TCGplayer printings grouped
+// by artwork, from image fingerprints. { num: [[pid, ...], ...] } + unknown { num: [pid, ...] }.
+let artGroups = null, artUnknown = {};
 let tcgLoading = null;
 function loadTcgData() {
   if (tcgData) return Promise.resolve(tcgData);
@@ -1278,6 +1455,17 @@ function loadTcgData() {
         tcgByPid = new Map();
         Object.entries(cards).forEach(([num, prods]) =>
           prods.forEach(([pid, name, abbr, price]) => tcgByPid.set(pid, { num, name, abbr, price })));
+        try {
+          const ag = await fetch('data/art_groups.json', { cache: 'no-cache' });
+          if (ag.ok) {
+            const raw = await ag.json(), ints = a => (Array.isArray(a) ? a : []).filter(p => Number.isSafeInteger(p) && p > 0);
+            artGroups = Object.create(null); artUnknown = Object.create(null);
+            Object.entries(raw.groups || {}).forEach(([num, gs]) => {
+              if (VALID_ID.test(num) && Array.isArray(gs)) artGroups[num] = gs.map(ints).filter(g => g.length);
+            });
+            Object.entries(raw.unknown || {}).forEach(([num, ps]) => { if (VALID_ID.test(num)) artUnknown[num] = ints(ps); });
+          }
+        } catch (e) { console.warn('art groups load failed', e); artGroups = null; }
       }
     } catch (e) { console.warn('TCGplayer data load failed', e); }
     tcgLoading = null;
@@ -1913,6 +2101,7 @@ function removePurchase(key) {
   collectionChanged([p.id]);
 }
 function collectionChanged(ids) {
+  scheduleChanges();
   renderOwned();
   renderIncoming();
   renderDeck();
@@ -1996,6 +2185,7 @@ function sortCollection(key) {
 }
 
 function renderOwned() {
+  scheduleChanges();   // keep the Changes box current
   const m = ownedMap();
   const rows = Object.entries(m).map(([k, qty]) => ({ k, qty, ...splitKey(k) }))
     .sort((a, b) => baseId(a.id).localeCompare(baseId(b.id)) || (a.pid || 0) - (b.pid || 0));
@@ -2132,6 +2322,7 @@ const SAME_ART = /reprint|deck\)|deck:|pirate foil/i;   // TCGplayer names of sa
 function cardArts(id) {
   const num = baseId(id);
   const all = tcgData ? tcgVersions(num) : [];
+  if (artGroups && artGroups[num] && artGroups[num].length) return groupedArts(num, all);   // image-checked
   const std = defaultVersion(all.filter(v => !SAME_ART.test(v.name)));
   // Keep the standard plus special printings; drop reprints and same-art printings from other sets
   // (no qualifier in the name besides a collector number like "(034)").
@@ -2145,7 +2336,51 @@ function cardArts(id) {
   return [{ id: num, name: 'Standard', short: 'Standard' }, ...altArts(id).map((v, i) => ({ id: v.id, name: `Alt art ${i + 1}`, short: `Alt ${i + 1}` }))]
     .map(a => ({ src: proxyImg(a.id), big: '', fallback: officialImg(a.id), price: undefined, name: a.name, sub: a.id, short: a.short }));
 }
+// One entry per distinct picture (image-fingerprint groups). Reprints and special editions of the
+// same picture (Winner, Tournament, Celebration, Anniversary...) are folded into it: the tile shows
+// the cleanest printing's image and the cheapest printing's market price, and only notes quietly
+// how many other printings exist (full list on mouse-over).
+// display only (grouping is by image): a special edition of a picture, and a style worth naming
+const COMMEMORATIVE = /winner|tournament|celebration|championship|finalist|top player|participant|regional|national|trophy|anniversary|pre-?release|promo|judge|store|event|box topper|dash pack|welcome pack|deck party|beginners|premium|collection|fest|gift|treasure cup|retail|jolly roger|foil|\bpre\b|japanese version|stamp/i;
+const STYLE = /alternate art|manga|parallel|\bsp\b|full art|textured|serial|gold|treasure/i;
+const STYLE_NAMES = [['manga', 'Manga'], ['\\bsp\\b', 'SP'], ['parallel', 'Parallel'], ['alternate art', 'Alternate Art'],
+  ['full art', 'Full Art'], ['textured', 'Textured'], ['serial', 'Serial'], ['treasure', 'Treasure'], ['gold', 'Gold']];
+const styleName = name => (STYLE_NAMES.find(([re]) => new RegExp(re, 'i').test(name)) || [])[1];
+// the bracketed parts of a TCGplayer name, minus collector numbers / card ids / "Reprint"
+const nameTags = name => [...name.matchAll(/[([]([^()[\]]+)[)\]]/g)].map(m => m[1].trim())
+  .filter(t => !/^\d+$/.test(t) && !VALID_ID.test(t) && !/^reprint$/i.test(t));
+function groupedArts(num, all) {
+  const byPid = new Map(all.map(v => [v.pid, v]));
+  const byPrice = (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity);
+  // the standard picture: the plainest printing from the card's own set (OP01 for OP01-016; a
+  // later deck reprint can carry a new drawing); otherwise the usual standard version
+  const set = num.split('-')[0];
+  const pictured = new Set(artGroups[num].flat());
+  const own = all.filter(v => pictured.has(v.pid) && v.abbr.replace(/-/g, '').toUpperCase().startsWith(set) && !STYLE.test(v.name))
+    .sort((a, b) => nameTags(a.name).length - nameTags(b.name).length || byPrice(a, b));
+  const std = own[0] || defaultVersion(all);
+  // 0 standard, 1 plain reprint, 2 style printing, 3 special edition
+  const plainness = v => v === std ? 0 : COMMEMORATIVE.test(v.name) ? 3 : !nameTags(v.name).length || SAME_ART.test(v.name) ? 1 : 2;
+  const arts = artGroups[num].map(g => {
+    const members = g.map(p => byPid.get(p)).filter(Boolean).sort(byPrice);
+    if (!members.length) return null;
+    const shown = [...members].sort((a, b) => plainness(a) - plainness(b) || byPrice(a, b))[0];
+    const priced = members.filter(v => v.price != null);
+    const price = priced.length ? priced[0].price : null;
+    const isStd = members.includes(std);
+    const style = members.find(v => STYLE.test(v.name) && !COMMEMORATIVE.test(v.name));
+    const short = isStd ? 'Standard' : style ? styleName(style.name)
+      : members.every(v => COMMEMORATIVE.test(v.name)) ? 'Commemorative' : (nameTags(shown.name).join(' · ') || shown.abbr);
+    return { src: tcgImg(shown.pid), big: tcgImg(shown.pid, true), fallback: '', price, isStd, short,
+      name: short, sub: shown.abbr,
+      others: members.filter(v => v !== shown) };
+  }).filter(Boolean);
+  return arts.sort((a, b) => b.isStd - a.isStd || (a.price ?? Infinity) - (b.price ?? Infinity));
+}
 const altCount = id => Math.max(0, cardArts(id).length - 1);
+const othersText = a => 'Same picture, also printed as:\n' + (a.others || []).map(v => `${v.name} · ${v.abbr} · ${money(v.price)}`).join('\n');
+const othersNote = a => a.others && a.others.length
+  ? `<div class="meta others" title="${esc(othersText(a))}">+${a.others.length} other printing${a.others.length > 1 ? 's' : ''}</div>` : '';
 const artPrice = a => (a.price === undefined ? '' : a.price == null ? 'No market price' : money(a.price));
 function artImg(a, attrs = '') {
   return `<img src="${a.src}" alt=""${attrs}${a.fallback ? ` onerror="this.onerror=null;this.src='${a.fallback}'"` : ''} onclick="openModal('${a.big || a.src}')">`;
@@ -2155,9 +2390,16 @@ function viewCardArts(id) {
   const card = cardById(mainIdByBase[base]) || cardById(id);
   const arts = cardArts(id);
   document.getElementById('arts-title').textContent = `${base} ${card ? card.name : ''} · ${arts.length - 1} alternate art${arts.length === 2 ? '' : 's'}`;
+  const official = altArts(id).length;
+  const unknown = (artUnknown[base] || []).map(p => tcgByPid.get(p)).filter(Boolean);
   document.getElementById('arts-grid').innerHTML = arts.map(a => `<div class="shop-tile">${artImg(a, ' loading="lazy"')}` +
     `<div class="nm">${esc(a.name)}</div><div class="meta">${esc(a.sub)}</div>` +
-    (artPrice(a) ? `<div class="art-price">${esc(artPrice(a))}</div>` : '') + `</div>`).join('');
+    (artPrice(a) ? `<div class="art-price">${esc(artPrice(a))}${a.others && a.others.length && a.price != null ? ' <span class="meta">cheapest</span>' : ''}</div>` : '') +
+    othersNote(a) + `</div>`).join('') +
+    (unknown.length ? `<p class="meta" style="grid-column:1/-1;" title="${esc(unknown.map(v => `${v.name} · ${v.abbr} · ${money(v.price)}`).join('\n'))}">` +
+      `${unknown.length} more printing${unknown.length > 1 ? 's' : ''} without a picture on TCGplayer</p>` : '') +
+    (arts[0] && arts[0].others !== undefined && official > tcgVersions(base).length - 1
+      ? `<p class="meta" style="grid-column:1/-1;">The official card list has ${official} alternate printings; TCGplayer lists only ${tcgVersions(base).length - 1}, so a picture may be missing here.</p>` : '');
   document.getElementById('arts-modal').classList.add('open');
 }
 function closeCardArts() { document.getElementById('arts-modal').classList.remove('open'); }
@@ -2420,7 +2662,7 @@ async function saveCollection(opts = {}) {
 
 // Warn before leaving the page with unsaved collection changes.
 window.addEventListener('beforeunload', e => {
-  if (collectionDirty()) { e.preventDefault(); e.returnValue = ''; }
+  if (collectionDirty() || stateDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // ---------- Import TCGplayer orders
@@ -2616,7 +2858,7 @@ async function workerCall(body) {
 async function saveState() {
   const password = getPassword();
   if (!password) return;
-  const name = prompt("State name (letters, numbers, _ -):", "default");
+  const name = prompt("State name (letters, numbers, _ -):", currentStateName || "default");
   if (!name) return;
   if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is reserved for the shared collection. Please pick another name.'); return; }
 
@@ -2633,6 +2875,7 @@ async function saveState() {
     if (res.ok) {
       currentStateName = data.name || name;
       renderStateName();
+      markStateSaved();
       const note = await recordAllocations(password, currentStateName);
       alert("Saved as " + data.name + note);
     }
@@ -2681,6 +2924,7 @@ async function loadNamedState(password, name) {
     if (res.ok) {
       currentStateName = data.name || name;
       applyState(data.state);
+      markStateSaved();
       alert("Loaded " + data.name);
     } else { if (res.status === 401) forgetPassword(); alert("Load failed: " + (data.error || res.status)); }
   } catch (e) {
@@ -2747,6 +2991,7 @@ async function loadDefaultState() {
     if (!res.ok) return false;
     const state = await res.json();
     applyState(state);
+    markStateSaved();
     return true;
   } catch (e) {
     console.warn('default state load failed', e);

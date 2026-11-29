@@ -34,6 +34,12 @@ jobs:
         id: prices
         continue-on-error: true
         run: python3 scripts/update_prices.py
+      - name: Art grouping (image fingerprints)
+        id: art
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet --only-binary :all: numpy==2.5.5 opencv-python-headless==5.1.0.95
+          python3 scripts/art_fingerprints.py
       - name: Market value calculation
         id: value
         continue-on-error: true
@@ -42,7 +48,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/scraper-status.json data/market_value.csv data/rules/ rules.html
+          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/scraper-status.json data/market_value.csv data/art_fingerprints.json data/art_pairs.json data/art_groups.json data/rules/ rules.html
           if git diff --staged --quiet; then
             echo "No changes"
           else
@@ -77,9 +83,10 @@ jobs:
           raise SystemExit(1 if bad else 0)
           PY
       - name: Fail if an update step failed
-        if: steps.update.outcome == 'failure' || steps.prices.outcome == 'failure' || steps.value.outcome == 'failure'
+        if: steps.update.outcome == 'failure' || steps.prices.outcome == 'failure' || steps.value.outcome == 'failure' || steps.art.outcome == 'failure'
         run: |
           echo "cards/rules step: ${{ steps.update.outcome }}"
           echo "prices step: ${{ steps.prices.outcome }}"
           echo "market value step: ${{ steps.value.outcome }}"
+          echo "art grouping step: ${{ steps.art.outcome }}"
           exit 1

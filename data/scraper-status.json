@@ -47,6 +47,14 @@
       "fix": "",
       "since": "2026-11-29",
       "lastOk": "2026-11-29"
+    },
+    "art": {
+      "name": "Art grouping (TCGplayer image fingerprints)",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-11-29",
+      "lastOk": "2026-11-29"
     }
   }
 }

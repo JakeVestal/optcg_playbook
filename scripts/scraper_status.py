@@ -21,6 +21,7 @@ NAMES = {
     "block_exceptions": "Official block-number exceptions page",
     "prices": "TCGplayer prices (tcgcsv.com)",
     "market_value": "Nightly market value calculation",
+    "art": "Art grouping (TCGplayer image fingerprints)",
 }
 
 
