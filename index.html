@@ -42,7 +42,7 @@ a:hover { text-decoration: underline; }
 .filter-row-top { align-items: flex-start; }
 .filter-group.grow { flex: 1 1 auto; }   /* card type box + fine tuning box fill to the same right edge */
 /* Top area: filter boxes on the left, Archetypes box on the right (same 260px column as the Deck box below) */
-.top-layout { display: grid; grid-template-columns: 1fr 260px; gap: 16px; }
+.top-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
 .archetypes-slot { position: relative; margin: 12px 0; }   /* height = the filter boxes beside it */
 .archetypes-box { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .archetypes-box #types-panel { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
@@ -57,7 +57,7 @@ a:hover { text-decoration: underline; }
 .coll-missing { font-size: 0.75em; color: var(--muted); white-space: nowrap; text-decoration: none; border-bottom: 1px dotted var(--muted); }
 .coll-missing:empty { display: none; }
 .coll-missing.on { color: var(--gold); border-bottom-color: var(--gold); }
-.coll-wrap { max-height: 500px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.coll-wrap { max-height: 500px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
 .coll-table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
 .coll-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); color: var(--gold); text-align: left;
   font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; user-select: none; }
@@ -119,11 +119,12 @@ button.active {
 button.secondary { background: #2a3650; }
 
 .sidebar {
-  display: grid; grid-template-columns: 280px 1fr 260px; gap: 16px; margin-top: 16px;
+  display: grid; grid-template-columns: 280px minmax(0, 1fr) 260px; gap: 16px; margin-top: 16px;
 }
+.sidebar > div, .top-layout > div { min-width: 0; }
 @media (max-width: 1100px) {
-  .sidebar { grid-template-columns: 1fr; }
-  .top-layout { grid-template-columns: 1fr; }
+  .sidebar { grid-template-columns: minmax(0, 1fr); }
+  .top-layout { grid-template-columns: minmax(0, 1fr); }
   .archetypes-slot { height: 320px; }
 }
 
