@@ -92,7 +92,8 @@ a:hover { text-decoration: underline; }
 #alts-hover .alts-row { display: flex; flex-wrap: wrap; gap: 6px; }
 #alts-hover figure { margin: 0; width: 104px; }
 #alts-hover img { width: 104px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; display: block; background: #0b1220; }
-#alts-hover figcaption { color: var(--muted); text-align: center; margin-top: 2px; }
+#alts-hover figcaption { color: var(--muted); text-align: center; margin-top: 2px; line-height: 1.3; overflow-wrap: anywhere; }
+.art-price { color: var(--gold); font-weight: 700; }
 #alts-hover .alts-title { font-weight: 600; margin-bottom: 6px; }
 #hover-card { position: fixed; z-index: 1300; pointer-events: none; display: none; width: 170px; background: var(--panel);
   border: 1px solid var(--gold); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 0.78em; }
@@ -665,9 +666,7 @@ async function load() {
   // version names in the Collection / In the mail panels come from the TCGplayer data
   renderValuePlot();
   loadTcgData().then(() => {
-    renderOwned();
-    renderIncoming();
-    renderDeck();
+    render();
     if (pendingImport) openImport(pendingImport);
   });
 }
@@ -899,7 +898,7 @@ function render() {
     const tags = (c.tags || '').split(',').filter(Boolean);
     const imgSrc = proxyImg(c.id);
     div.innerHTML = `
-      <img class="thumb" src="${imgSrc}" alt="${esc(c.name)}" loading="lazy" decoding="async"${altArts(c.id).length ? ` data-alts="${esc(c.id)}"` : ''}
+      <img class="thumb" src="${imgSrc}" alt="${esc(c.name)}" loading="lazy" decoding="async"${altCount(c.id) ? ` data-alts="${esc(c.id)}"` : ''}
         onerror="this.onerror=null;this.src='${officialImg(c.id)}'" onclick="openModal(this.src)">
       <div class="card-body">
         <div class="card-header">
@@ -914,7 +913,7 @@ function render() {
             <button onclick="addToDeck('${c.id}')" title="Add to deck">+Deck</button>
             <button onclick="addToTable('${c.id}')" title="Put on the table (considering)">+Table</button>
             <button onclick="ownCard('${c.id}')" title="Record owned copies (pick the version)">+Own</button>
-            ${altArts(c.id).length ? `<button onclick="viewCardArts('${c.id}')" title="See this card's alternate arts">Alts ×${altArts(c.id).length}</button>` : ''}
+            ${altCount(c.id) ? `<button onclick="viewCardArts('${c.id}')" title="See this card's alternate arts and their market prices">Alts ×${altCount(c.id)}</button>` : ''}
           </div>
         </div>
         <div class="meta">${esc(c.category)} · ${esc(c.cost || '—')}c · ${esc(c.power || '—')} · ${c.counterValue ? '+' + esc(c.counterValue) : '—'} · ${esc(c.colors)}</div>
@@ -2126,16 +2125,39 @@ function altArts(id) {
     .filter(v => /_p\d+$/.test(v.id))
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 }
-function artTile(id, label) {
-  return `<div class="shop-tile"><img src="${proxyImg(id)}" alt="${esc(id)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(id)}'" onclick="openModal(this.src)">` +
-    `<div class="nm">${esc(label)}</div><div class="meta">${esc(id)}</div></div>`;
+const SAME_ART = /reprint|deck\)|deck:|pirate foil/i;   // TCGplayer names of same-art reprints
+// The arts to show for a card, standard first. TCGplayer's versions (names + nightly market price)
+// when it lists alternate versions (reprints left out); otherwise the official printings (no prices,
+// because official _pN numbers can't be matched to TCGplayer products reliably).
+function cardArts(id) {
+  const num = baseId(id);
+  const all = tcgData ? tcgVersions(num) : [];
+  const std = defaultVersion(all.filter(v => !SAME_ART.test(v.name)));
+  // Keep the standard plus special printings; drop reprints and same-art printings from other sets
+  // (no qualifier in the name besides a collector number like "(034)").
+  const special = v => v !== std && !SAME_ART.test(v.name) && /[(\[]/.test(v.name.replace(/\(\d+\)/g, ''));
+  const vs = std ? [std, ...all.filter(special).sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))] : [];
+  if (vs.length > 1) {
+    return vs.map(v => ({ src: tcgImg(v.pid), big: tcgImg(v.pid, true), fallback: '', price: v.price,
+      name: v === std ? `${v.name} (standard)` : v.name, sub: v.abbr,
+      short: v === std ? 'Standard' : (v.name.replace(/^.*?(?=\s[([])/, '').replace(/\((?:\d+|[A-Z]{1,4}\d{0,3}-\d{1,4})\)\s*/g, '').trim() || v.abbr) }));
+  }
+  return [{ id: num, name: 'Standard', short: 'Standard' }, ...altArts(id).map((v, i) => ({ id: v.id, name: `Alt art ${i + 1}`, short: `Alt ${i + 1}` }))]
+    .map(a => ({ src: proxyImg(a.id), big: '', fallback: officialImg(a.id), price: undefined, name: a.name, sub: a.id, short: a.short }));
+}
+const altCount = id => Math.max(0, cardArts(id).length - 1);
+const artPrice = a => (a.price === undefined ? '' : a.price == null ? 'No market price' : money(a.price));
+function artImg(a, attrs = '') {
+  return `<img src="${a.src}" alt=""${attrs}${a.fallback ? ` onerror="this.onerror=null;this.src='${a.fallback}'"` : ''} onclick="openModal('${a.big || a.src}')">`;
 }
 function viewCardArts(id) {
   const base = baseId(id);
   const card = cardById(mainIdByBase[base]) || cardById(id);
-  const alts = altArts(id);
-  document.getElementById('arts-title').textContent = `${base} ${card ? card.name : ''} · ${alts.length} alternate art${alts.length === 1 ? '' : 's'}`;
-  document.getElementById('arts-grid').innerHTML = artTile(base, 'Standard') + alts.map((v, i) => artTile(v.id, `Alt art ${i + 1}`)).join('');
+  const arts = cardArts(id);
+  document.getElementById('arts-title').textContent = `${base} ${card ? card.name : ''} · ${arts.length - 1} alternate art${arts.length === 2 ? '' : 's'}`;
+  document.getElementById('arts-grid').innerHTML = arts.map(a => `<div class="shop-tile">${artImg(a, ' loading="lazy"')}` +
+    `<div class="nm">${esc(a.name)}</div><div class="meta">${esc(a.sub)}</div>` +
+    (artPrice(a) ? `<div class="art-price">${esc(artPrice(a))}</div>` : '') + `</div>`).join('');
   document.getElementById('arts-modal').classList.add('open');
 }
 function closeCardArts() { document.getElementById('arts-modal').classList.remove('open'); }
@@ -2149,11 +2171,11 @@ function altsHover(e) {
   if (!altsBox) { altsBox = document.createElement('div'); altsBox.id = 'alts-hover'; document.body.appendChild(altsBox); }
   if (altsFor !== id) {
     altsFor = id;
-    const base = baseId(id), alts = altArts(id);
-    const fig = (vid, label) => `<figure><img src="${proxyImg(vid)}" alt="" onerror="this.onerror=null;this.src='${officialImg(vid)}'"><figcaption>${esc(label)}</figcaption></figure>`;
-    altsBox.innerHTML = `<div class="alts-title">${esc(base)} · ${alts.length} alternate art${alts.length === 1 ? '' : 's'}</div>` +
-      `<div class="alts-row">${fig(base, 'Standard')}${alts.slice(0, 7).map((v, i) => fig(v.id, 'Alt ' + (i + 1))).join('')}</div>` +
-      (alts.length > 7 ? `<div class="meta" style="margin-top:4px;">+${alts.length - 7} more: click "Alts" to see all</div>` : '');
+    const base = baseId(id), arts = cardArts(id);
+    const fig = a => `<figure>${artImg(a)}<figcaption>${esc(a.short)}${artPrice(a) ? `<br><span class="art-price">${esc(artPrice(a))}</span>` : ''}</figcaption></figure>`;
+    altsBox.innerHTML = `<div class="alts-title">${esc(base)} · ${arts.length - 1} alternate art${arts.length === 2 ? '' : 's'}</div>` +
+      `<div class="alts-row">${arts.slice(0, 8).map(fig).join('')}</div>` +
+      (arts.length > 8 ? `<div class="meta" style="margin-top:4px;">+${arts.length - 8} more: click "Alts" to see all</div>` : '');
   }
   altsBox.style.display = 'block';
   const w = altsBox.offsetWidth || 470, h = altsBox.offsetHeight || 200;

@@ -160,11 +160,18 @@ Everything else is a static file that the nightly job refreshes.
   reflect all the other active filters but ignore the archetype filter itself. Selected types
   float to the top, then the list sorts by count descending, then alphabetically.
 - **Sort:** by cost, power or counter (descending), or Default.
-- **Alternate arts of a card:** printings `_p1`, `_p2`… from the official card list (reprints, `_r`,
-  are left out).
-  - **"Alts ×N"** on a main-list card opens the standard art plus every alt art (`viewCardArts()`).
-  - **Hovering** the card's image shows them as a strip: the standard art and the first 7
-    (`altsHover()`, `data-alts` on the thumbnail).
+- **Alternate arts of a card** (`cardArts()`), shown by the "Alts ×N" popup (`viewCardArts()`) and
+  the hover strip on the card image (`altsHover()`):
+  - **Source:** TCGplayer's versions, each with its nightly market price, used whenever TCGplayer
+    lists special printings.
+  - **What's shown:** the standard version (`defaultVersion()`), then special printings by price.
+    A special printing is a name with a qualifier such as "(Alternate Art)", "(Manga)", "(SP)",
+    "(Gift Collection 2023)" or "[Winner]".
+  - **What's hidden:** reprints, deck reprints, Pirate Foil and same-art printings from other sets
+    (`SAME_ART`, or no qualifier besides a collector number).
+  - **Fallback:** cards with no TCGplayer special printings show the official card list's `_pN`
+    images, without prices. Official `_pN` numbers can't be matched to TCGplayer products.
+  - **Redraw:** the card list is drawn again once the TCGplayer data loads, so the counts use it.
 - **Card actions** (each card in the main list):
   - `−` minimizes the card text.
   - `×` sets the card aside, moving it to the "Set Aside" panel. Clicking it there restores it.
