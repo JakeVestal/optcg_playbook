@@ -49,11 +49,6 @@ def extract_tags(effect, counter, category):
         t.add("STAGE")
     if category and category.upper() == "EVENT":
         t.add("EVENT")
-    c = str(counter or "")
-    if c in ("2000", "2000.0"):
-        t.add("COUNTER2000")
-    elif c in ("1000", "1000.0"):
-        t.add("COUNTER1000")
     if category and category.upper() == "LEADER":
         t.add("LEADER")
     return ",".join(sorted(t))

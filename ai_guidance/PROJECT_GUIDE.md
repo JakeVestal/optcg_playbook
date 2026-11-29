@@ -68,7 +68,7 @@ Everything else is a static file that the nightly job refreshes.
     `<Strike>` and similar attribute markers, plus `""`-escaped quotes.
   - `tags`: comma-joined utility tags computed by `extract_tags()` from keyword heuristics:
     REST, FREEZE, DON, RESTAND_DON, DRAW, BLOCKER, RUSH, UNBLOCKABLE, DOUBLE_ATTACK, ON_KO,
-    ADD_DON, ADD_LIFE, STAGE, EVENT, COUNTER1000/2000, LEADER.
+    ADD_DON, ADD_LIFE, STAGE, EVENT, LEADER.
   - `blockIcon`: rotation block (`1`–`5`, `X`). It drives format legality filtering.
 - Sources:
   - **Primary:** the official English card list at `https://en.onepiece-cardgame.com/cardlist/`.
@@ -103,6 +103,16 @@ Everything else is a static file that the nightly job refreshes.
   for readability.
 
 ## 5. Utility Cards page (`index.html`): features that must work
+
+- **Box names** (what we call each area of the page; also noted in an HTML comment in `index.html`):
+  - **block box**: Block 1–5 / X / All Blocks, plus "Include legal cards in rotated-out blocks".
+  - **card type box**: Green … All Colors and Leaders … All Types (two rows).
+  - **card functions box**: the tag buttons REST … Clear Tags (500px wide, fluid height).
+  - **fine tuning box**: Sort (Cost / Power / Counter / Default) and "Hide cards in".
+  - **Archetypes box**: top right, beside the filter boxes; its height matches them and it scrolls.
+  - **Main Card List**: `#main-card-list`, the card tiles under the search bar, in a 1450px-tall
+    scrolling box (the search bar is outside it).
+  - **Deck box**: `#deck-panel`, in the right-hand column.
 
 - **Load:** fetch `data/cards.csv` and parse it client-side (RFC 4180 parser `parseCSV`; all values are HTML-escaped with `esc()` before rendering). Variants are collapsed
   so that each base card shows once; the base id is preferred over `_p`/`_r` ids. Variants are kept

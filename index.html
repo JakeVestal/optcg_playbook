@@ -39,6 +39,15 @@ a:hover { text-decoration: underline; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 12px 0; }
 .filter-group { border: 1px solid rgba(139,148,158,0.25); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .filter-group .toolbar { margin: 0; }
+.filter-row-top { align-items: flex-start; }
+.filter-group.grow { flex: 1 1 auto; }   /* card type box + fine tuning box fill to the same right edge */
+/* Top area: filter boxes on the left, Archetypes box on the right (same 260px column as the Deck box below) */
+.top-layout { display: grid; grid-template-columns: 1fr 260px; gap: 16px; }
+.archetypes-slot { position: relative; margin: 12px 0; }   /* height = the filter boxes beside it */
+.archetypes-box { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.archetypes-box #types-panel { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+/* Main Card List: the scrollable list of card tiles (search bar sits above it, outside) */
+.main-card-list { height: 1450px; overflow-y: auto; padding-right: 4px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 input[type="text"] {
   flex: 1; min-width: 200px; padding: 8px 12px; border-radius: 20px;
@@ -63,6 +72,8 @@ button.secondary { background: #2a3650; }
 }
 @media (max-width: 1100px) {
   .sidebar { grid-template-columns: 1fr; }
+  .top-layout { grid-template-columns: 1fr; }
+  .archetypes-slot { height: 320px; }
 }
 
 .panel {
@@ -201,7 +212,20 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </p>
 
 
+<!--
+  BOX NAMES (use these when talking about the layout; see ai_guidance/PROJECT_GUIDE.md):
+    block box          - Block 1..5/X/All Blocks + "Include legal cards in rotated-out blocks"
+    card type box      - Green..All Colors / Leaders..All Types
+    card functions box - REST..Clear Tags (500px wide)
+    fine tuning box    - Sort: Cost/Power/Counter/Default + "Hide cards in"
+    Archetypes box     - top right, beside the filter boxes
+    Main Card List     - scrollable list of card tiles under the search bar (#main-card-list)
+    Deck box           - right-hand column (#deck-panel)
+-->
+<div class="top-layout">
+<div class="top-filters">
 <div class="filter-row">
+<!-- block box -->
 <div class="filter-group">
 <div class="toolbar" id="block-filter">
   <span style="color:var(--muted);font-size:0.85em;">Block:</span>
@@ -221,7 +245,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 </div>
 
-<div class="filter-group">
+<!-- card type box -->
+<div class="filter-group grow">
 <div class="toolbar" id="color-filter">
   <button onclick="toggleColor(this,'Green')">Green</button>
   <button onclick="toggleColor(this,'Red')">Red</button>
@@ -242,6 +267,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 </div>
 
+<div class="filter-row filter-row-top">
+<!-- card functions box -->
+<div class="filter-group" style="width:500px;max-width:100%;box-sizing:border-box;">
 <div class="toolbar" id="tag-filter">
   <button onclick="toggleTag(this,'REST')">REST</button>
   <button onclick="toggleTag(this,'FREEZE')">FREEZE</button>
@@ -255,11 +283,12 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button onclick="toggleTag(this,'ON_KO')" data-value="ON_KO">ON K.O.</button>
   <button onclick="toggleTag(this,'ADD_DON')" data-value="ADD_DON">Add DON!!</button>
   <button onclick="toggleTag(this,'ADD_LIFE')" data-value="ADD_LIFE">Add Life</button>
-  <button onclick="toggleTag(this,'COUNTER2000')" data-value="COUNTER2000">+2000</button>
-  <button onclick="toggleTag(this,'COUNTER1000')" data-value="COUNTER1000">+1000</button>
   <button class="secondary" onclick="clearTags()">Clear Tags</button>
 </div>
+</div>
 
+<!-- fine tuning box -->
+<div class="filter-group grow">
 <div class="toolbar">
   <span style="color:var(--muted);font-size:0.85em;">Sort:</span>
   <span class="dd" id="dd-cost"><button onclick="setSort('cost')">Cost</button><button class="dd-toggle" onclick="toggleDropdown(event,'cost')" title="Filter by cost">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></span>
@@ -275,24 +304,25 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button onclick="toggleHide(this,'owned')" data-value="owned">Collection</button>
   <button onclick="toggleHide(this,'mail')" data-value="mail">In the mail</button>
 </div>
+</div>
+</div>
+</div>
+<!-- Archetypes box -->
+<div class="archetypes-slot">
+  <div class="archetypes-box">
+    <h3 style="margin: 0 0 8px; font-size: 0.95em; color: var(--gold);">Archetypes</h3>
+    <div class="panel" id="types-panel">
+      <div id="types-list"></div>
+    </div>
+  </div>
+</div>
+</div>
 
 <div class="sidebar">
   <div>
     <div class="panel" id="set-aside">
       <h3>Set Aside</h3>
       <div id="set-aside-list" style="font-size:0.85em;color:var(--muted);">Click × on a card to set it aside.</div>
-    </div>
-    <div class="panel" style="margin-top:12px;" id="deck-panel">
-      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
-      <div id="deck-warnings" class="warnings"></div>
-      <div id="deck-list" style="font-size:0.8em;"></div>
-      <button class="secondary" style="margin-top:8px;" onclick="copyDeck()">Copy OPTCGSim</button>
-      <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="secondary" onclick="saveState()">Save State</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="loadState()">Load State</button>
-        <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
-      </div>
     </div>
     <div class="panel" style="margin-top:12px;" id="table-panel">
       <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <span class="state-chip" id="table-state"></span></h3>
@@ -327,13 +357,23 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <input id="search" type="text" placeholder="Search ID, name, or text..." oninput="onSearchInput()">
       <button class="secondary" onclick="clearSearch()">Clear</button>
     </div>
-    <div id="cards"></div>
+    <!-- Main Card List -->
+    <div id="main-card-list" class="main-card-list"></div>
   </div>
 
   <div>
-    <h3 style="margin: 0 0 8px; font-size: 0.95em; color: var(--gold);">Archetypes</h3>
-    <div class="panel" id="types-panel">
-      <div id="types-list"></div>
+    <!-- Deck box -->
+    <div class="panel" id="deck-panel">
+      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
+      <div id="deck-warnings" class="warnings"></div>
+      <div id="deck-list" style="font-size:0.8em;"></div>
+      <button class="secondary" style="margin-top:8px;" onclick="copyDeck()">Copy OPTCGSim</button>
+      <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="secondary" onclick="saveState()">Save State</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="loadState()">Load State</button>
+        <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
+      </div>
     </div>
   </div>
 </div>
@@ -675,7 +715,7 @@ function indicatorHTML(id, counts) {
 function afterListChange(id) {
   if (hideIn.size) { render(); refreshTypesList(); return; }
   const mainId = mainIdByBase[baseId(id)];
-  const el = mainId && document.querySelector(`#cards .card[data-id="${mainId}"] .inlist`);
+  const el = mainId && document.querySelector(`#main-card-list .card[data-id="${mainId}"] .inlist`);
   if (el) el.innerHTML = indicatorHTML(mainId, listCounts());
 }
 
@@ -742,8 +782,8 @@ function render() {
       return bv - av;
     });
   }
-  const container = document.getElementById('cards');
-  container.innerHTML = '';
+  const mainCardList = document.getElementById('main-card-list');
+  mainCardList.innerHTML = '';
   cards.forEach(c => {
     const div = document.createElement('div');
     div.className = 'card';
@@ -774,7 +814,7 @@ function render() {
         <div class="badges">${tags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>
         <div class="card-text">${esc(c.effect)}${c.trigger ? `<div style="margin-top:4px;color:var(--gold);">${esc(c.trigger)}</div>` : ''}</div>
       </div>`;
-    container.appendChild(div);
+    mainCardList.appendChild(div);
   });
   renderSetAside();
   renderDeck();
@@ -1925,7 +1965,8 @@ function applyState(s) {
   activeBlocks = new Set(s.activeBlocks || []);
   activeColors = new Set(s.activeColors || []);
   activeCats = new Set(s.activeCats || []);
-  activeTags = new Set(s.activeTags || []);
+  // COUNTER1000/COUNTER2000 tag filters were removed (the Counter dropdown replaces them)
+  activeTags = new Set((s.activeTags || []).filter(t => t !== 'COUNTER1000' && t !== 'COUNTER2000'));
   rangeSel.cost = new Set(s.costFilter || []);
   rangeSel.power = new Set(s.powerFilter || []);
   rangeSel.counter = new Set(s.counterFilter || []);
