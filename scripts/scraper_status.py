@@ -20,6 +20,7 @@ NAMES = {
     "rules": "Official Comprehensive Rules PDF",
     "block_exceptions": "Official block-number exceptions page",
     "prices": "TCGplayer prices (tcgcsv.com)",
+    "market_value": "Nightly market value calculation",
 }
 
 

@@ -43,6 +43,8 @@ Everything else is a static file that the nightly job refreshes.
 | `data/rules/comprehensive_rules.{pdf,txt}` | **Source of truth for the official rules.** |
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
+| `data/market_value.csv` | Nightly total market value of the collection and of each saved deck (feeds the graph). |
+| `scripts/market_value.py` | Nightly market value calculation. |
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
 | `saved_states/default.json` | Default Utility Cards filter/deck state, auto-loaded on page open. |
 | `saved_states/collection.json` | The shared household collection: owned cards per version, imported TCGplayer purchases, and imported order keys. It's the single source of truth, written only by "Save Collection". |
@@ -440,3 +442,32 @@ bookmarklet**. Every rule below protects that path.
 - **Adding a new scraper:** call `report(name, ok, message, broken=..., fix_hint=...)` and add
   its name to `NAMES` in `scraper_status.py`.
 
+## 11. Layout, market value and the value graph
+
+- **Layout** (the box names are listed in the comment at the top of `index.html`'s body):
+  - left column: **Set Aside**, then **Table**;
+  - middle: search, **Main Card List** (750px scroll), **Collection box** (full width, scrolls at
+    500px), then the **Market value** graph;
+  - right column: **Deck**, then **In the mail**.
+- **Deck box buttons:** a compact group above the deck list (Save State, Load State, Lock, Copy
+  OPTCGSim, View Alt Art, Shopping list: Deck).
+  - "Shopping list: Deck" appears only when the deck has cards that aren't owned or in the mail.
+  - "Shopping list: Deck + Table" lives in the Table box and appears only when the Table adds
+    something to buy (`updateShopButtons()`).
+- **Import help / paste:** a small link in the Collection box. Normal imports open the popup by
+  themselves through the bookmark's `#tcgimport`.
+- **Market value** (`priceOf()`, `stdPrice()`): a recorded version is priced at its own TCGplayer
+  market price; a card without a version at the standard version (`defaultVersion()`). The
+  Collection box shows the collection's total; the Deck box shows the deck's (standard versions).
+- **Thumbnails:** each Collection entry shows a small image.
+- **Hover preview:** entries in Set Aside, Deck, In the mail and Table carry `data-hover-id` /
+  `data-hover-pid`. Hovering shows the card image and market price (`hoverPreview()`).
+- **Value history:** `scripts/market_value.py` runs nightly after the price sync and appends to
+  `data/market_value.csv` (`date,series,value,cards`).
+  - Series: `Collection`, plus one per saved state with a deck (not `default` or `collection`),
+    using the same pricing as the page.
+  - Re-running on the same day replaces that day's rows. History is kept forever.
+  - A new saved state simply starts a new series.
+- **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
+  hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
+  The view starts at the last 3 months; drag or zoom for older data.

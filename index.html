@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Security policy: scripts only from this site; data can only be sent to this site and our
      Worker; images only from the hosts below. If you add a new image host or API, list it here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://optcg-api.arjunbansal-ai.workers.dev https://en.onepiece-cardgame.com https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://optcg-state.46jwnf9v56.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://optcg-api.arjunbansal-ai.workers.dev https://en.onepiece-cardgame.com https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://optcg-state.46jwnf9v56.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>OPTCG Utility Cards</title>
 <style>
 :root {
@@ -47,7 +47,24 @@ a:hover { text-decoration: underline; }
 .archetypes-box { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .archetypes-box #types-panel { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
 /* Main Card List: the scrollable list of card tiles (search bar sits above it, outside) */
-.main-card-list { height: 1450px; overflow-y: auto; padding-right: 4px; }
+.main-card-list { height: 750px; overflow-y: auto; padding-right: 4px; }
+/* Collection box: under the Main Card List, full width, scrolls at 500px */
+#owned-panel { margin-top: 12px; max-height: 500px; }
+#value-panel { margin-top: 12px; max-height: none; overflow: visible; }
+#value-plot { height: 380px; }
+/* compact button groups (Deck, Table, Collection) */
+.btn-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
+.btn-row button { padding: 3px 9px; font-size: 0.74em; border-radius: 12px; }
+.help-link { font-size: 0.74em; color: var(--muted); text-decoration: underline; margin-left: 4px; }
+.mv-line { font-size: 0.8em; color: var(--gold); font-weight: 600; margin: 2px 0 4px; }
+.mv-line:empty { display: none; }
+.own-thumb { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; flex-shrink: 0; border: 1px solid var(--border); }
+/* hover preview for Set Aside / Deck / In the mail / Table entries */
+#hover-card { position: fixed; z-index: 1300; pointer-events: none; display: none; width: 170px; background: var(--panel);
+  border: 1px solid var(--gold); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 0.78em; }
+#hover-card img { width: 100%; border-radius: 6px; display: block; aspect-ratio: 5 / 7; object-fit: cover; background: #0b1220; }
+#hover-card .hv-name { font-weight: 600; margin-top: 4px; }
+#hover-card .hv-price { color: var(--gold); font-weight: 700; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 input[type="text"] {
   flex: 1; min-width: 200px; padding: 8px 12px; border-radius: 20px;
@@ -219,8 +236,13 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     card functions box - REST..Clear Tags (500px wide)
     fine tuning box    - Sort: Cost/Power/Counter/Default + "Hide cards in"
     Archetypes box     - top right, beside the filter boxes
-    Main Card List     - scrollable list of card tiles under the search bar (#main-card-list)
-    Deck box           - right-hand column (#deck-panel)
+    Set Aside box      - left column, top (#set-aside)
+    Table box          - left column, under the Set Aside box (#table-panel)
+    Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
+    Collection box     - under the Main Card List, full width, scrolls at 500px (#owned-panel)
+    Market value box   - plotly graph under the Collection box (#value-panel)
+    Deck box           - right-hand column, top (#deck-panel)
+    In the mail box    - right-hand column, under the Deck box (#mail-panel)
 -->
 <div class="top-layout">
 <div class="top-filters">
@@ -320,35 +342,19 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
 <div class="sidebar">
   <div>
+    <!-- Set Aside box -->
     <div class="panel" id="set-aside">
       <h3>Set Aside</h3>
       <div id="set-aside-list" style="font-size:0.85em;color:var(--muted);">Click × on a card to set it aside.</div>
     </div>
+
+    <!-- Table box -->
     <div class="panel" style="margin-top:12px;" id="table-panel">
       <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <span class="state-chip" id="table-state"></span></h3>
+      <div class="btn-row">
+        <button class="secondary" id="shop-table-btn" onclick="openShoppingList(true)" style="display:none;" title="Deck and Table cards you don't own and haven't ordered">Shopping list: Deck + Table</button>
+      </div>
       <div id="table-list"></div>
-    </div>
-    <div class="panel" style="margin-top:12px;" id="owned-panel">
-      <h3>Collection <span id="owned-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(shared, cards we own)</span></h3>
-      <div id="owned-status" class="warnings"></div>
-      <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
-      <div style="margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="secondary" onclick="saveCollection()">Save Collection</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="reloadCollection()">Reload</button>
-        <button class="secondary" onclick="openImport()">Import TCGplayer orders</button>
-        <button class="secondary" onclick="openViewCollection()">View collection</button>
-        <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Step through cards whose version isn't recorded yet">Specify versions</button>
-      </div>
-      <div id="owned-list"></div>
-      <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="secondary" onclick="openShoppingList(false)">Shopping list: Deck</button>
-        <button class="secondary" onclick="openShoppingList(true)">Shopping list: Deck + Table</button>
-      </div>
-    </div>
-    <div class="panel" style="margin-top:12px;" id="mail-panel">
-      <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span></h3>
-      <div id="mail-list"></div>
     </div>
   </div>
 
@@ -359,22 +365,55 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     </div>
     <!-- Main Card List -->
     <div id="main-card-list" class="main-card-list"></div>
+
+    <!-- Collection box: full width of the main card column, scrolls at 500px -->
+    <div class="panel" id="owned-panel">
+      <h3>Collection <span id="owned-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(shared, cards we own)</span></h3>
+      <div id="owned-status" class="warnings"></div>
+      <div id="owned-value" class="mv-line"></div>
+      <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
+      <div class="btn-row">
+        <button class="secondary" onclick="saveCollection()">Save Collection</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="reloadCollection()">Reload</button>
+        <button class="secondary" onclick="openViewCollection()">View collection</button>
+        <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Step through cards whose version isn't recorded yet">Specify versions</button>
+        <a href="#" class="help-link" onclick="openImport(); return false;" title="Bookmark setup, or paste an import if the bookmark couldn't open this page">Import help / paste</a>
+      </div>
+      <div id="owned-list"></div>
+    </div>
+
+    <!-- Market value graph -->
+    <div class="panel" id="value-panel">
+      <h3>Market value over time</h3>
+      <div id="value-plot"></div>
+      <div id="value-note" class="meta"></div>
+    </div>
   </div>
 
   <div>
     <!-- Deck box -->
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
+      <div class="btn-row">
+        <button class="secondary" onclick="saveState()">Save State</button>
+        <button class="secondary" onclick="loadState()">Load State</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim format">Copy OPTCGSim</button>
+        <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
+        <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Cards in the deck you don't own and haven't ordered">Shopping list: Deck</button>
+      </div>
+      <div id="deck-value" class="mv-line"></div>
       <div id="deck-warnings" class="warnings"></div>
       <div id="deck-list" style="font-size:0.8em;"></div>
-      <button class="secondary" style="margin-top:8px;" onclick="copyDeck()">Copy OPTCGSim</button>
-      <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="secondary" onclick="saveState()">Save State</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="loadState()">Load State</button>
-        <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
-      </div>
     </div>
+
+    <!-- In the mail box -->
+    <div class="panel" style="margin-top:12px;" id="mail-panel">
+      <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span></h3>
+      <div id="mail-list"></div>
+    </div>
+
   </div>
 </div>
 
@@ -557,9 +596,11 @@ async function load() {
   if (!applied) { render(); refreshTypesList(); }
   const pendingImport = takeImportFromHash();
   // version names in the Collection / In the mail panels come from the TCGplayer data
+  renderValuePlot();
   loadTcgData().then(() => {
     renderOwned();
     renderIncoming();
+    renderDeck();
     if (pendingImport) openImport(pendingImport);
   });
 }
@@ -841,7 +882,7 @@ function renderSetAside() {
   el.innerHTML = [...setAside].map(id => {
     const c = cardById(id);
     if (!c) return '';
-    return `<div class="side-item" onclick="restoreCard('${id}')">${esc(c.id)} · ${esc(c.name)} · ${esc(c.cost || '?')}c · ${esc(c.colors)}</div>`;
+    return `<div class="side-item" data-hover-id="${esc(c.id)}" onclick="restoreCard('${id}')">${esc(c.id)} · ${esc(c.name)} · ${esc(c.cost || '?')}c · ${esc(c.colors)}</div>`;
   }).join('');
 }
 
@@ -931,22 +972,63 @@ function renderDeck() {
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
     const lead = isLeader(c);
-    return `<div class="side-item${lead ? ' leader-row' : ''}" onclick="removeFromDeck('${esc(d.id)}')" title="Click to remove one">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}</div>`;
+    return `<div class="side-item${lead ? ' leader-row' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}</div>`;
   }).join('') || '<div style="color:var(--muted);">Empty</div>';
   const w = deckWarnings();
   const el = document.getElementById('deck-warnings');
   el.className = 'warnings' + (w.length ? '' : ' ok');
   el.innerHTML = deck.length ? (w.length ? w.map(x => `<div>${esc(x)}</div>`).join('') : '<div>Tournament legal (1 Leader + 50, ≤4 each, colors match)</div>') : '';
+  const dv = deckValue();
+  document.getElementById('deck-value').textContent = deck.length && tcgData
+    ? `Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · standard versions` : '';
+  updateShopButtons();
 }
 
 function renderTable() {
   document.getElementById('table-count').textContent = table.length;
   document.getElementById('table-list').innerHTML = table.map(d => {
     const name = d.pid ? versionName(d.id, d.pid) : (cardById(d.id) || {}).name || '';
-    return `<div class="list-row"><span class="lbl" title="${esc(`${d.id} ${name}${d.pid ? ' (upgrade)' : ''}`)}">${esc(d.id)} ${esc(name)}${d.pid ? ' <span class="meta">(upgrade)</span>' : ''}</span>` +
+    return `<div class="list-row" data-hover-id="${esc(d.id)}"${d.pid ? ` data-hover-pid="${d.pid}"` : ''}><span class="lbl">${esc(d.id)} ${esc(name)}${d.pid ? ' <span class="meta">(upgrade)</span>' : ''}</span>` +
       (d.pid ? '' : `<button onclick="tableToDeck('${esc(d.id)}')" title="Add one copy to the deck">+Deck</button>`) +
       `<button onclick="removeFromTable('${esc(d.id)}', ${d.pid || 'null'})" title="Remove from table">×</button></div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Table on a card</div>';
+  updateShopButtons();
+}
+
+// ---------- Market value (TCGplayer market prices from data/tcgplayer.json)
+// A recorded version uses its own price; a card without a version uses the standard version.
+// (scripts/market_value.py computes the nightly history the same way.)
+function stdPrice(num) { const d = defaultVersion(tcgVersions(num)); return d ? d.price : null; }
+function priceOf(num, pid) {
+  if (pid) { const v = tcgByPid.get(pid); if (v) return v.price; }
+  return stdPrice(num);
+}
+function collectionValue() {
+  let total = 0, unpriced = 0;
+  Object.entries(ownedMap()).forEach(([k, q]) => {
+    const { id, pid } = splitKey(k);
+    const p = priceOf(baseId(id), pid);
+    if (p == null) unpriced += q; else total += p * q;
+  });
+  return { total, unpriced };
+}
+function deckValue() {
+  let total = 0, unpriced = 0;
+  deck.forEach(d => { const p = stdPrice(baseId(d.id)); if (p == null) unpriced += d.qty; else total += p * d.qty; });
+  return { total, unpriced };
+}
+
+// The shopping buttons only appear when there is something to buy: Deck when the deck has cards
+// that aren't owned or in the mail; Deck + Table when the Table adds more (or has upgrades).
+function updateShopButtons() {
+  const deckBtn = document.getElementById('shop-deck-btn'), tableBtn = document.getElementById('shop-table-btn');
+  if (!deckBtn || !tableBtn) return;
+  const deckNeed = shoppingNeeds(false).reduce((s, x) => s + x.need, 0);
+  const allNeed = shoppingNeeds(true).reduce((s, x) => s + x.need, 0);
+  deckBtn.style.display = deckNeed > 0 ? '' : 'none';
+  const tableAdds = allNeed > deckNeed || shoppingUpgrades().length > 0;
+  tableBtn.style.display = tableAdds ? '' : 'none';
+  tableBtn.parentElement.style.display = tableAdds ? '' : 'none';
 }
 
 // Shopping list = wanted − owned − in the mail, counted per card number (alt arts count as the same card).
@@ -1686,7 +1768,10 @@ function renderOwned() {
   document.getElementById('owned-list').innerHTML = rows.map(r => {
     const name = versionName(r.id, r.pid);
     const label = `${r.qty}x ${baseId(r.id)} ${name}${r.pid ? '' : ' (version not specified)'}`;
-    return `<div class="list-row"><span class="lbl" title="${esc(label)}">${r.qty}x ${esc(baseId(r.id))} ${esc(name)}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</span>` +
+    const img = r.pid
+      ? `<img class="own-thumb" src="${tcgImg(r.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(r.pid, true)}')">`
+      : `<img class="own-thumb" src="${proxyImg(baseId(r.id))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(baseId(r.id))}'" onclick="openModal(this.src)">`;
+    return `<div class="list-row">${img}<span class="lbl" title="${esc(label)}">${r.qty}x ${esc(baseId(r.id))} ${esc(name)}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</span>` +
       `<button onclick="ownedStep('${esc(r.k)}', 1)">+</button><button onclick="ownedStep('${esc(r.k)}', -1)">−</button></div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Own on a card, or import your TCGplayer orders</div>';
   const unspecified = rows.filter(r => !r.pid).reduce((s, r) => s + r.qty, 0);
@@ -1696,6 +1781,11 @@ function renderOwned() {
   document.getElementById('owned-spent').textContent = bought.length
     ? `${bought.reduce((s, p) => s + p.qty, 0)} cards bought on TCGplayer · ${money(paid)} paid · ${importedOrders.length} orders imported`
     : '';
+  const cv = collectionValue();
+  document.getElementById('owned-value').textContent = rows.length && tcgData
+    ? `Market value: ${money(cv.total)}${cv.unpriced ? ` (+${cv.unpriced} without a price)` : ''}` +
+      (unspecified ? ` · ${unspecified} cop${unspecified > 1 ? 'ies' : 'y'} without a version priced as the standard version` : '') : '';
+  updateShopButtons();
   const st = document.getElementById('owned-status');
   const dirty = collectionDirty();
   st.className = 'warnings' + (dirty ? '' : collectionMeta.updatedAt ? ' ok' : ' muted');
@@ -1718,11 +1808,106 @@ function renderIncoming() {
       (ls.length > 1 ? `<button onclick="markOrderArrived('${esc(order)}')" title="Every card in this order arrived">All arrived</button>` : '') + `</div>` +
       ls.map(p => {
         const name = versionName(p.id, p.pid);
-        return `<div class="list-row"><span class="lbl" title="${esc(`${p.qty}x ${p.id} ${name}`)}">${p.qty}x ${esc(p.id)} ${esc(name)}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
+        return `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(name)}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
           `<button onclick="markArrived('${esc(p.key)}')" title="It arrived: move it to the collection">Arrived</button>` +
           `<button onclick="removePurchase('${esc(p.key)}')" title="Cancelled or refunded">×</button></div>`;
       }).join('') + `</div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Nothing in the mail</div>';
+  updateShopButtons();
+}
+
+// ---------- Hover preview: Set Aside, Deck, In the mail and Table entries show the card image and
+// its market price (the exact version when known, otherwise the standard version).
+let hoverBox = null;
+function hoverPreview(e) {
+  const row = e.target && e.target.closest ? e.target.closest('[data-hover-id]') : null;
+  if (!row) { if (hoverBox) hoverBox.style.display = 'none'; return; }
+  const id = row.dataset.hoverId;
+  if (!VALID_ID.test(id || '')) return;
+  const pid = Number(row.dataset.hoverPid) || null;
+  if (!hoverBox) {
+    hoverBox = document.createElement('div');
+    hoverBox.id = 'hover-card';
+    hoverBox.innerHTML = '<img alt=""><div class="hv-name"></div><div class="meta hv-ver"></div><div class="hv-price"></div>';
+    document.body.appendChild(hoverBox);
+  }
+  const num = baseId(id);
+  const img = hoverBox.querySelector('img');
+  const src = pid ? tcgImg(pid) : proxyImg(id);
+  if (img.dataset.src !== src) {
+    img.dataset.src = src;
+    img.onerror = pid ? null : () => { img.onerror = null; img.src = officialImg(id); };
+    img.src = src;
+  }
+  const card = cardById(mainIdByBase[num]) || cardById(id);
+  hoverBox.querySelector('.hv-name').textContent = `${num} ${pid ? versionName(num, pid) : (card ? card.name : '')}`;
+  hoverBox.querySelector('.hv-ver').textContent = pid ? '' : 'standard version';
+  const price = tcgData ? priceOf(num, pid) : null;
+  hoverBox.querySelector('.hv-price').textContent = price != null ? `Market ${money(price)}` : (tcgData ? 'No market price' : 'Loading price…');
+  hoverBox.style.display = 'block';
+  const w = 182, h = hoverBox.offsetHeight || 290;
+  const x = e.clientX + 18 + w > window.innerWidth ? e.clientX - w - 18 : e.clientX + 18;
+  const y = Math.max(8, Math.min(e.clientY - 40, window.innerHeight - h - 8));
+  hoverBox.style.left = x + 'px';
+  hoverBox.style.top = y + 'px';
+}
+document.addEventListener('mouseover', hoverPreview);
+document.addEventListener('mousemove', e => { if (hoverBox && hoverBox.style.display === 'block') hoverPreview(e); });
+
+// ---------- Market value graph (data/market_value.csv, appended nightly by scripts/market_value.py)
+// Plotly (basic bundle, pinned version + integrity hash) is loaded only for this graph. The view
+// starts at the last 3 months; drag or zoom the graph to see older history.
+const PLOTLY_SRC = 'https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js';
+const PLOTLY_SRI = 'sha384-wQ3lfCxuvLfhHGiSdHF5+e3NZ1zNwEMd8/nII+K7VKChF9llO/OwOcn/aVRkB7az';
+function loadPlotly() {
+  if (window.Plotly) return Promise.resolve(window.Plotly);
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = PLOTLY_SRC; sc.integrity = PLOTLY_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = () => resolve(window.Plotly); sc.onerror = () => reject(new Error('Plotly failed to load'));
+    document.head.appendChild(sc);
+  });
+}
+async function renderValuePlot() {
+  const el = document.getElementById('value-plot'), note = document.getElementById('value-note');
+  let rows = [];
+  try {
+    const res = await fetch('data/market_value.csv', { cache: 'no-cache' });
+    if (res.ok) rows = parseCSV(await res.text());
+  } catch (e) { /* handled below */ }
+  const [head, ...data] = rows;
+  const col = n => (head || []).indexOf(n);
+  const iD = col('date'), iS = col('series'), iV = col('value');
+  const series = new Map();
+  if (iD >= 0 && iS >= 0 && iV >= 0) data.forEach(r => {
+    const d = r[iD], name = r[iS], v = Number(r[iV]);
+    if (!ISO_DATE.test(d || '') || !/^[A-Za-z0-9_ -]{1,64}$/.test(name || '') || !Number.isFinite(v)) return;
+    if (!series.has(name)) series.set(name, { x: [], y: [] });
+    series.get(name).x.push(d); series.get(name).y.push(v);
+  });
+  if (!series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
+  let Plotly;
+  try { Plotly = await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
+  const names = [...series.keys()].sort((a, b) => (b === 'Collection') - (a === 'Collection') || a.localeCompare(b));
+  const traces = names.map(n => ({ type: 'scatter', mode: 'lines+markers', name: n, x: series.get(n).x, y: series.get(n).y,
+    line: { width: n === 'Collection' ? 3 : 2 }, hovertemplate: '%{fullData.name}: $%{y:,.2f}<extra></extra>' }));
+  const dates = names.flatMap(n => series.get(n).x).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const start = new Date(last); start.setDate(start.getDate() - 90);
+  const startIso = start.toISOString().slice(0, 10);
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e8eef8', size: 12 },
+    margin: { l: 60, r: 16, t: 10, b: 40 }, hovermode: 'x unified', dragmode: 'pan',
+    legend: { orientation: 'h', y: -0.18 },
+    xaxis: { type: 'date', gridcolor: '#2a3650', range: first < startIso ? [startIso, last] : undefined },
+    yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero' },
+  };
+  el.style.display = '';
+  Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: true,
+    modeBarButtonsToRemove: ['select2d', 'lasso2d'] });
+  note.textContent = `Total market value each night (TCGplayer market prices). Collection = cards in the house; ` +
+    `each saved state's deck at standard-version prices. ${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
+    (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
 
 function mergeCollections(base, mine, theirs) {
