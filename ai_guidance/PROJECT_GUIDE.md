@@ -160,6 +160,11 @@ Everything else is a static file that the nightly job refreshes.
   reflect all the other active filters but ignore the archetype filter itself. Selected types
   float to the top, then the list sorts by count descending, then alphabetically.
 - **Sort:** by cost, power or counter (descending), or Default.
+- **Alternate arts of a card:** printings `_p1`, `_p2`… from the official card list (reprints, `_r`,
+  are left out).
+  - **"Alts ×N"** on a main-list card opens the standard art plus every alt art (`viewCardArts()`).
+  - **Hovering** the card's image shows them as a strip: the standard art and the first 7
+    (`altsHover()`, `data-alts` on the thumbnail).
 - **Card actions** (each card in the main list):
   - `−` minimizes the card text.
   - `×` sets the card aside, moving it to the "Set Aside" panel. Clicking it there restores it.

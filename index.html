@@ -86,6 +86,14 @@ a:hover { text-decoration: underline; }
 .mv-line:empty { display: none; }
 .own-thumb { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; flex-shrink: 0; border: 1px solid var(--border); }
 /* hover preview for Set Aside / Deck / In the mail / Table entries */
+/* main card list: hovering a card image shows its alternate arts */
+#alts-hover { position: fixed; z-index: 1300; pointer-events: none; display: none; max-width: 470px; background: var(--panel);
+  border: 1px solid var(--gold); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 0.75em; }
+#alts-hover .alts-row { display: flex; flex-wrap: wrap; gap: 6px; }
+#alts-hover figure { margin: 0; width: 104px; }
+#alts-hover img { width: 104px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; display: block; background: #0b1220; }
+#alts-hover figcaption { color: var(--muted); text-align: center; margin-top: 2px; }
+#alts-hover .alts-title { font-weight: 600; margin-bottom: 6px; }
 #hover-card { position: fixed; z-index: 1300; pointer-events: none; display: none; width: 170px; background: var(--panel);
   border: 1px solid var(--gold); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 0.78em; }
 #hover-card img { width: 100%; border-radius: 6px; display: block; aspect-ratio: 5 / 7; object-fit: cover; background: #0b1220; }
@@ -500,6 +508,16 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 </div>
 
+<div class="modal" id="arts-modal" onclick="closeCardArts()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:960px; width:92%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+      <h3 style="margin:0; color:var(--gold);" id="arts-title"></h3>
+      <button onclick="closeCardArts()">Close</button>
+    </div>
+    <div class="shop-grid" id="arts-grid"></div>
+  </div>
+</div>
+
 <div class="modal" id="choose-modal" onclick="closeChooser()" style="overflow-y:auto; align-items:flex-start; padding-top:60px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:460px; width:92%;" onclick="event.stopPropagation()">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
@@ -880,7 +898,7 @@ function render() {
     const tags = (c.tags || '').split(',').filter(Boolean);
     const imgSrc = proxyImg(c.id);
     div.innerHTML = `
-      <img class="thumb" src="${imgSrc}" alt="${esc(c.name)}" loading="lazy" decoding="async"
+      <img class="thumb" src="${imgSrc}" alt="${esc(c.name)}" loading="lazy" decoding="async"${altArts(c.id).length ? ` data-alts="${esc(c.id)}"` : ''}
         onerror="this.onerror=null;this.src='${officialImg(c.id)}'" onclick="openModal(this.src)">
       <div class="card-body">
         <div class="card-header">
@@ -895,6 +913,7 @@ function render() {
             <button onclick="addToDeck('${c.id}')" title="Add to deck">+Deck</button>
             <button onclick="addToTable('${c.id}')" title="Put on the table (considering)">+Table</button>
             <button onclick="ownCard('${c.id}')" title="Record owned copies (pick the version)">+Own</button>
+            ${altArts(c.id).length ? `<button onclick="viewCardArts('${c.id}')" title="See this card's alternate arts">Alts ×${altArts(c.id).length}</button>` : ''}
           </div>
         </div>
         <div class="meta">${esc(c.category)} · ${esc(c.cost || '—')}c · ${esc(c.power || '—')} · ${c.counterValue ? '+' + esc(c.counterValue) : '—'} · ${esc(c.colors)}</div>
@@ -2096,6 +2115,54 @@ function renderIncoming() {
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Nothing in the mail</div>';
   updateShopButtons();
 }
+
+// ---------- Alternate arts of a card (official card list printings: _p1, _p2, ... = alternate
+// arts; _r = reprints, left out). "Alts ×N" on a card opens them all; hovering the card's image in
+// the main list shows them as a strip.
+function altArts(id) {
+  const base = baseId(id);
+  return ((window.cardVariants && window.cardVariants[base]) || [])
+    .filter(v => /_p\d+$/.test(v.id))
+    .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+function artTile(id, label) {
+  return `<div class="shop-tile"><img src="${proxyImg(id)}" alt="${esc(id)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(id)}'" onclick="openModal(this.src)">` +
+    `<div class="nm">${esc(label)}</div><div class="meta">${esc(id)}</div></div>`;
+}
+function viewCardArts(id) {
+  const base = baseId(id);
+  const card = cardById(mainIdByBase[base]) || cardById(id);
+  const alts = altArts(id);
+  document.getElementById('arts-title').textContent = `${base} ${card ? card.name : ''} · ${alts.length} alternate art${alts.length === 1 ? '' : 's'}`;
+  document.getElementById('arts-grid').innerHTML = artTile(base, 'Standard') + alts.map((v, i) => artTile(v.id, `Alt art ${i + 1}`)).join('');
+  document.getElementById('arts-modal').classList.add('open');
+}
+function closeCardArts() { document.getElementById('arts-modal').classList.remove('open'); }
+
+let altsBox = null, altsFor = null;
+function altsHover(e) {
+  const img = e.target && e.target.closest ? e.target.closest('img.thumb[data-alts]') : null;
+  if (!img) { altsFor = null; if (altsBox) altsBox.style.display = 'none'; return; }
+  const id = img.dataset.alts;
+  if (!VALID_ID.test(id || '')) return;
+  if (!altsBox) { altsBox = document.createElement('div'); altsBox.id = 'alts-hover'; document.body.appendChild(altsBox); }
+  if (altsFor !== id) {
+    altsFor = id;
+    const base = baseId(id), alts = altArts(id);
+    const fig = (vid, label) => `<figure><img src="${proxyImg(vid)}" alt="" onerror="this.onerror=null;this.src='${officialImg(vid)}'"><figcaption>${esc(label)}</figcaption></figure>`;
+    altsBox.innerHTML = `<div class="alts-title">${esc(base)} · ${alts.length} alternate art${alts.length === 1 ? '' : 's'}</div>` +
+      `<div class="alts-row">${fig(base, 'Standard')}${alts.slice(0, 7).map((v, i) => fig(v.id, 'Alt ' + (i + 1))).join('')}</div>` +
+      (alts.length > 7 ? `<div class="meta" style="margin-top:4px;">+${alts.length - 7} more: click "Alts" to see all</div>` : '');
+  }
+  altsBox.style.display = 'block';
+  const w = altsBox.offsetWidth || 470, h = altsBox.offsetHeight || 200;
+  const x = e.clientX + 20 + w > window.innerWidth ? Math.max(8, e.clientX - w - 20) : e.clientX + 20;
+  const y = Math.max(8, Math.min(e.clientY - 30, window.innerHeight - h - 8));
+  altsBox.style.left = x + 'px';
+  altsBox.style.top = y + 'px';
+}
+document.addEventListener('mouseover', altsHover);
+document.addEventListener('mousemove', e => { if (altsBox && altsBox.style.display === 'block') altsHover(e); });
 
 // ---------- Hover preview: Set Aside, Deck, In the mail and Table entries show the card image and
 // its market price (the exact version when known, otherwise the standard version).
