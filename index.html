@@ -49,7 +49,26 @@ a:hover { text-decoration: underline; }
 /* Main Card List: the scrollable list of card tiles (search bar sits above it, outside) */
 .main-card-list { height: 750px; overflow-y: auto; padding-right: 4px; }
 /* Collection box: under the Main Card List, full width, scrolls at 500px */
-#owned-panel { margin-top: 12px; max-height: 500px; }
+#owned-panel { margin-top: 12px; max-height: none; overflow: visible; }
+/* Collection table: sortable columns, search, scrolls at 500px with the header pinned */
+.coll-tools { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.coll-search { flex: 1; margin: 0; }
+.coll-missing { font-size: 0.75em; color: var(--muted); white-space: nowrap; text-decoration: none; border-bottom: 1px dotted var(--muted); }
+.coll-missing:empty { display: none; }
+.coll-missing.on { color: var(--gold); border-bottom-color: var(--gold); }
+.coll-wrap { max-height: 500px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.coll-table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
+.coll-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); color: var(--gold); text-align: left;
+  font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; user-select: none; }
+.coll-table th.sortable { cursor: pointer; }
+.coll-table th.sortable:hover { color: var(--text); }
+.coll-table th .arrow { color: var(--muted); font-size: 0.85em; margin-left: 3px; }
+.coll-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.coll-table tbody tr:hover { background: #1e2a42; }
+.coll-table td.num, .coll-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.coll-table td.acts { white-space: nowrap; text-align: right; }
+.coll-table td.acts button { padding: 1px 7px; font-size: 0.9em; border-radius: 8px; }
+.coll-table .own-thumb { display: block; }
 #value-panel { margin-top: 12px; max-height: none; overflow: visible; }
 #value-plot { height: 380px; }
 /* compact button groups (Deck, Table, Collection) */
@@ -380,7 +399,25 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
         <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Step through cards whose version isn't recorded yet">Specify versions</button>
         <a href="#" class="help-link" onclick="openImport(); return false;" title="Bookmark setup, or paste an import if the bookmark couldn't open this page">Import help / paste</a>
       </div>
-      <div id="owned-list"></div>
+      <div class="coll-tools">
+        <input id="coll-search" class="coll-search" type="text" placeholder="Search the collection (name, number, color)…" aria-label="Search the collection" oninput="renderOwned()">
+        <a href="#" id="coll-missing" class="coll-missing" onclick="toggleMissingPrices(); return false;"></a>
+      </div>
+      <div class="coll-wrap">
+        <table class="coll-table">
+          <thead><tr>
+            <th></th>
+            <th class="sortable num" data-sort="qty" onclick="sortCollection('qty')">Qty<span class="arrow"></span></th>
+            <th class="sortable num" data-sort="mv" onclick="sortCollection('mv')">MktVal<span class="arrow"></span></th>
+            <th class="sortable" data-sort="name" onclick="sortCollection('name')">Card Name<span class="arrow"></span></th>
+            <th class="sortable" data-sort="num" onclick="sortCollection('num')">Card Number<span class="arrow"></span></th>
+            <th class="sortable" data-sort="color" onclick="sortCollection('color')">Color<span class="arrow"></span></th>
+            <th class="sortable num" data-sort="tot" onclick="sortCollection('tot')">MktVal_tot<span class="arrow"></span></th>
+            <th></th>
+          </tr></thead>
+          <tbody id="owned-list"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Market value graph -->
@@ -1777,22 +1814,64 @@ function renderViewCollection() {
     : 'TCGplayer prices are unavailable right now.';
 }
 
+// Collection table sort: default by card number; clicking a header sorts by it, clicking again flips.
+let collSort = { key: 'num', dir: 1 };
+let collMissingOnly = false;   // show only cards without a market price
+function toggleMissingPrices() { collMissingOnly = !collMissingOnly; renderOwned(); }
+function sortCollection(key) {
+  collSort = collSort.key === key ? { key, dir: -collSort.dir } : { key, dir: key === 'mv' || key === 'tot' || key === 'qty' ? -1 : 1 };
+  renderOwned();
+}
+
 function renderOwned() {
   const m = ownedMap();
   const rows = Object.entries(m).map(([k, qty]) => ({ k, qty, ...splitKey(k) }))
     .sort((a, b) => baseId(a.id).localeCompare(baseId(b.id)) || (a.pid || 0) - (b.pid || 0));
   document.getElementById('owned-count').textContent = rows.reduce((s, r) => s + r.qty, 0);
   const arrivedKeys = new Set(purchases.filter(p => p.arrived && !p.removed).map(p => verKey(p.id, p.pid)));
-  document.getElementById('owned-list').innerHTML = rows.map(r => {
-    const name = versionName(r.id, r.pid);
-    const label = `${r.qty}x ${baseId(r.id)} ${name}${r.pid ? '' : ' (version not specified)'}`;
+  const q = (document.getElementById('coll-search')?.value || '').trim().toLowerCase();
+  const table = rows.map(r => {
+    const num = baseId(r.id);
+    const card = cardById(mainIdByBase[num]) || cardById(r.id);
+    const mv = tcgData ? priceOf(num, r.pid) : null;
+    return { ...r, num, name: versionName(r.id, r.pid) + (r.pid ? '' : ' (version not specified)'),
+      color: (card && card.colors || '').split('|').filter(Boolean).join('/'), mv, tot: mv != null ? mv * r.qty : null };
+  });
+  // Cards without a market price: a subtle count; clicking it shows only those cards.
+  const missing = tcgData ? table.filter(r => r.mv == null) : [];
+  if (!missing.length) collMissingOnly = false;
+  const ml = document.getElementById('coll-missing');
+  ml.textContent = missing.length
+    ? (collMissingOnly ? `Showing ${missing.length} without a price · show all` : `⚠ ${missing.length} without a price`) : '';
+  ml.title = missing.length ? `${missing.reduce((s, r) => s + r.qty, 0)} copies across ${missing.length} card versions have no TCGplayer market price. Click to ${collMissingOnly ? 'show every card' : 'show only these'}.` : '';
+  ml.classList.toggle('on', collMissingOnly);
+  const shown = (collMissingOnly ? missing : table).filter(r => !q || `${r.name} ${r.num} ${r.color}`.toLowerCase().includes(q));
+  table.length = 0; table.push(...shown);
+  const { key, dir } = collSort;
+  table.sort((a, b) => {
+    let x = a[key], y = b[key];
+    // a missing price counts as the lowest value: first when sorting low-to-high, last high-to-low
+    if (key === 'mv' || key === 'tot') { x = x ?? -Infinity; y = y ?? -Infinity; if (x === y) return a.num.localeCompare(b.num); }
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+    return c * dir || a.num.localeCompare(b.num) || (a.pid || 0) - (b.pid || 0);
+  });
+  document.querySelectorAll('.coll-table th[data-sort]').forEach(th => {
+    th.querySelector('.arrow').textContent = th.dataset.sort === key ? (dir > 0 ? '▲' : '▼') : '';
+  });
+  document.getElementById('owned-list').innerHTML = table.map(r => {
     const img = r.pid
       ? `<img class="own-thumb" src="${tcgImg(r.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(r.pid, true)}')">`
-      : `<img class="own-thumb" src="${proxyImg(baseId(r.id))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(baseId(r.id))}'" onclick="openModal(this.src)">`;
-    return `<div class="list-row">${img}<span class="lbl" title="${esc(label)}">${r.qty}x ${esc(baseId(r.id))} ${esc(name)}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</span>` +
-      `<button onclick="ownedStep('${esc(r.k)}', 1)">+</button><button onclick="ownedStep('${esc(r.k)}', -1)" title="Remove a copy (sold, traded, lost)">−</button>` +
-      (arrivedKeys.has(r.k) ? `<button onclick="moveBackToMail('${esc(r.k)}')" title="Not here yet: move it back to In the mail">↩</button>` : '') + `</div>`;
-  }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Own on a card, or import your TCGplayer orders</div>';
+      : `<img class="own-thumb" src="${proxyImg(r.num)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(r.num)}'" onclick="openModal(this.src)">`;
+    return `<tr><td>${img}</td><td class="num">${r.qty}</td><td class="num">${money(r.mv)}</td>` +
+      `<td>${esc(r.name.replace(' (version not specified)', ''))}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</td>` +
+      `<td>${esc(r.num)}</td><td>${esc(r.color || '—')}</td><td class="num">${money(r.tot)}</td>` +
+      `<td class="acts"><button onclick="ownedStep('${esc(r.k)}', 1)" title="Add a copy">+</button>` +
+      `<button onclick="ownedStep('${esc(r.k)}', -1)" title="Remove a copy (sold, traded, lost)">−</button>` +
+      (arrivedKeys.has(r.k) ? `<button onclick="moveBackToMail('${esc(r.k)}')" title="Not here yet: move it back to In the mail">↩</button>` : '') + `</td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="meta" style="padding:10px;">${rows.length ? 'No cards match.' : 'Empty: use +Own on a card, or import your TCGplayer orders'}</td></tr>`;
   const unspecified = rows.filter(r => !r.pid).reduce((s, r) => s + r.qty, 0);
   document.getElementById('specify-btn').textContent = `Specify versions (${unspecified})`;
   const bought = purchases.filter(p => !p.removed);

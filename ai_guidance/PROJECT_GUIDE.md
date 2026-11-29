@@ -469,7 +469,16 @@ bookmarklet**. Every rule below protects that path.
 - **Market value** (`priceOf()`, `stdPrice()`): a recorded version is priced at its own TCGplayer
   market price; a card without a version at the standard version (`defaultVersion()`). The
   Collection box shows the collection's total; the Deck box shows the deck's (standard versions).
-- **Thumbnails:** each Collection entry shows a small image.
+- **Collection table** (hand-built, no library): the columns are image, Qty, MktVal (one card),
+  Card Name (the version), Card Number, Color, MktVal_tot (MktVal × Qty), and an unlabeled column
+  of + / − / ↩ buttons.
+  - **Sorting:** click a header to sort and click again to flip (`collSort`; default card number;
+    numbers start high-first). A missing price counts as the lowest value, so MktVal or
+    MktVal_tot low-to-high lists those cards first.
+  - **Missing prices:** a subtle "⚠ N without a price" link beside the search shows only those
+    cards (`collMissingOnly`); clicking it again shows everything.
+  - **Search** filters on name, number and color.
+  - **Scrolling:** no pages; the table scrolls in a 500px box with the header pinned.
 - **Hover preview:** entries in Set Aside, Deck, In the mail and Table carry `data-hover-id` /
   `data-hover-pid`. Hovering shows the card image and market price (`hoverPreview()`).
 - **Value history:** `scripts/market_value.py` runs nightly after the price sync and appends to
