@@ -938,7 +938,7 @@
       "pid": 661693,
       "qty": 2,
       "price": 5.69,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -950,7 +950,7 @@
       "pid": 656060,
       "qty": 1,
       "price": 4.35,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -962,7 +962,7 @@
       "pid": 654096,
       "qty": 3,
       "price": 2.99,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -974,7 +974,7 @@
       "pid": 528582,
       "qty": 1,
       "price": 0.25,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -986,7 +986,7 @@
       "pid": 541661,
       "qty": 2,
       "price": 6.1,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -998,7 +998,7 @@
       "pid": 528582,
       "qty": 2,
       "price": 0.19,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1010,7 +1010,7 @@
       "pid": 558063,
       "qty": 2,
       "price": 3,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1022,7 +1022,7 @@
       "pid": 539770,
       "qty": 1,
       "price": 11.4,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1034,7 +1034,7 @@
       "pid": 643865,
       "qty": 1,
       "price": 7.82,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1058,7 +1058,7 @@
       "pid": 558048,
       "qty": 3,
       "price": 0.88,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1070,7 +1070,7 @@
       "pid": 617069,
       "qty": 4,
       "price": 0.42,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1082,7 +1082,7 @@
       "pid": 656193,
       "qty": 3,
       "price": 0.29,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1094,7 +1094,7 @@
       "pid": 539772,
       "qty": 2,
       "price": 1.79,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1106,7 +1106,7 @@
       "pid": 634617,
       "qty": 1,
       "price": 1.22,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1130,7 +1130,7 @@
       "pid": 545808,
       "qty": 2,
       "price": 1.41,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1142,7 +1142,7 @@
       "pid": 558048,
       "qty": 1,
       "price": 1,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1154,7 +1154,7 @@
       "pid": 656193,
       "qty": 1,
       "price": 0.25,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1166,7 +1166,7 @@
       "pid": 634617,
       "qty": 1,
       "price": 1.11,
-      "arrived": false,
+      "arrived": true,
       "removed": false
     },
     {
@@ -1253,5 +1253,5 @@
     "fd62a0edadbce101",
     "fd7c8eff174738cc"
   ],
-  "updatedAt": "2026-11-29T15:25:37.526Z"
+  "updatedAt": "2026-11-29T17:05:49.279Z"
 }
