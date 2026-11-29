@@ -70,6 +70,12 @@ a:hover { text-decoration: underline; }
 .coll-table td.acts { white-space: nowrap; text-align: right; }
 .coll-table td.acts button { padding: 1px 7px; font-size: 0.9em; border-radius: 8px; }
 .coll-table .own-thumb { display: block; }
+.coll-table td.avail-neg { color: #f85149; font-weight: 700; }
+.coll-table td.avail-zero { color: var(--muted); }
+.coll-table th.deckcol { color: #7eb8ff; }
+.coll-table td.deckcol { color: #7eb8ff; font-weight: 600; }
+.coll-table td.acts button.deck-act { border-color: #3a5a8a; }
+.coll-table td.acts button:disabled { opacity: 0.35; cursor: default; }
 #value-panel { margin-top: 12px; max-height: none; overflow: visible; }
 #value-plot { height: 380px; }
 /* compact button groups (Deck, Table, Collection) */
@@ -215,6 +221,8 @@ button.secondary { background: #2a3650; }
 .list-row .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row button { padding: 1px 6px; font-size: 0.85em; border-radius: 8px; }
 .leader-row { color: var(--gold); font-weight: 600; }
+.side-item.can-use { background: rgba(63,185,80,0.10); border-left: 3px solid #3fb950; padding-left: 6px; }
+.use-mine { padding: 0 7px; font-size: 0.85em; border-radius: 8px; border-color: #3fb950; color: #3fb950; margin-left: 4px; }
 .state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap; }
 .state-chip:empty { display: none; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
@@ -406,16 +414,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       </div>
       <div class="coll-wrap">
         <table class="coll-table">
-          <thead><tr>
-            <th></th>
-            <th class="sortable num" data-sort="qty" onclick="sortCollection('qty')">Qty<span class="arrow"></span></th>
-            <th class="sortable num" data-sort="mv" onclick="sortCollection('mv')">MktVal<span class="arrow"></span></th>
-            <th class="sortable" data-sort="name" onclick="sortCollection('name')">Card Name<span class="arrow"></span></th>
-            <th class="sortable" data-sort="num" onclick="sortCollection('num')">Card Number<span class="arrow"></span></th>
-            <th class="sortable" data-sort="color" onclick="sortCollection('color')">Color<span class="arrow"></span></th>
-            <th class="sortable num" data-sort="tot" onclick="sortCollection('tot')">MktVal_tot<span class="arrow"></span></th>
-            <th></th>
-          </tr></thead>
+          <thead id="owned-head"></thead>
           <tbody id="owned-list"></tbody>
         </table>
       </div>
@@ -501,6 +500,16 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 </div>
 
+<div class="modal" id="choose-modal" onclick="closeChooser()" style="overflow-y:auto; align-items:flex-start; padding-top:60px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:460px; width:92%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+      <h3 style="margin:0; color:var(--gold);" id="choose-title"></h3>
+      <button onclick="closeChooser()">Cancel</button>
+    </div>
+    <div id="choose-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+</div>
+
 <div class="modal" id="view-modal" onclick="closeViewCollection()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:1100px; width:94%;" onclick="event.stopPropagation()">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -577,6 +586,7 @@ let mainIdByBase = {};    // base card number -> id of the card shown in the mai
 let owned = [];            // manual collection changes [{id, pid?, qty}] (see "Shared collection")
 let purchases = [];        // imported TCGplayer order lines (see "Shared collection")
 let importedOrders = [];   // hashes of imported order numbers
+let allocations = {};      // saved decks' collection allocations { stateName: { "num|pid": n } } (see "Deck allocations")
 let setAside = new Set();
 let deck = [];
 let activeBlocks = new Set();
@@ -945,8 +955,128 @@ function bump(list, id, delta) {
 }
 
 // Tournament rules are WARNINGS only; nothing is ever blocked.
-function addToDeck(id) { deck = bump(deck, id, 1); renderDeck(); afterListChange(id); }
-function removeFromDeck(id) { deck = bump(deck, id, -1); renderDeck(); afterListChange(id); }
+function addToDeck(id) { deck = bump(deck, id, 1); renderDeck(); afterListChange(id); renderOwned(); }
+
+// ---------- Deck allocations
+// A deck entry is { id, qty, alloc? } where alloc = { "<pid>" | "none": n } counts the copies that came
+// FROM THE COLLECTION (by version). Copies added from the main card list are not allocated and are
+// unlimited (the deck rules only warn). Allocated copies can never exceed Available:
+//   Available = owned − allocations of every OTHER saved deck − this deck's current allocations.
+// Saving a state also records the deck's allocations in the shared collection file, under the
+// state's name, which is what the Collection table's per-deck columns show.
+const sumAlloc = d => Object.values((d && d.alloc) || {}).reduce((s, n) => s + n, 0);
+const allocKey = (num, v) => verKey(num, v === 'none' || v == null ? null : Number(v));
+function workingAlloc() {
+  const m = {};
+  deck.forEach(d => Object.entries(d.alloc || {}).forEach(([v, n]) => { const k = allocKey(baseId(d.id), v); m[k] = (m[k] || 0) + n; }));
+  return m;
+}
+function ownedByAllocKey() {
+  const m = {};
+  Object.entries(ownedMap()).forEach(([k, q]) => { const { id, pid } = splitKey(k); const a = verKey(baseId(id), pid); m[a] = (m[a] || 0) + q; });
+  return m;
+}
+function otherDecksAlloc() {
+  const m = {};
+  Object.entries(allocations).forEach(([name, a]) => {
+    if (name === currentStateName) return;   // the current deck is counted from the working deck instead
+    Object.entries(a).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; });
+  });
+  return m;
+}
+function availableFor(akey) {
+  return (ownedByAllocKey()[akey] || 0) - (otherDecksAlloc()[akey] || 0) - (workingAlloc()[akey] || 0);
+}
+// "+Deck" on a Collection row: use one owned copy in the deck. If the deck already has copies of
+// that card from the card list, one of those becomes this owned copy (no 5th copy appears).
+function addFromCollection(rowKey) {
+  const { id, pid } = splitKey(rowKey);
+  const num = baseId(id), akey = verKey(num, pid), v = pid ? String(pid) : 'none';
+  if (availableFor(akey) <= 0) { alert('Every copy of this card you own is already in a deck.'); return; }
+  let e = deck.find(d => baseId(d.id) === num);
+  if (!e) { e = { id: mainIdByBase[num] || id, qty: 0 }; deck.push(e); }
+  e.alloc = e.alloc || {};
+  if (sumAlloc(e) >= e.qty) e.qty++;   // no card-list copy to convert: add a new copy
+  e.alloc[v] = (e.alloc[v] || 0) + 1;
+  renderDeck(); afterListChange(num); renderOwned();
+}
+// "−Deck" on a Collection row: take one of those owned copies back out of the deck.
+function removeFromCollectionDeck(rowKey) {
+  const { id, pid } = splitKey(rowKey);
+  const num = baseId(id), v = pid ? String(pid) : 'none';
+  const e = deck.find(d => baseId(d.id) === num && d.alloc && d.alloc[v] > 0);
+  if (!e) return;
+  e.alloc[v]--; if (!e.alloc[v]) delete e.alloc[v];
+  e.qty--;
+  deck = deck.filter(d => d.qty > 0);
+  renderDeck(); afterListChange(num); renderOwned();
+}
+// Clicking a Deck entry removes one copy: card-list copies first, owned (allocated) copies last.
+function removeFromDeck(id) {
+  const e = deck.find(d => d.id === id);
+  if (!e) return;
+  if (e.qty <= sumAlloc(e)) {
+    const v = Object.keys(e.alloc).filter(k => e.alloc[k] > 0).pop();
+    e.alloc[v]--; if (!e.alloc[v]) delete e.alloc[v];
+  }
+  e.qty--;
+  deck = deck.filter(d => d.qty > 0);
+  renderDeck(); afterListChange(id); renderOwned();
+}
+function cleanDeck(list) {
+  return (Array.isArray(list) ? list : []).map(d => {
+    const id = String(d && d.id || ''), qty = Math.floor(Number(d && d.qty));
+    if (!VALID_ID.test(id) || !(qty > 0)) return null;
+    const alloc = {}; let left = qty;
+    Object.entries(d.alloc && typeof d.alloc === 'object' ? d.alloc : {}).forEach(([v, n]) => {
+      n = Math.min(Math.floor(Number(n)), left);
+      if (n > 0 && (v === 'none' || /^\d{1,12}$/.test(v))) { alloc[v] = n; left -= n; }
+    });
+    return Object.keys(alloc).length ? { id, qty, alloc } : { id, qty };
+  }).filter(Boolean);
+}
+// Card-list copies in the deck that could be swapped for owned copies that aren't in any deck.
+function freeVersions(num) {
+  return Object.keys(ownedMap()).map(k => ({ k, ...splitKey(k) })).filter(r => baseId(r.id) === num)
+    .map(r => ({ rowKey: r.k, pid: r.pid, avail: availableFor(verKey(num, r.pid)) })).filter(r => r.avail > 0);
+}
+function useMine(d) {
+  const unallocated = d.qty - sumAlloc(d);
+  if (unallocated <= 0) return 0;
+  return Math.min(unallocated, freeVersions(baseId(d.id)).reduce((s, v) => s + v.avail, 0));
+}
+// "use mine" on a Deck row: turn one card-list copy into an owned copy (same accounting as +Deck in
+// the Collection table). With several free versions, ask which one is going in the deck.
+function useFromCollection(deckId) {
+  const num = baseId(deckId);
+  const vs = freeVersions(num);
+  if (!vs.length) return;
+  if (vs.length === 1) { addFromCollection(vs[0].rowKey); return; }
+  const list = document.getElementById('choose-list');
+  list.replaceChildren();
+  document.getElementById('choose-title').textContent = `Which ${num} are you using?`;
+  vs.forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = `${versionName(num, v.pid)}${v.pid ? '' : ' (version not specified)'} · ${v.avail} free`;
+    b.addEventListener('click', () => { closeChooser(); addFromCollection(v.rowKey); });
+    list.appendChild(b);
+  });
+  document.getElementById('choose-modal').classList.add('open');
+}
+function closeChooser() { document.getElementById('choose-modal').classList.remove('open'); }
+
+// After a successful Save State: record this deck's allocations in the shared collection.
+async function recordAllocations(password, name) {
+  const now = cleanAllocations({ [name]: workingAlloc() })[name] || {};
+  if (JSON.stringify(now) === JSON.stringify(allocations[name] || {})) return '';
+  if (collectionLoadError)
+    return "\n\nNote: the cards this deck uses from the collection couldn't be recorded, because the shared collection didn't load. Reload the page and save the state again.";
+  if (Object.keys(now).length) allocations[name] = now; else delete allocations[name];
+  const ok = await saveCollection({ password, quiet: true });
+  renderOwned();
+  return ok ? `\n\nThe cards it uses from the collection were recorded too (Collection column "${name}").`
+    : "\n\nNote: the state was saved, but recording the cards it uses from the collection failed. Click Save Collection to retry.";
+}
 function addToTable(id) {
   if (!table.some(d => d.id === id && !d.pid)) table.push({ id, qty: 1 });
   renderTable(); afterListChange(id);
@@ -1010,7 +1140,8 @@ function renderDeck() {
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
     const lead = isLeader(c);
-    return `<div class="side-item${lead ? ' leader-row' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}</div>`;
+    return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}` +
+      (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') + `</div>`;
   }).join('') || '<div style="color:var(--muted);">Empty</div>';
   const w = deckWarnings();
   const el = document.getElementById('deck-warnings');
@@ -1636,16 +1767,35 @@ function cleanPurchases(list) {
 const cleanOrders = list => [...new Set((Array.isArray(list) ? list : [])
   .filter(k => typeof k === 'string' && /^[0-9a-z_-]{1,64}$/i.test(k)))].sort();
 
-const collectionState = () => ({ owned: cleanManual(owned), purchases: cleanPurchases(purchases), orders: cleanOrders(importedOrders) });
+const collectionState = () => ({ owned: cleanManual(owned), purchases: cleanPurchases(purchases), orders: cleanOrders(importedOrders),
+  allocations: cleanAllocations(allocations) });
+// { stateName: { "OP18-031|712892": 2, "EB01-012|": 1 } }: how many owned copies (card number + version,
+// "" = version not specified) each saved deck uses. Written when a state is saved.
+function cleanAllocations(a) {
+  const out = {};
+  if (!a || typeof a !== 'object') return out;
+  Object.keys(a).sort().forEach(name => {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(name) || !a[name] || typeof a[name] !== 'object') return;
+    const m = {};
+    Object.keys(a[name]).sort().forEach(k => {
+      const i = k.indexOf('|'), id = k.slice(0, i), pid = k.slice(i + 1), n = Math.floor(Number(a[name][k]));
+      if (i > 0 && VALID_ID.test(id) && (pid === '' || /^\d{1,12}$/.test(pid)) && n > 0) m[k] = n;
+    });
+    if (Object.keys(m).length) out[name] = m;
+  });
+  return out;
+}
 function setCollection(st) {
   owned = cleanManual(st.owned);
   purchases = cleanPurchases(st.purchases);
   importedOrders = cleanOrders(st.orders);
+  allocations = cleanAllocations(st.allocations);
 }
 function collectionDirty() {
   const b = collectionBase;
   return JSON.stringify(collectionState()) !==
-    JSON.stringify({ owned: cleanManual(b.owned), purchases: cleanPurchases(b.purchases), orders: cleanOrders(b.orders) });
+    JSON.stringify({ owned: cleanManual(b.owned), purchases: cleanPurchases(b.purchases), orders: cleanOrders(b.orders),
+      allocations: cleanAllocations(b.allocations) });
 }
 
 // What is actually in the house: key (card|version) -> qty, never below 0.
@@ -1746,6 +1896,7 @@ function removePurchase(key) {
 function collectionChanged(ids) {
   renderOwned();
   renderIncoming();
+  renderDeck();
   if (hideIn.size) { render(); refreshTypesList(); return; }
   [...new Set(ids)].forEach(afterListChange);
 }
@@ -1819,8 +1970,9 @@ function renderViewCollection() {
 let collSort = { key: 'num', dir: 1 };
 let collMissingOnly = false;   // show only cards without a market price
 function toggleMissingPrices() { collMissingOnly = !collMissingOnly; renderOwned(); }
+const numericCol = k => ['qty', 'avail', 'mv', 'tot'].includes(k) || k.startsWith('alloc:');
 function sortCollection(key) {
-  collSort = collSort.key === key ? { key, dir: -collSort.dir } : { key, dir: key === 'mv' || key === 'tot' || key === 'qty' ? -1 : 1 };
+  collSort = collSort.key === key ? { key, dir: -collSort.dir } : { key, dir: numericCol(key) ? -1 : 1 };
   renderOwned();
 }
 
@@ -1831,13 +1983,33 @@ function renderOwned() {
   document.getElementById('owned-count').textContent = rows.reduce((s, r) => s + r.qty, 0);
   const arrivedKeys = new Set(purchases.filter(p => p.arrived && !p.removed).map(p => verKey(p.id, p.pid)));
   const q = (document.getElementById('coll-search')?.value || '').trim().toLowerCase();
+  // Per-deck columns: every saved deck with allocations, plus the current deck while it has
+  // unsaved allocations (marked *). The current deck's column shows the working deck.
+  const work = workingAlloc(), other = otherDecksAlloc(), ownedA = ownedByAllocKey();
+  const workDiffers = JSON.stringify(cleanAllocations({ x: work }).x || {}) !== JSON.stringify(allocations[currentStateName] || {});
+  const deckCols = Object.keys(allocations).filter(n => n !== currentStateName).sort((a, b) => a.localeCompare(b))
+    .map(n => ({ name: n, label: n, vals: allocations[n] }));
+  if (Object.keys(work).length || allocations[currentStateName])
+    deckCols.push({ name: currentStateName, label: currentStateName + (workDiffers ? '*' : ''), vals: work, current: true });
   const table = rows.map(r => {
     const num = baseId(r.id);
     const card = cardById(mainIdByBase[num]) || cardById(r.id);
     const mv = tcgData ? priceOf(num, r.pid) : null;
-    return { ...r, num, name: versionName(r.id, r.pid) + (r.pid ? '' : ' (version not specified)'),
-      color: (card && card.colors || '').split('|').filter(Boolean).join('/'), mv, tot: mv != null ? mv * r.qty : null };
+    const akey = verKey(num, r.pid);
+    const row = { ...r, num, akey, name: versionName(r.id, r.pid) + (r.pid ? '' : ' (version not specified)'),
+      color: (card && card.colors || '').split('|').filter(Boolean).join('/'), mv, tot: mv != null ? mv * r.qty : null,
+      avail: (ownedA[akey] || 0) - (other[akey] || 0) - (work[akey] || 0), inDeck: work[akey] || 0 };
+    deckCols.forEach(c => { row['alloc:' + c.name] = c.vals[akey] || 0; });
+    return row;
   });
+  if (collSort.key.startsWith('alloc:') && !deckCols.some(c => 'alloc:' + c.name === collSort.key)) collSort = { key: 'num', dir: 1 };
+  const cols = [['', ''], ['Qty', 'qty'], ['Available', 'avail'], ['MktVal', 'mv'], ['Card Name', 'name'], ['Card Number', 'num'],
+    ['Color', 'color'], ['MktVal_tot', 'tot'], ...deckCols.map(c => [c.label, 'alloc:' + c.name, c.current && workDiffers]), ['', '']];
+  document.getElementById('owned-head').innerHTML = '<tr>' + cols.map(([label, key, unsaved]) => key
+    ? `<th class="sortable${numericCol(key) ? ' num' : ''}${key.startsWith('alloc:') ? ' deckcol' : ''}" data-sort="${esc(key)}" onclick="sortCollection('${esc(key)}')"` +
+      (unsaved ? ' title="Not saved yet: Save State records it"' : key.startsWith('alloc:') ? ` title="Copies allocated to the saved deck ${esc(label)}"` : '') +
+      `>${esc(label)}<span class="arrow"></span></th>`
+    : '<th></th>').join('') + '</tr>';
   // Cards without a market price: a subtle count; clicking it shows only those cards.
   const missing = tcgData ? table.filter(r => r.mv == null) : [];
   if (!missing.length) collMissingOnly = false;
@@ -1866,13 +2038,18 @@ function renderOwned() {
     const img = r.pid
       ? `<img class="own-thumb" src="${tcgImg(r.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(r.pid, true)}')">`
       : `<img class="own-thumb" src="${proxyImg(r.num)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(r.num)}'" onclick="openModal(this.src)">`;
-    return `<tr><td>${img}</td><td class="num">${r.qty}</td><td class="num">${money(r.mv)}</td>` +
+    const availCls = r.avail < 0 ? 'avail-neg' : r.avail === 0 ? 'avail-zero' : '';
+    return `<tr><td>${img}</td><td class="num">${r.qty}</td>` +
+      `<td class="num ${availCls}"${r.avail < 0 ? ' title="More copies are allocated to decks than you own"' : ''}>${r.avail}</td><td class="num">${money(r.mv)}</td>` +
       `<td>${esc(r.name.replace(' (version not specified)', ''))}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</td>` +
       `<td>${esc(r.num)}</td><td>${esc(r.color || '—')}</td><td class="num">${money(r.tot)}</td>` +
-      `<td class="acts"><button onclick="ownedStep('${esc(r.k)}', 1)" title="Add a copy">+</button>` +
+      deckCols.map(c => `<td class="num deckcol">${r['alloc:' + c.name] || ''}</td>`).join('') +
+      `<td class="acts"><button class="deck-act" onclick="addFromCollection('${esc(r.k)}')" ${r.avail > 0 ? '' : 'disabled'} title="${r.avail > 0 ? 'Use one of your copies in the deck' : 'Every copy you own is already in a deck'}">+Deck</button>` +
+      (r.inDeck ? `<button class="deck-act" onclick="removeFromCollectionDeck('${esc(r.k)}')" title="Take one of your copies back out of the deck">−Deck</button>` : '') +
+      `<button onclick="ownedStep('${esc(r.k)}', 1)" title="Add a copy">+</button>` +
       `<button onclick="ownedStep('${esc(r.k)}', -1)" title="Remove a copy (sold, traded, lost)">−</button>` +
       (arrivedKeys.has(r.k) ? `<button onclick="moveBackToMail('${esc(r.k)}')" title="Not here yet: move it back to In the mail">↩</button>` : '') + `</td></tr>`;
-  }).join('') || `<tr><td colspan="8" class="meta" style="padding:10px;">${rows.length ? 'No cards match.' : 'Empty: use +Own on a card, or import your TCGplayer orders'}</td></tr>`;
+  }).join('') || `<tr><td colspan="${cols.length}" class="meta" style="padding:10px;">${rows.length ? 'No cards match.' : 'Empty: use +Own on a card, or import your TCGplayer orders'}</td></tr>`;
   const unspecified = rows.filter(r => !r.pid).reduce((s, r) => s + r.qty, 0);
   document.getElementById('specify-btn').textContent = `Specify versions (${unspecified})`;
   const bought = purchases.filter(p => !p.removed);
@@ -2047,8 +2224,18 @@ function mergeCollections(base, mine, theirs) {
     const bp = basePurchases.get(p.key);
     if (!bp || bp.arrived !== p.arrived || bp.removed !== p.removed) pulled++;
   });
+  // Allocations, per deck: if this page changed a deck's allocation, keep ours; otherwise take theirs.
+  const A = {};
+  const bA = base.allocations || {}, mA = mine.allocations || {}, tA = theirs.allocations || bA;
+  new Set([...Object.keys(bA), ...Object.keys(mA), ...Object.keys(tA)]).forEach(n => {
+    const mineChanged = JSON.stringify(mA[n] || {}) !== JSON.stringify(bA[n] || {});
+    const pick = mineChanged ? mA[n] : tA[n];
+    if (pick && Object.keys(pick).length) A[n] = pick;
+    if (!mineChanged && JSON.stringify(tA[n] || {}) !== JSON.stringify(bA[n] || {})) pulled++;
+  });
   return {
-    merged: { owned: fromKeyMap(out), purchases: cleanPurchases([...P.values()]), orders: cleanOrders([...(mine.orders || []), ...(theirs.orders || [])]) },
+    merged: { owned: fromKeyMap(out), purchases: cleanPurchases([...P.values()]), orders: cleanOrders([...(mine.orders || []), ...(theirs.orders || [])]),
+      allocations: cleanAllocations(A) },
     pulled
   };
 }
@@ -2087,25 +2274,30 @@ async function reloadCollection() {
   refreshTypesList();
 }
 
-async function saveCollection() {
+// opts.password: reuse a password already asked for; opts.quiet: no success messages (used when a
+// Save State also records its deck's allocations). Returns true when the collection is saved/current.
+async function saveCollection(opts = {}) {
+  const say = m => { if (!opts.quiet) alert(m); };
   if (collectionLoadError) {
     alert("The shared collection didn't load when this page opened, so saving is paused to protect it. Click Reload (or reload the page) first.");
-    return;
+    return false;
   }
-  const password = getPassword();
-  if (!password) return;
+  const password = opts.password || getPassword();
+  if (!password) return false;
   try {
     // Latest copy straight from GitHub through the Worker (the site's copy can lag a minute).
     let { res, data } = await workerCall({ action: "load", password, name: COLLECTION_NAME });
-    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
-    if (!res.ok && res.status !== 404) { alert("Save failed: " + (data.error || res.status)); return; }
+    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return false; }
+    if (!res.ok && res.status !== 404) { alert("Save failed: " + (data.error || res.status)); return false; }
     const raw = res.ok && data.state ? data.state : {};
     // A version-2 file that comes back without "version: 2" was saved by an outdated copy of this
     // page (a tab opened before the update). Its owned list is unreliable, so keep ours; its
     // purchases/orders can't do harm because those merge as a union.
     const staleWriter = collectionMeta.version === 2 && raw.version !== 2;
     const theirs = { owned: staleWriter ? cleanManual(collectionBase.owned) : cleanManual(raw.owned),
-      purchases: cleanPurchases(raw.purchases), orders: cleanOrders(raw.orders) };
+      purchases: cleanPurchases(raw.purchases), orders: cleanOrders(raw.orders),
+      // a copy saved by an older page has no allocations at all: keep what we had, don't erase them
+      allocations: 'allocations' in raw ? cleanAllocations(raw.allocations) : deepCopy(collectionBase.allocations || {}) };
     if (!collectionDirty()) {
       // Nothing changed here: just adopt the latest shared copy, no save needed.
       setCollection(theirs);
@@ -2113,24 +2305,26 @@ async function saveCollection() {
       collectionMeta = { updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '', version: raw.version || 1 };
       render();
       refreshTypesList();
-      alert("No changes to save. You're looking at the latest shared collection.");
-      return;
+      say("No changes to save. You're looking at the latest shared collection.");
+      return true;
     }
     const { merged, pulled } = mergeCollections(collectionBase, collectionState(), theirs);
     const state = { version: 2, ...merged, updatedAt: new Date().toISOString() };
     ({ res, data } = await workerCall({ action: "save", password, name: COLLECTION_NAME, state }));
-    if (!res.ok) { alert("Save failed: " + (data.error || res.status)); return; }
+    if (!res.ok) { alert("Save failed: " + (data.error || res.status)); return false; }
     setCollection(merged);
     collectionBase = deepCopy(merged);
     collectionMeta = { updatedAt: state.updatedAt, version: 2 };
     render();
     refreshTypesList();
-    alert((pulled
+    say((pulled
       ? `Collection saved. It also includes ${pulled} change${pulled > 1 ? 's' : ''} someone else saved since this page loaded.`
       : "Collection saved.") +
       (staleWriter ? "\n\nNote: an outdated copy of this page (an old open tab?) had saved the collection. Its changes to owned cards were ignored. Please reload any other open tabs of this site." : ''));
+    return true;
   } catch (e) {
     alert("Save error: " + e.message);
+    return false;
   }
 }
 
@@ -2282,7 +2476,7 @@ function collectState() {
 function applyState(s) {
   if (!s) return;
   setAside = new Set((s.setAside || []).filter(id => VALID_ID.test(id)));
-  deck = cleanList(s.deck);
+  deck = cleanDeck(s.deck);
   table = cleanTable(s.table);
   // s.owned (from states saved before the collection was split off) is ignored on purpose
   activeBlocks = new Set(s.activeBlocks || []);
@@ -2346,7 +2540,12 @@ async function saveState() {
 
   try {
     const { res, data } = await workerCall({ action: "save", password, name, state: collectState() });
-    if (res.ok) { currentStateName = data.name || name; renderStateName(); alert("Saved as " + data.name); }
+    if (res.ok) {
+      currentStateName = data.name || name;
+      renderStateName();
+      const note = await recordAllocations(password, currentStateName);
+      alert("Saved as " + data.name + note);
+    }
     else alert("Save failed: " + (data.error || res.status));
   } catch (e) {
     alert("Save error: " + e.message);

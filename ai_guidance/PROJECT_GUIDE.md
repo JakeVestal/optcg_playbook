@@ -490,3 +490,32 @@ bookmarklet**. Every rule below protects that path.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
+
+## 12. Deck allocations (cards used from the collection)
+
+- **Deck entries** are `{id, qty, alloc?}`. `alloc` is `{ "<pid>" | "none": n }`: the copies that
+  came **from the collection**, by version. Copies added from the main card list aren't allocated
+  and are unlimited (the deck rules only warn).
+- **Available** (a Collection column next to Qty) = owned − allocations of every **other** saved deck
+  − the current deck's working allocations (`availableFor()`). "+Deck" in the Collection table works
+  only while Available > 0. A negative Available (more allocated than owned) is shown in red and
+  never silently fixed.
+- **Adding and removing:**
+  - **+Deck** on a Collection row: if the deck already has card-list copies of that card, one of
+    them becomes the owned copy; otherwise a new copy is added.
+  - **−Deck** takes an owned copy back out.
+  - **Clicking a Deck entry** removes card-list copies first, owned copies last.
+- **"use mine ×N" on a Deck row:** shown (with a green highlight) when the row has card-list copies
+  and the collection has free copies of that card number. It converts one copy per click through the
+  same accounting, and asks which version if several are free.
+- **Persistence:**
+  - **The state file:** a saved state stores its deck with `alloc`.
+  - **The collection file:** Save State also records the deck's allocations in
+    `collection.json` → `allocations: { stateName: { "num|pid": n } }` (`recordAllocations()`, which
+    saves the collection quietly with the same password).
+  - **Columns:** the Collection table shows one column per saved deck with allocations, plus the
+    current deck while it has unsaved allocations (labeled `name*`).
+- **Merge:** per deck, this page's change wins if it changed that deck's allocation; otherwise the
+  other copy's. A collection file saved by an older page (no `allocations` key) keeps the existing
+  allocations.
+
