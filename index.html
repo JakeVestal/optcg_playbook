@@ -269,6 +269,85 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; }
 .modal.open { display: flex; }
 .modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+
+/* ---------- Phones (max 700px wide) and touch screens. Wider screens keep the layout above. */
+.filters-toggle, #phone-nav, #phone-save, .coll-sort, .hint-touch { display: none; }
+#card-sheet .sheet { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; width: min(380px, 94vw);
+  display: flex; gap: 12px; margin-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.list-more { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 4px; }
+.list-more button { padding: 10px 24px; font-size: 0.95em; }
+#card-sheet .sheet img { align-self: flex-start; width: 120px; max-width: none; max-height: none; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 6px; background: #0b1220; flex-shrink: 0; }
+#card-sheet .cs-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.9em; }
+#card-sheet .cs-name { font-weight: 600; }
+#card-sheet .cs-price { color: var(--gold); font-weight: 700; }
+#card-sheet .cs-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+#card-sheet .cs-acts button { min-height: 40px; padding: 6px 14px; }
+@media (hover: none) {
+  .hint-mouse { display: none; }
+  .hint-touch { display: inline; }
+}
+@media (pointer: coarse) {
+  /* bigger tap targets */
+  .card-actions button, .list-row button, .btn-row button, .coll-table td.acts button, .mail-head button, .use-mine {
+    min-height: 36px; padding: 4px 12px; font-size: 0.82em; }
+  .side-item { padding: 9px 2px; }
+  .list-row { padding: 6px 0; }
+}
+@media (max-width: 700px) {
+  body { padding: 10px 12px 140px; }
+  h1 { font-size: 1.3em; }
+  input, select, textarea { font-size: 16px !important; }   /* iPhones zoom in on smaller text fields */
+  input[type="text"] { min-width: 0; }
+  /* filters folded behind a button */
+  .filters-toggle { display: block; width: 100%; margin: 6px 0 10px; padding: 10px; font-size: 0.95em; }
+  body:not(.filters-open) .top-layout { display: none; }
+  /* search + cards + collection first, then Set Aside / Table, then Deck / In the mail */
+  .sidebar > div:nth-child(2) { order: -1; }
+  /* no boxes scrolling inside the page: everything grows with the page (the tab bar jumps around) */
+  .panel { max-height: none; overflow: visible; }
+  .main-card-list { height: auto; overflow: visible; }
+  .coll-wrap { max-height: none; overflow: visible; border: 0; }
+  #changes-box, #set-aside, #search-bar, #owned-panel, #deck-panel { scroll-margin-top: 8px; }
+  /* card tiles: action buttons under the title */
+  .card { padding: 8px 10px; }
+  .card-header { flex-direction: column; }
+  .card-actions { flex-wrap: wrap; }
+  /* Collection: one stacked entry per version; a Sort menu replaces the column headers */
+  .coll-sort { display: block; flex: 1 1 100%; padding: 8px; border-radius: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .coll-tools { flex-wrap: wrap; }
+  .coll-table thead { display: none; }
+  .coll-table, .coll-table tbody { display: block; }
+  .coll-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; position: relative;
+    padding: 8px 4px 8px 52px; min-height: 76px; border-bottom: 1px solid var(--border); }
+  .coll-table td { display: block; padding: 0; border: 0; }
+  .coll-table td[colspan] { padding: 10px 0; }
+  .coll-table td.c-img { position: absolute; left: 4px; top: 8px; }
+  .coll-table td.c-img img { width: 40px; height: 56px; }
+  .coll-table td.c-name { flex: 1 1 60%; font-weight: 600; }
+  .coll-table td.c-mv { margin-left: auto; color: var(--gold); font-weight: 700; }
+  .coll-table td.c-num, .coll-table td.c-color, .coll-table td.c-avail, .coll-table td.c-tot, .coll-table td.deckcol { color: var(--muted); }
+  .coll-table td[data-l]::before { content: attr(data-l) " "; color: var(--muted); font-weight: 400; }
+  .coll-table td.deckcol:empty { display: none; }
+  .coll-table td.acts { flex-basis: 100%; text-align: left; white-space: normal; margin-top: 4px; }
+  .coll-table td.acts button { margin: 0 4px 4px 0; }
+  /* pop-ups fill the screen, with their title and Close button pinned at the top */
+  .modal { padding-top: 0 !important; }
+  .modal:not(#card-sheet) > div { width: 100% !important; max-width: none !important; min-height: 100%;
+    border-radius: 0 !important; border: 0 !important; padding: 0 12px 24px !important; }
+  .modal:not(#card-sheet) > div > div:first-child { position: sticky; top: 0; z-index: 2; background: var(--panel);
+    padding: 10px 0; margin-bottom: 8px !important; border-bottom: 1px solid var(--border); }
+  .shop-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  /* bottom tab bar + floating Save */
+  #phone-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; gap: 2px;
+    background: rgba(18, 26, 43, 0.97); border-top: 1px solid var(--border); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  #phone-nav button { flex: 1; background: transparent; border: 0; border-radius: 8px; padding: 12px 2px; font-size: 0.8em; color: var(--muted); position: relative; }
+  #phone-nav button.on { color: var(--gold); background: var(--panel-2); }
+  #phone-nav b { position: absolute; top: 2px; right: 4px; background: #d29922; color: #000; border-radius: 9px; font-size: 0.85em; padding: 0 5px; }
+  #phone-nav b:empty { display: none; }
+  body.has-changes #phone-save { display: block; position: fixed; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 901;
+    font-size: 0.95em; font-weight: 700; padding: 12px 20px; border-radius: 24px; background: #1e3a2f; border: 1px solid #3fb950; color: #3fb950;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
+}
 </style>
 </head>
 <body>
@@ -300,7 +379,12 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     Market value box   - plotly graph under the Collection box (#value-panel)
     Deck box           - right-hand column, top (#deck-panel)
     In the mail box    - right-hand column, under the Deck box (#mail-panel)
+  PHONES (max 700px wide): filters folded behind "Filters" (#filters-toggle); one column, cards first;
+  card list in pages of 40 ("Show more"); bottom tab bar (#phone-nav) + floating Save (#phone-save);
+  Collection as stacked entries with a Sort menu (#coll-sort). TOUCH SCREENS: tapping a Deck / Set
+  Aside / Table / In the mail entry opens the card sheet (#card-sheet); no hover previews.
 -->
+<button id="filters-toggle" class="secondary filters-toggle" onclick="toggleFilters()" aria-expanded="false">Filters ▾</button>
 <div class="top-layout">
 <div class="top-filters">
 <div class="filter-row">
@@ -425,7 +509,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 
   <div>
-    <div class="toolbar" style="margin-top:0;">
+    <div class="toolbar" id="search-bar" style="margin-top:0;">
       <input id="search" type="text" aria-label="Search cards" placeholder="Search ID, name, or text..." oninput="onSearchInput()">
       <button class="secondary" onclick="clearSearch()">Clear</button>
     </div>
@@ -448,6 +532,17 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       </div>
       <div class="coll-tools">
         <input id="coll-search" class="coll-search" type="text" placeholder="Search the collection (name, number, color)…" aria-label="Search the collection" oninput="renderOwned()">
+        <select id="coll-sort" class="coll-sort" aria-label="Sort the collection" onchange="setCollSort(this.value)">
+          <option value="" disabled>Sort…</option>
+          <option value="num:1">Sort: card number</option>
+          <option value="name:1">Sort: name</option>
+          <option value="mv:-1">Sort: market value, highest first</option>
+          <option value="mv:1">Sort: market value, lowest first</option>
+          <option value="tot:-1">Sort: total value (price × qty)</option>
+          <option value="qty:-1">Sort: quantity</option>
+          <option value="avail:-1">Sort: available (not in a deck)</option>
+          <option value="color:1">Sort: color</option>
+        </select>
         <a href="#" id="coll-missing" class="coll-missing" onclick="toggleMissingPrices(); return false;"></a>
       </div>
       <div class="coll-wrap">
@@ -469,7 +564,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <div>
     <!-- Deck box -->
     <div class="panel" id="deck-panel">
-      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);">(click to remove)</span> <span class="state-chip" id="deck-state"></span></h3>
+      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <span class="state-chip" id="deck-state"></span></h3>
       <div class="btn-row">
         <button class="secondary" id="save-state-btn" onclick="saveState()" style="display:none;" title="Save the deck, table and filters (there are unsaved changes)">Save State</button>
         <button class="secondary" onclick="loadState()">Load State</button>
@@ -619,6 +714,20 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <button id="pick-next" onclick="pickNext()" class="active">Next →</button>
     </div>
   </div>
+</div>
+
+<!-- Phones: bottom tab bar, floating Save, and the card sheet (tap a Deck / Set Aside / Table /
+     In the mail entry). Hidden on wider screens. -->
+<nav id="phone-nav" aria-label="Jump to a section">
+  <button data-go="cards" onclick="phoneGo('cards')">Cards</button>
+  <button data-go="owned" onclick="phoneGo('owned')">Collection</button>
+  <button data-go="table" onclick="phoneGo('table')">Table</button>
+  <button data-go="deck" onclick="phoneGo('deck')">Deck</button>
+  <button data-go="changes" onclick="phoneGo('changes')">Changes<b id="nav-changes-n"></b></button>
+</nav>
+<button id="phone-save" onclick="saveAllChanges()">Save changes</button>
+<div class="modal" id="card-sheet" onclick="closeCardSheet()" style="align-items:flex-end;">
+  <div class="sheet" id="card-sheet-body" onclick="event.stopPropagation()"></div>
 </div>
 
 <script>
@@ -903,6 +1012,8 @@ function toggleRange(key, v) {
 }
 function clearRange(key) { rangeSel[key].clear(); render(); refreshTypesList(); }
 
+const PHONE_PAGE = 40;
+let phoneListLimit = PHONE_PAGE, phoneListSig = '';
 function render() {
   let cards = visibleCards();
   const counts = listCounts();
@@ -919,6 +1030,15 @@ function render() {
   }
   const mainCardList = document.getElementById('main-card-list');
   mainCardList.innerHTML = '';
+  // Phones: the list grows with the page instead of scrolling in its own box, so show it in pages
+  // ("Show more"); a new search or filter starts again from the top.
+  const total = cards.length;
+  if (mq('(max-width: 700px)')) {
+    const st = collectState(), sig = JSON.stringify([st.search, st.activeBlocks, st.activeColors, st.activeCats, st.activeTags, st.costFilter,
+      st.powerFilter, st.counterFilter, st.hideIn, st.includeExceptions, [...activeTypes], st.sortKey]);
+    if (sig !== phoneListSig) { phoneListSig = sig; phoneListLimit = PHONE_PAGE; }
+    cards = cards.slice(0, phoneListLimit);
+  }
   cards.forEach(c => {
     const div = document.createElement('div');
     div.className = 'card';
@@ -952,6 +1072,14 @@ function render() {
       </div>`;
     mainCardList.appendChild(div);
   });
+  if (cards.length < total) {
+    const more = document.createElement('div');
+    more.className = 'list-more';
+    const left = total - cards.length;
+    more.innerHTML = `<button class="secondary" onclick="phoneListLimit += PHONE_PAGE; render();">Show ${Math.min(PHONE_PAGE, left)} more</button>` +
+      `<span class="meta">${cards.length} of ${total} cards shown · search to narrow it down</span>`;
+    mainCardList.appendChild(more);
+  }
   renderSetAside();
   renderDeck();
   renderTable();
@@ -1288,7 +1416,7 @@ function stateChanges() {
   return out;
 }
 
-let changesQueued = false;
+let changesQueued = false, savingAll = false;
 function scheduleChanges() {
   if (changesQueued) return;
   changesQueued = true;
@@ -1304,6 +1432,11 @@ function renderChanges() {
   document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
   document.getElementById('save-all-btn').disabled = !n;
   box.classList.toggle('clean', !n);
+  if (document.body && document.body.classList) document.body.classList.toggle('has-changes', n > 0);   // phones: floating Save
+  const badge = document.getElementById('nav-changes-n');
+  if (badge) badge.textContent = n || '';
+  const phoneSave = document.getElementById('phone-save');
+  if (phoneSave && !savingAll) phoneSave.textContent = `Save changes (${n})`;
   // the individual save buttons only show when their part has unsaved changes
   const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
   show('save-state-btn', st.length > 0);
@@ -1319,8 +1452,10 @@ async function saveAllChanges() {
       !confirm('Save these deck/table changes to the "default" state? That state loads for everyone when the page opens.\n\nTo keep them under another name instead, click Cancel and use Save State.')) return;
   const password = getPassword();
   if (!password) return;
-  const btn = document.getElementById('save-all-btn');
+  const btn = document.getElementById('save-all-btn'), phoneSave = document.getElementById('phone-save');
   btn.disabled = true; btn.textContent = 'Saving…';
+  savingAll = true;
+  if (phoneSave) { phoneSave.disabled = true; phoneSave.textContent = 'Saving…'; }
   try {
     if (st) {
       const { res, data } = await workerCall({ action: "save", password, name: currentStateName, state: collectState() });
@@ -1335,6 +1470,8 @@ async function saveAllChanges() {
     alert("Save error: " + e.message);
   } finally {
     btn.textContent = 'Save changes';
+    savingAll = false;
+    if (phoneSave) phoneSave.disabled = false;
     renderChanges();
   }
 }
@@ -2179,6 +2316,12 @@ let collSort = { key: 'num', dir: 1 };
 let collMissingOnly = false;   // show only cards without a market price
 function toggleMissingPrices() { collMissingOnly = !collMissingOnly; renderOwned(); }
 const numericCol = k => ['qty', 'avail', 'mv', 'tot'].includes(k) || k.startsWith('alloc:');
+function setCollSort(v) {   // the phone Sort menu
+  const [key, dir] = String(v).split(':');
+  if (!key) return;
+  collSort = { key, dir: Number(dir) || 1 };
+  renderOwned();
+}
 function sortCollection(key) {
   collSort = collSort.key === key ? { key, dir: -collSort.dir } : { key, dir: numericCol(key) ? -1 : 1 };
   renderOwned();
@@ -2240,6 +2383,11 @@ function renderOwned() {
     const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
     return c * dir || a.num.localeCompare(b.num) || (a.pid || 0) - (b.pid || 0);
   });
+  const sortMenu = document.getElementById('coll-sort');
+  if (sortMenu && sortMenu.options) {
+    const v = `${key}:${dir}`;
+    sortMenu.value = [...sortMenu.options].some(o => o.value === v) ? v : '';
+  }
   document.querySelectorAll('.coll-table th[data-sort]').forEach(th => {
     th.querySelector('.arrow').textContent = th.dataset.sort === key ? (dir > 0 ? '▲' : '▼') : '';
   });
@@ -2248,11 +2396,11 @@ function renderOwned() {
       ? `<img class="own-thumb" src="${tcgImg(r.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(r.pid, true)}')">`
       : `<img class="own-thumb" src="${proxyImg(r.num)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(r.num)}'" onclick="openModal(this.src)">`;
     const availCls = r.avail < 0 ? 'avail-neg' : r.avail === 0 ? 'avail-zero' : '';
-    return `<tr><td>${img}</td><td class="num">${r.qty}</td>` +
-      `<td class="num ${availCls}"${r.avail < 0 ? ' title="More copies are allocated to decks than you own"' : ''}>${r.avail}</td><td class="num">${money(r.mv)}</td>` +
-      `<td>${esc(r.name.replace(' (version not specified)', ''))}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</td>` +
-      `<td>${esc(r.num)}</td><td>${esc(r.color || '—')}</td><td class="num">${money(r.tot)}</td>` +
-      deckCols.map(c => `<td class="num deckcol">${r['alloc:' + c.name] || ''}</td>`).join('') +
+    return `<tr><td class="c-img">${img}</td><td class="num c-qty" data-l="Qty">${r.qty}</td>` +
+      `<td class="num c-avail ${availCls}" data-l="Available"${r.avail < 0 ? ' title="More copies are allocated to decks than you own"' : ''}>${r.avail}</td><td class="num c-mv">${money(r.mv)}</td>` +
+      `<td class="c-name">${esc(r.name.replace(' (version not specified)', ''))}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</td>` +
+      `<td class="c-num">${esc(r.num)}</td><td class="c-color">${esc(r.color || '—')}</td><td class="num c-tot" data-l="Total">${money(r.tot)}</td>` +
+      deckCols.map(c => `<td class="num deckcol" data-l="${esc(c.label)}">${r['alloc:' + c.name] || ''}</td>`).join('') +
       `<td class="acts"><button class="deck-act" onclick="addFromCollection('${esc(r.k)}')" ${r.avail > 0 ? '' : 'disabled'} title="${r.avail > 0 ? 'Use one of your copies in the deck' : 'Every copy you own is already in a deck'}">+Deck</button>` +
       (r.inDeck ? `<button class="deck-act" onclick="removeFromCollectionDeck('${esc(r.k)}')" title="Take one of your copies back out of the deck">−Deck</button>` : '') +
       `<button onclick="ownedStep('${esc(r.k)}', 1)" title="Add a copy">+</button>` +
@@ -2406,6 +2554,7 @@ function closeCardArts() { document.getElementById('arts-modal').classList.remov
 
 let altsBox = null, altsFor = null;
 function altsHover(e) {
+  if (touchUI()) return;   // touch screens: taps would leave it stuck open; "Alts" button instead
   const img = e.target && e.target.closest ? e.target.closest('img.thumb[data-alts]') : null;
   if (!img) { altsFor = null; if (altsBox) altsBox.style.display = 'none'; return; }
   const id = img.dataset.alts;
@@ -2441,6 +2590,7 @@ function placeHover(e) {
   hoverBox.style.top = y + 'px';
 }
 function hoverPreview(e) {
+  if (touchUI()) return;   // touch screens: tapping an entry opens the card sheet instead
   const row = e.target && e.target.closest ? e.target.closest('[data-hover-id]') : null;
   if (!row) { hoverRow = null; if (hoverBox) hoverBox.style.display = 'none'; return; }
   if (row === hoverRow && hoverBox) { placeHover(e); return; }
@@ -2472,6 +2622,87 @@ function hoverPreview(e) {
 }
 document.addEventListener('mouseover', hoverPreview);
 document.addEventListener('mousemove', e => { if (hoverBox && hoverBox.style.display === 'block') placeHover(e); });
+
+// ---------- Phones and touch screens. Layout rules live in the CSS (max-width: 700px, hover: none,
+// pointer: coarse); wider screens with a mouse are unchanged.
+const mq = q => !!(window.matchMedia && window.matchMedia(q).matches);
+const touchUI = () => mq('(hover: none)');
+function toggleFilters() {
+  const open = document.body.classList.toggle('filters-open');
+  const b = document.getElementById('filters-toggle');
+  b.textContent = open ? 'Hide filters ▴' : 'Filters ▾';
+  b.setAttribute('aria-expanded', String(open));
+}
+// bottom tab bar: jump to a section; the tab for the section on screen is highlighted
+const NAV_TARGETS = [['changes', 'changes-box'], ['cards', 'search-bar'], ['owned', 'owned-panel'], ['table', 'set-aside'], ['deck', 'deck-panel']];
+function phoneGo(where) {
+  const t = NAV_TARGETS.find(([k]) => k === where);
+  const el = t && document.getElementById(t[1]);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+let navQueued = false;
+function phoneNavActive() {
+  navQueued = false;
+  if (!mq('(max-width: 700px)')) return;
+  let cur = null;   // the last section whose top has reached the top area of the screen
+  NAV_TARGETS.forEach(([k, id]) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 140) cur = k; });
+  document.querySelectorAll('#phone-nav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+}
+window.addEventListener('scroll', () => { if (!navQueued) { navQueued = true; requestAnimationFrame(phoneNavActive); } }, { passive: true });
+
+// Card sheet: on touch screens a tap on a Deck / Set Aside / Table / In the mail entry shows the card
+// (image, market price) with its actions, instead of acting at once: a tap while scrolling must not
+// remove a card from the deck.
+let sheetFor = null;   // { id, pid, ctx }
+function openCardSheet(id, pid, ctx) {
+  if (!VALID_ID.test(id || '')) return;
+  sheetFor = { id, pid, ctx };
+  renderCardSheet();
+  document.getElementById('card-sheet').classList.add('open');
+}
+function closeCardSheet() { sheetFor = null; document.getElementById('card-sheet').classList.remove('open'); }
+function renderCardSheet() {
+  if (!sheetFor) return;
+  const { id, pid, ctx } = sheetFor, num = baseId(id);
+  const inDeck = deck.filter(d => d.id === id).reduce((n, d) => n + d.qty, 0);
+  if (ctx === 'deck' && !inDeck) { closeCardSheet(); return; }
+  const card = cardById(mainIdByBase[num]) || cardById(id);
+  const price = tcgData ? priceOf(num, pid) : null;
+  const btn = (act, label) => `<button onclick="sheetAct('${act}')">${label}</button>`;
+  const acts = ctx === 'deck' ? [btn('deck-', '− 1'), btn('deck+', '+ 1')]
+    : ctx === 'setaside' ? [btn('restore', 'Back to the card list')]
+    : ctx === 'table' ? [pid ? '' : btn('table-deck', '+Deck'), btn('table-x', 'Remove from Table')] : [];
+  if (altCount(id)) acts.push(btn('alts', `Alts ×${altCount(id)}`));
+  const img = pid
+    ? `<img src="${tcgImg(pid)}" alt="" onclick="openModal('${tcgImg(pid, true)}')">`
+    : `<img src="${proxyImg(id)}" alt="" onerror="this.onerror=null;this.src='${officialImg(id)}'" onclick="openModal(this.src)">`;
+  document.getElementById('card-sheet-body').innerHTML = img +
+    `<div class="cs-body"><div class="cs-name">${esc(num)} ${esc(pid ? versionName(num, pid) : (card ? card.name : ''))}</div>` +
+    (pid ? '' : '<div class="meta">standard version</div>') +
+    `<div class="cs-price">${price != null ? 'Market ' + esc(money(price)) : tcgData ? 'No market price' : ''}</div>` +
+    (ctx === 'deck' ? `<div>${inDeck} in the deck${sumAlloc(deck.find(d => d.id === id) || {}) ? ` <span class="meta">· ${sumAlloc(deck.find(d => d.id === id))} from collection</span>` : ''}</div>` : '') +
+    `<div class="cs-acts">${acts.join('')}<button onclick="closeCardSheet()">Close</button></div></div>`;
+}
+function sheetAct(a) {
+  const { id, pid } = sheetFor || {};
+  if (!id) return;
+  if (a === 'deck-') removeFromDeck(id);
+  else if (a === 'deck+' || a === 'table-deck') addToDeck(id);
+  else if (a === 'restore') { closeCardSheet(); restoreCard(id); return; }
+  else if (a === 'table-x') { closeCardSheet(); removeFromTable(id, pid); return; }
+  else if (a === 'alts') { closeCardSheet(); viewCardArts(id); return; }
+  renderCardSheet();
+}
+document.addEventListener('click', e => {
+  if (!touchUI() || !e.target || !e.target.closest) return;
+  const row = e.target.closest('[data-hover-id]');
+  if (!row || e.target.closest('button, a, input, select')) return;
+  const ctx = row.closest('#deck-list') ? 'deck' : row.closest('#set-aside-list') ? 'setaside'
+    : row.closest('#table-list') ? 'table' : row.closest('#mail-list') ? 'mail' : null;
+  if (!ctx) return;
+  e.stopPropagation();   // capture phase: the entry's own click action doesn't run
+  openCardSheet(row.dataset.hoverId, Number(row.dataset.hoverPid) || null, ctx);
+}, true);
 
 // ---------- Market value graph (data/market_value.csv, appended nightly by scripts/market_value.py)
 // Plotly (basic bundle, pinned version + integrity hash) is loaded only for this graph. The view

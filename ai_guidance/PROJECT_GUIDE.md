@@ -622,3 +622,37 @@ bookmarklet**. Every rule below protects that path.
   appear while their part has unsaved changes. Save State's name prompt suggests the loaded
   state's name.
 
+## 15. Phones and touch screens
+
+Everything below lives in CSS media queries plus a few small helpers (`mq()`, `touchUI()`), so wider
+screens with a mouse keep the desktop layout unchanged.
+
+- **Phones** (`max-width: 700px`):
+  - **Filters** (block, card type, card functions, fine tuning, Archetypes) are folded behind a
+    "Filters ▾" button (`toggleFilters()`, `body.filters-open`).
+  - **One column:** search, card list, Collection and the graph first, then Set Aside / Table, then
+    Deck / In the mail.
+  - **No boxes scroll inside the page.** Panels grow with the page. The card list renders in pages
+    of 40 (`PHONE_PAGE`, "Show 40 more"); a new search, filter or sort starts again from the first
+    page, while adding to the deck keeps your place.
+  - **Bottom tab bar** (`#phone-nav`, `phoneGo()`): Cards · Collection · Table · Deck · Changes. The
+    tab for the section on screen is highlighted, and Changes shows the unsaved count. A floating
+    **Save changes (N)** (`#phone-save`) appears whenever something is unsaved and calls
+    `saveAllChanges()`.
+  - **Collection:** the table rows restyle into stacked entries (td classes `c-img`, `c-name`, `c-mv`,
+    …, with `data-l` labels), and a **Sort menu** (`#coll-sort`, `setCollSort()`) replaces the
+    column headers. It shares `collSort` with the headers.
+  - **Pop-ups** fill the screen, with their title and Close button pinned at the top.
+  - **Text fields** use 16px, so iPhones don't zoom in on focus.
+- **Touch screens** (`hover: none` / `pointer: coarse`):
+  - **Bigger tap targets** for card, list and collection buttons.
+  - **Tapping a Deck / Set Aside / Table / In the mail entry** opens the **card sheet** (image,
+    market price, actions: − 1 / + 1, Back to the card list, +Deck / Remove from Table, Alts),
+    instead of acting at once. A tap while scrolling must not remove a card. This is done by a
+    capture-phase click listener, so the entries' own click handlers stay as they are.
+  - **Hover previews** (alt-art strip, card preview) are off; the Alts button and the card sheet
+    cover them.
+- **Testing:** desktop Chrome won't make a window narrower than about 500px. To see a real 390px
+  phone viewport, load the page into 390×844 iframes on a wider wrapper page (a test copy with the
+  frame-buster off and the data embedded, served from disk).
+
