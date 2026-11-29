@@ -1588,7 +1588,9 @@ function cleanPurchases(list) {
       key: p.key, order: /^[0-9a-z_-]{1,64}$/i.test(p.order || '') ? p.order : '',
       date: ISO_DATE.test(p.date) ? p.date : '', est: ISO_DATE.test(p.est) ? p.est : '',
       id, pid, qty, price: Number.isFinite(price) ? price : null,
-      arrived: !!p.arrived, removed: !!p.removed
+      arrived: !!p.arrived, removed: !!p.removed,
+      // when "arrived" last changed (Arrived / back to the mail); the later change wins in a merge
+      changedAt: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(p.changedAt || '') ? p.changedAt : ''
     });
   });
   return [...out.values()].sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
@@ -1675,12 +1677,27 @@ function markArrived(key) {
   const p = purchases.find(x => x.key === key);
   if (!p) return;
   p.arrived = true;
+  p.changedAt = new Date().toISOString();
   collectionChanged([p.id]);
 }
 function markOrderArrived(order) {
   const ids = [];
-  purchases.forEach(p => { if (p.order === order && !p.removed && !p.arrived) { p.arrived = true; ids.push(p.id); } });
+  const now = new Date().toISOString();
+  purchases.forEach(p => { if (p.order === order && !p.removed && !p.arrived) { p.arrived = true; p.changedAt = now; ids.push(p.id); } });
   collectionChanged(ids);
+}
+// ↩ on a Collection entry: "this hasn't actually arrived". Moves the most recently arrived purchase
+// line of that card + version back to In the mail (the whole line, e.g. both copies of a 2x order).
+function moveBackToMail(key) {
+  const { id, pid } = splitKey(key);
+  const lines = purchases.filter(p => p.arrived && !p.removed && baseId(p.id) === baseId(id) && p.pid === pid)
+    .sort((a, b) => (b.changedAt || '').localeCompare(a.changedAt || '') || b.date.localeCompare(a.date));
+  if (!lines.length) return;
+  const p = lines[0];
+  if (!confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} (ordered ${fmtDate(p.date) || 'earlier'}) back to In the mail?`)) return;
+  p.arrived = false;
+  p.changedAt = new Date().toISOString();
+  collectionChanged([p.id]);
 }
 function removePurchase(key) {
   const p = purchases.find(x => x.key === key);
@@ -1765,6 +1782,7 @@ function renderOwned() {
   const rows = Object.entries(m).map(([k, qty]) => ({ k, qty, ...splitKey(k) }))
     .sort((a, b) => baseId(a.id).localeCompare(baseId(b.id)) || (a.pid || 0) - (b.pid || 0));
   document.getElementById('owned-count').textContent = rows.reduce((s, r) => s + r.qty, 0);
+  const arrivedKeys = new Set(purchases.filter(p => p.arrived && !p.removed).map(p => verKey(p.id, p.pid)));
   document.getElementById('owned-list').innerHTML = rows.map(r => {
     const name = versionName(r.id, r.pid);
     const label = `${r.qty}x ${baseId(r.id)} ${name}${r.pid ? '' : ' (version not specified)'}`;
@@ -1772,7 +1790,8 @@ function renderOwned() {
       ? `<img class="own-thumb" src="${tcgImg(r.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(r.pid, true)}')">`
       : `<img class="own-thumb" src="${proxyImg(baseId(r.id))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(baseId(r.id))}'" onclick="openModal(this.src)">`;
     return `<div class="list-row">${img}<span class="lbl" title="${esc(label)}">${r.qty}x ${esc(baseId(r.id))} ${esc(name)}${r.pid ? '' : ' <span class="meta">(version not specified)</span>'}</span>` +
-      `<button onclick="ownedStep('${esc(r.k)}', 1)">+</button><button onclick="ownedStep('${esc(r.k)}', -1)">−</button></div>`;
+      `<button onclick="ownedStep('${esc(r.k)}', 1)">+</button><button onclick="ownedStep('${esc(r.k)}', -1)" title="Remove a copy (sold, traded, lost)">−</button>` +
+      (arrivedKeys.has(r.k) ? `<button onclick="moveBackToMail('${esc(r.k)}')" title="Not here yet: move it back to In the mail">↩</button>` : '') + `</div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Own on a card, or import your TCGplayer orders</div>';
   const unspecified = rows.filter(r => !r.pid).reduce((s, r) => s + r.qty, 0);
   document.getElementById('specify-btn').textContent = `Specify versions (${unspecified})`;
@@ -1787,6 +1806,11 @@ function renderOwned() {
       (unspecified ? ` · ${unspecified} cop${unspecified > 1 ? 'ies' : 'y'} without a version priced as the standard version` : '') : '';
   updateShopButtons();
   const st = document.getElementById('owned-status');
+  if (collectionLoadError) {
+    st.className = 'warnings';
+    st.innerHTML = `<div>Couldn't load the shared collection (${esc(collectionLoadError)}). Saving and importing are paused: click Reload.</div>`;
+    return;
+  }
   const dirty = collectionDirty();
   st.className = 'warnings' + (dirty ? '' : collectionMeta.updatedAt ? ' ok' : ' muted');
   st.innerHTML = dirty
@@ -1910,6 +1934,14 @@ async function renderValuePlot() {
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
 
+// Same purchase line edited in two places: the later "arrived" change wins (lines from before
+// timestamps existed: arrived wins). Removal (cancelled / refunded) is final.
+function mergeLine(a, b) {
+  const sa = a.changedAt || '', sb = b.changedAt || '';
+  const arrived = sa === sb ? (a.arrived || b.arrived) : (sa > sb ? a.arrived : b.arrived);
+  return { ...(sa >= sb ? a : b), arrived, removed: a.removed || b.removed, changedAt: sa > sb ? sa : sb };
+}
+
 function mergeCollections(base, mine, theirs) {
   const B = keyMap(base.owned), M = keyMap(mine.owned), T = keyMap(theirs.owned);
   const out = {};
@@ -1923,7 +1955,7 @@ function mergeCollections(base, mine, theirs) {
   const P = new Map();
   [...cleanPurchases(theirs.purchases), ...cleanPurchases(mine.purchases)].forEach(p => {
     const e = P.get(p.key);
-    P.set(p.key, e ? { ...e, arrived: e.arrived || p.arrived, removed: e.removed || p.removed } : p);
+    P.set(p.key, e ? mergeLine(e, p) : p);
   });
   cleanPurchases(theirs.purchases).forEach(p => {
     const bp = basePurchases.get(p.key);
@@ -1937,15 +1969,26 @@ function mergeCollections(base, mine, theirs) {
 
 // Reads the copy published on the site. A save can take about a minute to show up here;
 // that is safe because saving always merges with the latest copy first.
+// If loading fails (network, a hiccup during a GitHub Pages update, bad JSON) we must NOT treat the
+// collection as empty: an empty "orders" list would make an import offer every order again.
+// Instead the page shows an error and pauses saving and importing until a reload succeeds.
+let collectionLoadError = '';
 async function loadCollection() {
-  let data = {};
+  let data = {}, err = '';
   try {
     const res = await fetch('saved_states/' + COLLECTION_NAME + '.json', { cache: 'no-cache' });
     if (res.ok) data = await res.json();
+    else if (res.status !== 404) err = `the site answered ${res.status}`;   // 404 = nothing saved yet
   } catch (e) {
-    console.warn('collection load failed', e);
+    err = e.message || 'network error';
   }
-  setCollection(data || {});
+  if (err || !data || typeof data !== 'object') {
+    collectionLoadError = err || 'unreadable file';
+    console.warn('collection load failed:', collectionLoadError);
+    return;   // keep whatever is already in memory
+  }
+  collectionLoadError = '';
+  setCollection(data);
   collectionMeta = { updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', version: data.version || 1 };
   collectionBase = deepCopy(collectionState());
 }
@@ -1953,11 +1996,16 @@ async function loadCollection() {
 async function reloadCollection() {
   if (collectionDirty() && !confirm('Discard your unsaved collection changes and reload the shared collection?')) return;
   await loadCollection();
+  if (collectionLoadError) alert("The shared collection still couldn't be loaded (" + collectionLoadError + "). Try again in a minute.");
   render();
   refreshTypesList();
 }
 
 async function saveCollection() {
+  if (collectionLoadError) {
+    alert("The shared collection didn't load when this page opened, so saving is paused to protect it. Click Reload (or reload the page) first.");
+    return;
+  }
   const password = getPassword();
   if (!password) return;
   try {
@@ -2040,13 +2088,17 @@ function previewFromPaste() {
 }
 
 async function previewImport(payload) {
+  if (collectionLoadError) {
+    alert("The shared collection didn't load, so the import can't check which orders you already have. Reload the page, then click the bookmark again.");
+    return;
+  }
   await loadTcgData();
   if (!tcgData) { alert("TCGplayer data isn't available right now, so the import can't match card versions. Try again later."); return; }
   if (!payload || payload.from !== 'tcgplayer-orderhistory' || !Array.isArray(payload.orders)) {
     alert("That doesn't look like an OPTCG import from the TCGplayer bookmark.");
     return;
   }
-  const known = new Set(importedOrders);
+  const known = new Set([...importedOrders, ...purchases.map(p => p.order).filter(Boolean)]);
   const seen = new Set();
   const fresh = [];
   let already = 0, unreadable = 0;

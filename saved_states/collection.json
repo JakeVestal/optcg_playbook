@@ -52,11 +52,6 @@
       "qty": 1
     },
     {
-      "id": "OP18-031",
-      "pid": 712892,
-      "qty": -2
-    },
-    {
       "id": "OP18-034",
       "pid": 732969,
       "qty": 1
@@ -283,8 +278,9 @@
       "pid": 712892,
       "qty": 2,
       "price": 3.11,
-      "arrived": true,
-      "removed": false
+      "arrived": false,
+      "removed": false,
+      "changedAt": "2026-11-29T17:24:00.000Z"
     },
     {
       "key": "996381b428fb7ace:672759:0",

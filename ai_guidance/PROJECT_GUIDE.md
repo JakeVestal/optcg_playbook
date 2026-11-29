@@ -182,8 +182,9 @@ Everything else is a static file that the nightly job refreshes.
   - **Storage:** `saved_states/collection.json`, version 2:
     - `owned: [{id, pid?, qty}]`: manual changes from +Own and −. A missing pid means "version not
       specified". qty can be negative, e.g. a purchased card that was traded away.
-    - `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed}]`: imported
-      TCGplayer order lines with the **real price paid**.
+    - `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt}]`:
+      imported TCGplayer order lines with the **real price paid**. `changedAt` is when `arrived`
+      last changed.
     - `orders: [orderKey]`: imported orders, each a one-way hash of the order number.
     - `version`, `updatedAt`.
   - **Derived values:**
@@ -196,7 +197,8 @@ Everything else is a static file that the nightly job refreshes.
   - **Saving:** "Save Collection" (password) first reads the latest copy straight from GitHub
     through the Worker, then merges:
     - `owned`: per card + version, mine + theirs − the copy this page loaded;
-    - `purchases`: union by key, and once a line is arrived or removed it stays that way;
+    - `purchases`: union by key. For the same line, the later `changedAt` decides `arrived`
+      (untimed lines: arrived wins); `removed` is final;
     - `orders`: union.
 
     A file that comes back without `version: 2`, after a version-2 file was loaded, was written by
@@ -221,6 +223,14 @@ Everything else is a static file that the nightly job refreshes.
   - **Close changes nothing.**
   - **Removing unspecified copies** goes through `adjustUnspecified()`, because older entries can
     be stored under an alt-art id.
+- **Undo "Arrived"** (↩ on a Collection entry that came from a purchase): `moveBackToMail()` moves
+  the most recently arrived purchase line of that card and version back to In the mail. Use "−"
+  only for copies that really left (sold, traded or lost): it records a manual correction, not an
+  undo.
+- **A failed collection load is never treated as an empty collection.** `collectionLoadError`
+  shows a red message, and saving and importing are paused until Reload works. Otherwise the import
+  would see no imported orders and offer everything again. The import also recognizes an order
+  from the order codes on its purchase lines.
 - **In the mail panel:** purchases grouped by order, each showing its date and estimated delivery.
   "Arrived" moves one line into the collection, "All arrived" moves a whole order, and × removes a
   cancelled or refunded line.
