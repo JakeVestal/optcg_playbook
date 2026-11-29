@@ -291,9 +291,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 <div class="filter-group grow">
 <div class="toolbar">
   <span style="color:var(--muted);font-size:0.85em;">Sort:</span>
-  <span class="dd" id="dd-cost"><button onclick="setSort('cost')">Cost</button><button class="dd-toggle" onclick="toggleDropdown(event,'cost')" title="Filter by cost">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></span>
-  <span class="dd" id="dd-power"><button onclick="setSort('power')">Power</button><button class="dd-toggle" onclick="toggleDropdown(event,'power')" title="Filter by power">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></span>
-  <span class="dd" id="dd-counter"><button onclick="setSort('counter')">Counter</button><button class="dd-toggle" onclick="toggleDropdown(event,'counter')" title="Filter by counter">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></span>
+  <div class="dd" id="dd-cost"><button onclick="setSort('cost')">Cost</button><button class="dd-toggle" onclick="toggleDropdown(event,'cost')" title="Filter by cost">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></div>
+  <div class="dd" id="dd-power"><button onclick="setSort('power')">Power</button><button class="dd-toggle" onclick="toggleDropdown(event,'power')" title="Filter by power">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></div>
+  <div class="dd" id="dd-counter"><button onclick="setSort('counter')">Counter</button><button class="dd-toggle" onclick="toggleDropdown(event,'counter')" title="Filter by counter">▾</button><div class="dd-panel" onclick="event.stopPropagation()"></div></div>
   <button class="secondary" onclick="setSort('')">Default</button>
 </div>
 
@@ -354,7 +354,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
   <div>
     <div class="toolbar" style="margin-top:0;">
-      <input id="search" type="text" placeholder="Search ID, name, or text..." oninput="onSearchInput()">
+      <input id="search" type="text" aria-label="Search cards" placeholder="Search ID, name, or text..." oninput="onSearchInput()">
       <button class="secondary" onclick="clearSearch()">Clear</button>
     </div>
     <!-- Main Card List -->
@@ -400,7 +400,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     </div>
     <p class="meta" id="shop-summary"></p>
     <p class="meta" id="shop-mode"></p>
-    <textarea class="shop" id="shop-text" readonly></textarea>
+    <textarea class="shop" id="shop-text" aria-label="Shopping list text" readonly></textarea>
     <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
       <button onclick="openAltPicker()">Select alt arts</button>
       <button onclick="sendToTcgplayer()">Send to TCGplayer</button>
@@ -462,7 +462,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       quantity and price paid. Names, addresses, payment details and sellers are never read, and order numbers are stored only as a
       one-way code. Imported purchases are saved in the shared collection file in the public GitHub repo.</p>
     <details class="meta"><summary>Paste instead</summary>
-      <textarea id="import-paste" class="shop" style="min-height:90px;" placeholder="Paste the text from the bookmark's Copy button"></textarea>
+      <textarea id="import-paste" aria-label="TCGplayer orders text" class="shop" style="min-height:90px;" placeholder="Paste the text from the bookmark's Copy button"></textarea>
       <button onclick="previewFromPaste()">Preview</button>
     </details>
     <div id="import-preview"></div>
@@ -1907,7 +1907,7 @@ function renderImportPreview() {
   el.innerHTML = warn + `<p class="shop-total">${fresh.length} new order${fresh.length > 1 ? 's' : ''} · ${cards} cards · ${money(paid)} paid</p>
     <p class="meta">${already ? `${already} order${already > 1 ? 's' : ''} already imported earlier ${already > 1 ? 'are' : 'is'} skipped. ` : ''}
     Everything goes to <strong>In the mail</strong>. Check cards off there as the envelopes arrive.</p>` +
-    fresh.map((o, i) => `<div class="imp-order">
+    fresh.map(o => `<div class="imp-order">
       <div class="imp-head">
         <span><strong>${esc(fmtDate(o.date) || 'Unknown date')}</strong>${o.est ? ` · est. ${esc(fmtDate(o.est))}` : ''}${o.status ? ` · ${esc(o.status)}` : ''}</span></div>` +
       o.lines.map(l => `<div class="imp-line">${l.qty}x ${esc(l.id)} ${esc(versionName(l.id, l.pid))} · ${money(l.price)}${l.qty > 1 && l.price != null ? ` each (${money(l.price * l.qty)})` : ''}</div>`).join('') +
