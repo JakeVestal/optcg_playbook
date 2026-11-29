@@ -36,6 +36,9 @@ h1 { color: var(--gold); margin: 0 0 4px; font-size: 1.6em; }
 a { color: #7eb8ff; text-decoration: none; }
 a:hover { text-decoration: underline; }
 
+.filter-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 12px 0; }
+.filter-group { border: 1px solid rgba(139,148,158,0.25); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.filter-group .toolbar { margin: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 input[type="text"] {
   flex: 1; min-width: 200px; padding: 8px 12px; border-radius: 20px;
@@ -198,6 +201,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </p>
 
 
+<div class="filter-row">
+<div class="filter-group">
 <div class="toolbar" id="block-filter">
   <span style="color:var(--muted);font-size:0.85em;">Block:</span>
   <button onclick="toggleBlock(this,'1')">1</button>
@@ -209,12 +214,14 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button class="secondary" onclick="clearBlocks()">All Blocks</button>
 </div>
 
-<div class="toolbar" id="exception-filter" style="margin-top:-4px;">
+<div class="toolbar" id="exception-filter">
   <button id="exc-toggle" class="active" onclick="toggleIncludeExceptions()"
     title="On: cards from rotated-out blocks that Bandai still allows (official exceptions) also match the Block filter. Off: the Block filter is strict.">Include legal cards in rotated-out blocks</button>
   <a href="rotation.html" class="meta">see the list</a>
 </div>
+</div>
 
+<div class="filter-group">
 <div class="toolbar" id="color-filter">
   <button onclick="toggleColor(this,'Green')">Green</button>
   <button onclick="toggleColor(this,'Red')">Red</button>
@@ -231,6 +238,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button onclick="toggleCat(this,'EVENT')" data-value="EVENT">Events</button>
   <button onclick="toggleCat(this,'STAGE')" data-value="STAGE">Stages</button>
   <button class="secondary" onclick="clearCats()">All Types</button>
+</div>
+</div>
 </div>
 
 <div class="toolbar" id="tag-filter">
@@ -807,7 +816,6 @@ const proxyImg = id => `https://optcg-api.arjunbansal-ai.workers.dev/images/${id
 const officialImg = id => `https://en.onepiece-cardgame.com/images/cardlist/card/${id}.png`;
 const baseId = id => id.replace(/_[pr]\d+$/, '');
 const isLeader = c => c && (c.category || '').toUpperCase() === 'LEADER';
-const qtyOf = (list, id) => (list.find(d => d.id === id) || {}).qty || 0;
 
 // Generic +1 / -1 helpers for the deck and table lists.
 function bump(list, id, delta) {
@@ -875,9 +883,6 @@ function deckWarnings() {
   return w;
 }
 
-function listRow(label, buttons, cls = '') {
-  return `<div class="list-row ${cls}"><span class="lbl" title="${label}">${label}</span>${buttons}</div>`;
-}
 
 function renderDeck() {
   const main = deck.filter(d => !isLeader(cardById(d.id)));
