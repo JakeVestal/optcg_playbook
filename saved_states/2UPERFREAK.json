@@ -4,9 +4,90 @@
     {
       "id": "OP18-021",
       "qty": 1
+    },
+    {
+      "id": "OP18-061",
+      "qty": 4
+    },
+    {
+      "id": "OP18-076",
+      "qty": 4
+    },
+    {
+      "id": "OP18-077",
+      "qty": 4
+    },
+    {
+      "id": "OP18-078",
+      "qty": 4
+    },
+    {
+      "id": "OP06-041",
+      "qty": 4
+    },
+    {
+      "id": "OP18-075",
+      "qty": 4
+    },
+    {
+      "id": "OP05-074",
+      "qty": 4
+    },
+    {
+      "id": "OP13-118",
+      "qty": 2
+    },
+    {
+      "id": "OP18-034",
+      "qty": 2
+    },
+    {
+      "id": "EB03-034",
+      "qty": 4
+    },
+    {
+      "id": "OP18-118",
+      "qty": 2
+    },
+    {
+      "id": "OP17-022",
+      "qty": 4
+    },
+    {
+      "id": "OP18-072",
+      "qty": 2
+    },
+    {
+      "id": "OP18-031",
+      "qty": 2
+    },
+    {
+      "id": "OP08-067",
+      "qty": 4
     }
   ],
-  "table": [],
+  "table": [
+    {
+      "id": "OP18-063",
+      "qty": 1
+    },
+    {
+      "id": "EB02-033",
+      "qty": 1
+    },
+    {
+      "id": "EB02-041",
+      "qty": 1
+    },
+    {
+      "id": "EB02-061",
+      "qty": 1
+    },
+    {
+      "id": "EB02-036",
+      "qty": 1
+    }
+  ],
   "activeBlocks": [
     "2",
     "3",
@@ -19,7 +100,9 @@
     "Purple"
   ],
   "activeCats": [
-    "LEADER"
+    "CHARACTER",
+    "EVENT",
+    "STAGE"
   ],
   "activeTags": [],
   "costFilter": [],
@@ -28,5 +111,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": "franky"
+  "search": "linlin"
 }
