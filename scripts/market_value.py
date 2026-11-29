@@ -120,7 +120,7 @@ def main():
     allrows = sorted(old + rows, key=lambda r: (r["date"], r["series"] != "Collection", r["series"]))
     tmp = OUT.with_suffix(".csv.tmp")
     with open(tmp, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=FIELDS)
+        w = csv.DictWriter(fh, fieldnames=FIELDS, lineterminator="\n")
         w.writeheader()
         w.writerows(allrows)
     tmp.replace(OUT)
