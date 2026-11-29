@@ -456,8 +456,8 @@ bookmarklet**. Every rule below protects that path.
 
 - **Layout** (the box names are listed in the comment at the top of `index.html`'s body):
   - left column: **Set Aside**, then **Table**;
-  - middle: search, **Main Card List** (750px scroll), **Collection box** (full width, scrolls at
-    500px), then the **Market value** graph;
+  - middle: search, **Main Card List** (750px scroll), **Collection box** (full width; its table
+    scrolls at 500px), then the **Market value** graph;
   - right column: **Deck**, then **In the mail**.
 - **Deck box buttons:** a compact group above the deck list (Save State, Load State, Lock, Copy
   OPTCGSim, View Alt Art, Shopping list: Deck).

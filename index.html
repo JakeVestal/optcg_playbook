@@ -47,7 +47,8 @@ a:hover { text-decoration: underline; }
 .archetypes-box { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .archetypes-box #types-panel { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
 /* Main Card List: the scrollable list of card tiles (search bar sits above it, outside) */
-.main-card-list { height: 750px; overflow-y: auto; padding-right: 4px; }
+.main-card-list { height: 750px; overflow-y: auto; }
+.main-card-list > .card:first-child { margin-top: 0; }   /* 12px under the search bar, like every other gap */
 /* Collection box: under the Main Card List, full width, scrolls at 500px */
 #owned-panel { margin-top: 12px; max-height: none; overflow: visible; }
 /* Collection table: sortable columns, search, scrolls at 500px with the header pinned */
@@ -258,7 +259,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     Set Aside box      - left column, top (#set-aside)
     Table box          - left column, under the Set Aside box (#table-panel)
     Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
-    Collection box     - under the Main Card List, full width, scrolls at 500px (#owned-panel)
+    Collection box     - under the Main Card List, full width; its table scrolls at 500px (#owned-panel)
     Market value box   - plotly graph under the Collection box (#value-panel)
     Deck box           - right-hand column, top (#deck-panel)
     In the mail box    - right-hand column, under the Deck box (#mail-panel)
@@ -1065,7 +1066,7 @@ function updateShopButtons() {
   deckBtn.style.display = deckNeed > 0 ? '' : 'none';
   const tableAdds = allNeed > deckNeed || shoppingUpgrades().length > 0;
   tableBtn.style.display = tableAdds ? '' : 'none';
-  tableBtn.parentElement.style.display = tableAdds ? '' : 'none';
+  if (tableBtn.parentElement) tableBtn.parentElement.style.display = tableAdds ? '' : 'none';
 }
 
 // Shopping list = wanted − owned − in the mail, counted per card number (alt arts count as the same card).
@@ -1922,9 +1923,19 @@ function renderIncoming() {
 // ---------- Hover preview: Set Aside, Deck, In the mail and Table entries show the card image and
 // its market price (the exact version when known, otherwise the standard version).
 let hoverBox = null;
+let hoverRow = null;
+function placeHover(e) {
+  const w = 182, h = hoverBox.offsetHeight || 290;
+  const x = e.clientX + 18 + w > window.innerWidth ? e.clientX - w - 18 : e.clientX + 18;
+  const y = Math.max(8, Math.min(e.clientY - 40, window.innerHeight - h - 8));
+  hoverBox.style.left = x + 'px';
+  hoverBox.style.top = y + 'px';
+}
 function hoverPreview(e) {
   const row = e.target && e.target.closest ? e.target.closest('[data-hover-id]') : null;
-  if (!row) { if (hoverBox) hoverBox.style.display = 'none'; return; }
+  if (!row) { hoverRow = null; if (hoverBox) hoverBox.style.display = 'none'; return; }
+  if (row === hoverRow && hoverBox) { placeHover(e); return; }
+  hoverRow = row;
   const id = row.dataset.hoverId;
   if (!VALID_ID.test(id || '')) return;
   const pid = Number(row.dataset.hoverPid) || null;
@@ -1948,14 +1959,10 @@ function hoverPreview(e) {
   const price = tcgData ? priceOf(num, pid) : null;
   hoverBox.querySelector('.hv-price').textContent = price != null ? `Market ${money(price)}` : (tcgData ? 'No market price' : 'Loading price…');
   hoverBox.style.display = 'block';
-  const w = 182, h = hoverBox.offsetHeight || 290;
-  const x = e.clientX + 18 + w > window.innerWidth ? e.clientX - w - 18 : e.clientX + 18;
-  const y = Math.max(8, Math.min(e.clientY - 40, window.innerHeight - h - 8));
-  hoverBox.style.left = x + 'px';
-  hoverBox.style.top = y + 'px';
+  placeHover(e);
 }
 document.addEventListener('mouseover', hoverPreview);
-document.addEventListener('mousemove', e => { if (hoverBox && hoverBox.style.display === 'block') hoverPreview(e); });
+document.addEventListener('mousemove', e => { if (hoverBox && hoverBox.style.display === 'block') placeHover(e); });
 
 // ---------- Market value graph (data/market_value.csv, appended nightly by scripts/market_value.py)
 // Plotly (basic bundle, pinned version + integrity hash) is loaded only for this graph. The view
