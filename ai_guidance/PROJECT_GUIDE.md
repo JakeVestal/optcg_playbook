@@ -344,6 +344,9 @@ Everything else is a static file that the nightly job refreshes.
   after the default was saved over by accident on 2026-11-29; that deck is now
   `Green-Purple_Robin`.)
 - **Image modal:** click a thumbnail to enlarge it.
+- **Tooltips:** every button outside the filter boxes has a `title` saying what it does (Close /
+  Cancel and phone-only buttons excepted; the picker's Next/Done sets its own in `renderPicker()`).
+  Give new buttons one too.
 - **Performance:** each official card image is a full-size PNG of about 290 KB. Thumbnails must stay
   `loading="lazy"`, or a page load downloads every card image.
 - **Safety:** every value from the CSV or a saved state is HTML-escaped with `esc()`. Ids must

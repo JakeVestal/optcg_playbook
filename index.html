@@ -488,7 +488,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 <div class="panel changes-box off" id="changes-box">
   <div class="changes-head">
     <h3 id="changes-title">Unsaved changes</h3>
-    <button id="save-all-btn" class="save-all" onclick="saveAllChanges()">Save changes</button>
+    <button id="save-all-btn" class="save-all" onclick="saveAllChanges()" title="Save everything listed here to GitHub in one go: the shared collection and the loaded state (deck, Table, Set Aside, filters)">Save changes</button>
   </div>
   <div class="changes-cols" id="changes-list"></div>
 </div>
@@ -505,7 +505,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" style="margin-top:12px;" id="table-panel">
       <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <span class="state-chip" id="table-state"></span></h3>
       <div class="btn-row">
-        <button class="secondary" id="shop-table-btn" onclick="openShoppingList(true)" style="display:none;" title="Deck and Table cards you don't own and haven't ordered">Shopping list: Deck + Table</button>
+        <button class="secondary" id="shop-table-btn" onclick="openShoppingList(true)" style="display:none;" title="Shopping list for the deck plus the cards on the Table: everything you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck + Table</button>
       </div>
       <div id="table-list"></div>
     </div>
@@ -514,7 +514,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <div>
     <div class="toolbar" id="search-bar" style="margin-top:0;">
       <input id="search" type="text" aria-label="Search cards" placeholder="Search ID, name, or text..." oninput="onSearchInput()">
-      <button class="secondary" onclick="clearSearch()">Clear</button>
+      <button class="secondary" onclick="clearSearch()" title="Clear the search box">Clear</button>
     </div>
     <!-- Main Card List -->
     <div id="main-card-list" class="main-card-list"></div>
@@ -526,11 +526,11 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="owned-value" class="mv-line"></div>
       <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
       <div class="btn-row">
-        <button class="secondary" id="save-coll-btn" onclick="saveCollection()" style="display:none;" title="Save the collection (there are unsaved changes)">Save Collection</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="reloadCollection()">Reload</button>
-        <button class="secondary" onclick="openViewCollection()">View collection</button>
-        <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Step through cards whose version isn't recorded yet">Specify versions</button>
+        <button class="secondary" id="save-coll-btn" onclick="saveCollection()" style="display:none;" title="Save only the collection changes (cards owned, arrivals, imports). Save changes at the top saves everything at once.">Save Collection</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save or load asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="reloadCollection()" title="Download the shared collection again, to see what was saved from another device (asks first if you have unsaved collection changes)">Reload</button>
+        <button class="secondary" onclick="openViewCollection()" title="Every card you own as a picture grid, with how many and the market price">View collection</button>
+        <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Go through owned cards whose version (which art) isn't recorded yet and pick the ones you have">Specify versions</button>
         <a href="#" class="help-link" onclick="openImport(); return false;" title="Bookmark setup, or paste an import if the bookmark couldn't open this page">Import help / paste</a>
       </div>
       <div class="coll-tools">
@@ -569,12 +569,12 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <span class="state-chip" id="deck-state"></span></h3>
       <div class="btn-row">
-        <button class="secondary" id="save-state-btn" onclick="saveState()" style="display:none;" title="Save the deck, table and filters (there are unsaved changes)">Save State</button>
-        <button class="secondary" onclick="loadState()">Load State</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the password in this tab now" style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim format">Copy OPTCGSim</button>
-        <button class="secondary" onclick="viewAltArts()">View Alt Art</button>
-        <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Cards in the deck you don't own and haven't ordered">Shopping list: Deck</button>
+        <button class="secondary" id="save-state-btn" onclick="saveState()" style="display:none;" title="Save the deck, Table, Set Aside and filters under a name, to load again later">Save State</button>
+        <button class="secondary" onclick="loadState()" title="Open a saved state: replaces the deck, Table, Set Aside and filters with the saved ones">Load State</button>
+        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save or load asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
+        <button class="secondary" onclick="viewAltArts()" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
+        <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
       </div>
       <div id="deck-value" class="mv-line"></div>
       <div id="deck-warnings" class="warnings"></div>
@@ -614,10 +614,10 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <p class="meta" id="shop-mode"></p>
     <textarea class="shop" id="shop-text" aria-label="Shopping list text" readonly></textarea>
     <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-      <button onclick="openAltPicker()">Select alt arts</button>
-      <button onclick="sendToTcgplayer()">Send to TCGplayer</button>
-      <button onclick="copyShop()">Copy</button>
-      <button onclick="window.open(MASS_ENTRY_URL, '_blank', 'noopener')">Open Mass Entry</button>
+      <button onclick="openAltPicker()" title="Pick which versions (art) to buy for each card. Copies you don't pick get the standard version.">Select alt arts</button>
+      <button onclick="sendToTcgplayer()" title="Open TCGplayer Mass Entry in a new tab with this list filled in, to add it all to the cart">Send to TCGplayer</button>
+      <button onclick="copyShop()" title="Copy the list as text, to paste into Mass Entry yourself">Copy</button>
+      <button onclick="window.open(MASS_ENTRY_URL, '_blank', 'noopener')" title="Open an empty TCGplayer Mass Entry page in a new tab, to paste the copied list into">Open Mass Entry</button>
     </div>
     <p class="meta">"Send to TCGplayer" opens Mass Entry already filled in. If it shows up empty, use Copy, then Open Mass Entry, and paste.</p>
     <div class="shop-total" id="shop-total"></div>
@@ -662,10 +662,10 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <h3 style="margin:0; color:var(--gold);">Our collection</h3>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span class="meta">Sort:</span>
-        <button data-sort="color" onclick="setViewSort('color')">Color</button>
-        <button data-sort="price-desc" onclick="setViewSort('price-desc')">Price ↓</button>
-        <button data-sort="price-asc" onclick="setViewSort('price-asc')">Price ↑</button>
-        <button data-sort="id" onclick="setViewSort('id')">Card number</button>
+        <button data-sort="color" onclick="setViewSort('color')" title="Sort by color">Color</button>
+        <button data-sort="price-desc" onclick="setViewSort('price-desc')" title="Most valuable first">Price ↓</button>
+        <button data-sort="price-asc" onclick="setViewSort('price-asc')" title="Cheapest first">Price ↑</button>
+        <button data-sort="id" onclick="setViewSort('id')" title="Sort by card number">Card number</button>
         <button onclick="closeViewCollection()">Close</button>
       </div>
     </div>
@@ -695,7 +695,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       one-way code. Imported purchases are saved in the shared collection file in the public GitHub repo.</p>
     <details class="meta"><summary>Paste instead</summary>
       <textarea id="import-paste" aria-label="TCGplayer orders text" class="shop" style="min-height:90px;" placeholder="Paste the text from the bookmark's Copy button"></textarea>
-      <button onclick="previewFromPaste()">Preview</button>
+      <button onclick="previewFromPaste()" title="Check the pasted import first: shows which orders are new before anything is added">Preview</button>
     </details>
     <div id="import-preview"></div>
   </div>
@@ -713,7 +713,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <p id="pick-status" style="margin:6px 0 0;"></p>
     <div class="shop-grid pick-grid" id="pick-grid"></div>
     <div style="display:flex; justify-content:space-between; margin-top:12px;">
-      <button id="pick-back" onclick="pickBack()">← Back</button>
+      <button id="pick-back" onclick="pickBack()" title="Previous card">← Back</button>
       <button id="pick-next" onclick="pickNext()" class="active">Next →</button>
     </div>
   </div>
@@ -1059,8 +1059,8 @@ function render() {
             <span class="block-badge" title="Block icon(s) printed on this card's printings">B${esc(((c.printedBlocks || c.blocks) && (c.printedBlocks || c.blocks).length ? (c.printedBlocks || c.blocks) : [c.blockIcon || '?']).join('/'))}</span>${c.blockException ? `<span class="block-badge exc" title="Official rotation exception">→B${esc(c.blockException.block)}</span>` : ''}
           </div>
           <div class="card-actions">
-            <button onclick="this.closest('.card').classList.toggle('minimized')">−</button>
-            <button onclick="setAsideCard('${c.id}')">×</button>
+            <button onclick="this.closest('.card').classList.toggle('minimized')" title="Shrink this card (click again to expand it)">−</button>
+            <button onclick="setAsideCard('${c.id}')" title="Set aside: hide this card from the list. It goes to the Set Aside box; click it there to bring it back.">×</button>
             <button onclick="addToDeck('${c.id}')" title="Add to deck">+Deck</button>
             <button onclick="addToTable('${c.id}')" title="Put on the table (considering)">+Table</button>
             <button onclick="ownCard('${c.id}')" title="Record owned copies (pick the version)">+Own</button>
@@ -1889,13 +1889,18 @@ function renderPicker() {
       <div class="meta">${v.pid === 'none' ? 'reassign these to a version' : `${esc(v.abbr)} · #${v.pid}`}</div>
       ${v.pid === 'none' ? '' : `<div>${money(v.price)}</div>`}${status}
       <div class="counter">
-        <button onclick="pickAdj(${arg}, -1)" ${n <= 0 ? 'disabled' : ''}>−</button>
+        <button onclick="pickAdj(${arg}, -1)" ${n <= 0 ? 'disabled' : ''} title="One fewer of this version">−</button>
         <span>${n}</span>
-        <button onclick="pickAdj(${arg}, 1)" ${!own && sel >= x.need ? 'disabled' : ''}>+</button>
+        <button onclick="pickAdj(${arg}, 1)" ${!own && sel >= x.need ? 'disabled' : ''} title="One more of this version">+</button>
       </div></div>`;
   }).join('');
   document.getElementById('pick-back').style.visibility = pick.i > 0 ? 'visible' : 'hidden';
-  document.getElementById('pick-next').textContent = own ? 'Save' : (pick.i < pick.queue.length - 1 ? 'Next →' : 'Done');
+  const next = document.getElementById('pick-next');
+  next.textContent = own ? 'Save' : (pick.i < pick.queue.length - 1 ? 'Next →' : 'Done');
+  next.title = own ? 'Record these copies in the collection (click Save changes afterwards to keep them)'
+    : pick.i < pick.queue.length - 1 ? 'Next card'
+    : specify ? 'Record these versions in the collection (click Save changes afterwards to keep them)'
+    : "Use these versions on the shopping list. Copies you didn't pick get the standard version.";
 }
 
 function pickAdj(pid, delta) {
@@ -2379,7 +2384,7 @@ function renderOwned() {
     ['Color', 'color'], ['MktVal_tot', 'tot'], ...deckCols.map(c => [c.label, 'alloc:' + c.name, c.current && workDiffers]), ['', '']];
   document.getElementById('owned-head').innerHTML = '<tr>' + cols.map(([label, key, unsaved]) => key
     ? `<th class="sortable${numericCol(key) ? ' num' : ''}${key.startsWith('alloc:') ? ' deckcol' : ''}" data-sort="${esc(key)}" onclick="sortCollection('${esc(key)}')"` +
-      (unsaved ? ' title="Not saved yet: Save State records it"' : key.startsWith('alloc:') ? ` title="Copies allocated to the saved deck ${esc(label)}"` : '') +
+      (unsaved ? ' title="Not saved yet: Save State records it"' : key.startsWith('alloc:') ? ` title="Copies allocated to the saved deck ${esc(label)}"` : ' title="Sort by this column (click again to reverse)"') +
       `>${esc(label)}<span class="arrow"></span></th>`
     : '<th></th>').join('') + '</tr>';
   // Cards without a market price: a subtle count; clicking it shows only those cards.
@@ -3015,7 +3020,7 @@ function renderImportPreview() {
       o.skipped.map(s => `<div class="imp-line meta">skipped: ${s.qty}x ${esc(s.name)} (${s.unreadable ? 'the bookmark could not read its product id' : 'not a One Piece single we know'})</div>`).join('') +
       `</div>`).join('') +
     `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
-      <button class="active" onclick="confirmImport()">Add ${fresh.length} order${fresh.length > 1 ? 's' : ''} to the collection</button>
+      <button class="active" onclick="confirmImport()" title="Add these orders to In the mail. Click Save changes afterwards to keep them.">Add ${fresh.length} order${fresh.length > 1 ? 's' : ''} to the collection</button>
       <button onclick="importDraft = null; renderImportPreview()">Cancel</button></div>`;
 }
 
