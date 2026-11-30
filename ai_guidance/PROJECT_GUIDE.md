@@ -313,7 +313,8 @@ Everything else is a static file that the nightly job refreshes.
   deck, 1 for a Leader), minus copies of that version owned or in the mail. Upgrade copies also
   count toward the deck copies needed. When upgrades are on the list, every line uses product
   codes, with the standard version unless alt arts are picked.
-- **Load Deck** (Deck box): a picker of the saved decks plus "New deck (blank)". No password: the
+- **Load Deck** (in the Change Log: on its intro, and in its header while there are changes): a
+  picker of the saved decks plus "New deck (blank)". No password: the
   deck files are public, and the list comes from the Worker's `versions` call so decks created since
   the page loaded show up too. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
   its Deck / Table / Set Aside replace the page's. If the loaded deck has unsaved Card Organization
@@ -331,7 +332,11 @@ Everything else is a static file that the nightly job refreshes.
   - the Worker answers 401;
   - the user clicks **🔒 Lock**, which shows next to Save changes while a password is remembered.
 
-  Only saving needs the password; loading never does.
+  Only saving needs the password; loading never does. It's first asked the moment the Change Log
+  leaves its intro (the first change, `askPasswordForEdits()`), so nobody makes changes they can't
+  save; a wrong one is reported and forgotten (Save changes asks again), Cancel just keeps working.
+  That check sends `{action: "check"}`: the Worker answers 401 for a wrong password before it looks
+  at the action, and anything else means the password is right.
 - **Loaded-deck chip:** the Deck and Table headers show "Deck: <name>" (`currentStateName`), or
   "New deck (not saved yet)" when no saved deck is loaded and the Deck, Table or Set Aside has
   cards.
@@ -491,8 +496,8 @@ bookmarklet**. Every rule below protects that path.
   - middle: search, **Main Card List** (750px scroll), **Collection box** (full width; its table
     scrolls at 500px), then the **Market value** graph;
   - right column: **Deck**, then **In the mail**.
-- **Deck box buttons:** a compact group above the deck list (Load Deck, Copy OPTCGSim, View Alt
-  Art, Shopping list: Deck). There are no save buttons outside the Changes box.
+- **Deck box buttons:** a compact group above the deck list (Copy OPTCGSim, View Alt Art,
+  Shopping list: Deck). Load Deck and every save live in the Change Log (§14).
   - "Shopping list: Deck" appears only when the deck has cards that aren't owned or in the mail.
   - "Shopping list: Deck + Table" lives in the Table box and appears only when the Table adds
     something to buy (`updateShopButtons()`).
@@ -628,15 +633,25 @@ page loaded it, in which case the first save wins.
   works out each sha itself (`gitBlobSha()`), so saving stays safe: a stale copy only makes that
   file's save count as "someone else changed it". The Collection box then says it's showing the
   site's copy, and the saved decks aren't known (Load Deck still works, file by file). A file that
-  fails to load is never treated as empty (`collectionLoadError`, see §5).
+  fails to load is never treated as empty (`collectionLoadError`, see §5). Every Worker call gives
+  up after 15 s (45 s for a save, `workerCall()`), so a hung Worker can't freeze the page.
 - **Card Organization rule** (`takeOut()`): a card (card number) is in at most one of Deck, Table
   and Set Aside. Adding it to one removes it from the others: +Table on a deck card moves **all**
   its copies to the Table; +Deck on a Table card moves it to the Deck as one copy (more with
   +Deck); × (set aside) removes it from the Deck and the Table. Alt-art **upgrades** (Table
   entries with a `pid`) are exempt: they're notes about which art to buy and stay next to the deck
   copies; only Set Aside removes them. Plain removals work as before.
-- **The Changes box** (`#changes-box`, full width above the three columns) shows three columns,
-  each a **diff between the page and the file** (never a history, never stored):
+- **The Change Log** (`#changes-box`, full width above the three columns) is always visible, in
+  one of three looks (`renderChanges()`):
+  - **Intro** (class `intro`, nothing unsaved): "Change Log", what's loaded, and what you can do
+    (Load Deck, start a new deck, update the collection, update receiving), with a Load Deck button.
+  - **Change log** (anything unsaved): "Unsaved changes (N)" with Load Deck, Undo all, 🔒 Lock and
+    Save changes in the header, and the three columns below.
+  - **"✓ Everything is saved"** (class `clean`) for `SAVED_FLASH_MS` (6 s) after a save, then the
+    intro again.
+
+  The three columns are each a **diff between the page and the file** (never a history, never
+  stored):
   - **Card Organization · <deck name or "new deck">** (`orgChanges()`, vs `orgBase`): per card
     number, if it was in exactly one place and is now in exactly one other, one purple line
     "<card> (Nx) moved from Deck to Table"; otherwise Deck +/− (with "(n from the collection)"),
@@ -645,10 +660,18 @@ page loaded it, in which case the first save wins.
   - **Receiving** (`receivingChanges()`): one "Imported from TCGplayer" line per order, Arrived,
     Back to In the mail, Removed.
 
-  Filters, search and sort are never saved, so they never appear. The box is hidden (class `off`,
-  also set in the HTML) while nothing differs; after a successful save it shows "✓ Everything is
-  saved" for `SAVED_FLASH_MS` (6 s). On phones the columns stack and the Changes tab hides with
-  the box. `renderChanges()` runs through `scheduleChanges()`.
+  Filters, search and sort are never saved, so they never appear. On phones the columns stack.
+  `renderChanges()` runs through `scheduleChanges()`.
+- **Undo** (`undoChange()`, `undoAll()`): every line is clickable (struck through with "↶ undo"
+  on hover, a ↶ on touch screens) and puts that piece back the way the saved file has it, so the
+  line disappears. Nothing is saved.
+  - Card Organization lines restore the whole card (`restoreOrgCard()`): its Deck copies (with
+    their collection copies), Table and Set Aside placement as saved, plus its saved upgrades when
+    it comes back from Set Aside. Upgrade lines restore just that upgrade.
+  - Collection lines restore that version's count; Arrived / Back to In the mail / Removed restore
+    that purchase line; an Imported line takes the order back out and forgets it (the bookmark
+    offers it again).
+  - **Undo all** (asks first) restores all three columns.
 - **"Save changes"** (`saveAllChanges()`) is the **only** save button on the page (the 🔒 Lock
   button sits next to it):
   - **Card Organization changed, no saved deck loaded:** the button reads **"Save changes and
@@ -689,8 +712,7 @@ screens with a mouse keep the desktop layout unchanged.
     of 40 (`PHONE_PAGE`, "Show 40 more"); a new search, filter or sort starts again from the first
     page, while adding to the deck keeps your place.
   - **Bottom tab bar** (`#phone-nav`, `phoneGo()`): Cards · Collection · Table · Deck · Changes. The
-    tab for the section on screen is highlighted. Changes only shows while something is unsaved,
-    with the count. A floating
+    tab for the section on screen is highlighted. Changes jumps to the Change Log and shows the unsaved count. A floating
     **Save changes (N)** (`#phone-save`) appears whenever something is unsaved and calls
     `saveAllChanges()`.
   - **Collection:** the table rows restyle into stacked entries (td classes `c-img`, `c-name`, `c-mv`,

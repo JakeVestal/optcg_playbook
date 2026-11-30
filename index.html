@@ -87,7 +87,6 @@ a:hover { text-decoration: underline; }
 /* Changes box (unsaved changes + Save changes) */
 .changes-box { margin-top: 4px; max-height: none; overflow: visible; border-color: #d29922; }
 .changes-box.clean { border-color: var(--border); padding: 8px 12px; }
-.changes-box.off { display: none; }   /* nothing changed and no save just now */
 .changes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .changes-head h3 { margin: 0; }
 .changes-box.clean .changes-head h3 { color: #3fb950; font-size: 0.85em; }
@@ -105,6 +104,19 @@ a:hover { text-decoration: underline; }
 .changes-sec .add { color: #3fb950; }
 .changes-sec .del { color: #f85149; }
 .changes-sec .move { color: #c792ea; }
+/* every line undoes itself when clicked: struck through + "↶ undo" on hover, a small ↶ on touch screens */
+.changes-sec li.undoable { cursor: pointer; border-radius: 4px; padding: 0 4px; margin-left: -4px; }
+.changes-sec li.undoable:hover, .changes-sec li.undoable:focus-visible { text-decoration: line-through; background: var(--panel-2); outline: none; }
+.changes-sec li.undoable:hover::after, .changes-sec li.undoable:focus-visible::after { content: '↶ undo'; display: inline-block; margin-left: 8px; color: var(--gold); text-decoration: none; font-size: 0.9em; }
+@media (hover: none) { .changes-sec li.undoable::after { content: '↶'; display: inline-block; margin-left: 6px; color: var(--gold); } }
+.changes-hint { font-size: 0.75em; margin-top: 2px; }
+.changes-box.intro { border-color: var(--border); }
+.changes-box.intro .changes-head h3 { color: var(--gold); }
+.changes-intro { margin-top: 6px; font-size: 0.85em; }
+.changes-intro ul { margin: 6px 0; padding-left: 18px; line-height: 1.7; }
+.changes-intro li button { padding: 2px 10px; margin-right: 4px; }
+.changes-box:not(.intro) .changes-intro { display: none; }
+.changes-box.clean .changes-hint { display: none; }
 .changes-btns { display: flex; gap: 8px; align-items: center; }
 .save-choice { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .save-choice button { padding: 10px; font-size: 0.95em; }
@@ -352,7 +364,6 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     background: rgba(18, 26, 43, 0.97); border-top: 1px solid var(--border); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   #phone-nav button { flex: 1; background: transparent; border: 0; border-radius: 8px; padding: 12px 2px; font-size: 0.8em; color: var(--muted); position: relative; }
   #phone-nav button.on { color: var(--gold); background: var(--panel-2); }
-  body:not(.has-changes) #phone-nav button[data-go="changes"] { display: none; }
   #phone-nav b { position: absolute; top: 2px; right: 4px; background: #d29922; color: #000; border-radius: 9px; font-size: 0.85em; padding: 0 5px; }
   #phone-nav b:empty { display: none; }
   body.has-changes #phone-save { display: block; position: fixed; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 901;
@@ -382,8 +393,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     card functions box - REST..Clear Tags (500px wide)
     fine tuning box    - Sort: Cost/Power/Counter/Default + "Hide cards in"
     Archetypes box     - top right, beside the filter boxes
-    Changes box        - full width, above the three columns: unsaved changes + "Save changes" (#changes-box);
-                         hidden until something changes, and a few seconds after a save
+    Changes box        - full width, above the three columns (#changes-box): the "Change Log". With nothing
+                         unsaved it shows an intro (what you can do + Load Deck); with changes, the three
+                         columns + Load Deck / Undo all / Lock / Save changes
     Set Aside box      - left column, top (#set-aside)
     Table box          - left column, under the Set Aside box (#table-panel)
     Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
@@ -494,13 +506,29 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 
 <!-- Changes box: everything unsaved (Card Organization | Collection | Receiving) and the ONLY save button -->
-<div class="panel changes-box off" id="changes-box">
+<div class="panel changes-box intro" id="changes-box">
   <div class="changes-head">
-    <h3 id="changes-title">Unsaved changes</h3>
-    <div class="changes-btns">
-      <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
-      <button id="save-all-btn" class="save-all" onclick="saveAllChanges()">Save changes</button>
+    <div>
+      <h3 id="changes-title">Change Log</h3>
+      <div id="changes-hint" class="meta changes-hint" style="display:none;"><span class="hint-mouse">Click a line to undo it.</span><span class="hint-touch">Tap a line to undo it.</span></div>
     </div>
+    <div class="changes-btns">
+      <button id="load-deck-btn" class="secondary" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors." style="display:none;">Load Deck</button>
+      <button id="undo-all-btn" class="secondary" onclick="undoAll()" title="Undo every change listed here: everything goes back to how it is on GitHub (asks first)" style="display:none;">Undo all</button>
+      <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+      <button id="save-all-btn" class="save-all" onclick="saveAllChanges()" style="display:none;">Save changes</button>
+    </div>
+  </div>
+  <!-- intro ("splash"), shown while nothing is unsaved -->
+  <div class="changes-intro" id="changes-intro">
+    <div class="meta" id="intro-deck"></div>
+    <ul>
+      <li><button class="active" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors.">Load Deck</button> <strong>Edit a saved deck:</strong> load it, then change its Deck, Table or Set Aside.</li>
+      <li><strong>Start a new deck:</strong> add cards to the Deck, the Table or Set Aside (+Deck, +Table and × on any card).</li>
+      <li><strong>Update the collection:</strong> +Own on a card, or + / − in the Collection box.</li>
+      <li><strong>Update receiving:</strong> refresh In the mail by importing your TCGplayer orders (the OPTCG import bookmark), or click Arrived when cards come in.</li>
+    </ul>
+    <div class="meta">Every change shows up here. Nothing is saved until you click Save changes, and you can undo any change by clicking it.</div>
   </div>
   <div class="changes-cols" id="changes-list"></div>
 </div>
@@ -579,7 +607,6 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <span class="state-chip" id="deck-state"></span></h3>
       <div class="btn-row">
-        <button class="secondary" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors.">Load Deck</button>
         <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
         <button class="secondary" onclick="viewAltArts()" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
         <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
@@ -1419,6 +1446,7 @@ function signed(n) { return n > 0 ? `+${n}` : `${n}`; }
 const LOC_NAMES = { deck: 'Deck', table: 'Table', setAside: 'Set Aside' };
 function orgChanges() {
   const b = cleanOrg(orgBase.state), m = cleanOrg(currentOrg()), out = [];
+  const savedName = isDefaultName(currentStateName) ? 'the blank new deck (nowhere)' : `"${currentStateName}" on GitHub`;
   // card number -> where it is: { deck: copies, alloc: copies from the collection, table, setAside }
   const where = o => {
     const w = {};
@@ -1432,27 +1460,30 @@ function orgChanges() {
   const locs = e => (e ? ['deck', 'table', 'setAside'].filter(l => (l === 'deck' ? e.deck > 0 : e[l])) : []);
   new Set([...Object.keys(B), ...Object.keys(M)]).forEach(num => {
     const be = B[num], me = M[num], bl = locs(be), ml = locs(me), name = nameOf(num, null);
+    const undo = () => restoreOrgCard(num), tip = `puts ${num} back where it is in ${savedName}`;
     if (bl.length === 1 && ml.length === 1 && bl[0] !== ml[0]) {   // one place before, another now
       const qty = bl[0] === 'deck' ? be.deck : ml[0] === 'deck' ? me.deck : 0;
-      out.push({ cls: 'move', text: `${name}${qty > 1 ? ` (${qty}x)` : ''} moved from ${LOC_NAMES[bl[0]]} to ${LOC_NAMES[ml[0]]}` });
+      out.push({ cls: 'move', text: `${name}${qty > 1 ? ` (${qty}x)` : ''} moved from ${LOC_NAMES[bl[0]]} to ${LOC_NAMES[ml[0]]}`, undo, tip });
       return;
     }
     const bd = be ? be.deck : 0, md = me ? me.deck : 0, ba = be ? be.alloc : 0, ma = me ? me.alloc : 0;
     if (md !== bd) {
       const fromColl = md > bd && ma > ba ? ` (${ma - ba} from the collection)` : '';
-      out.push({ cls: md > bd ? 'add' : 'del', text: `Deck ${signed(md - bd)} ${name}${fromColl}` });
+      out.push({ cls: md > bd ? 'add' : 'del', text: `Deck ${signed(md - bd)} ${name}${fromColl}`, undo, tip });
     } else if (ma !== ba) {
-      out.push({ cls: '', text: `Deck: ${ma > ba ? ma - ba + ' more' : ba - ma + ' fewer'} of ${num} from the collection` });
+      out.push({ cls: '', text: `Deck: ${ma > ba ? ma - ba + ' more' : ba - ma + ' fewer'} of ${num} from the collection`, undo, tip });
     }
     ['table', 'setAside'].forEach(l => {
       const had = !!(be && be[l]), has = !!(me && me[l]);
-      if (had !== has) out.push({ cls: has ? 'add' : 'del', text: `${LOC_NAMES[l]} ${has ? '+' : '−'} ${name}` });
+      if (had !== has) out.push({ cls: has ? 'add' : 'del', text: `${LOC_NAMES[l]} ${has ? '+' : '−'} ${name}`, undo, tip });
     });
   });
   const ukey = d => baseId(d.id) + '|' + d.pid;   // alt-art upgrades on the Table
   const bu = new Set(b.table.filter(d => d.pid).map(ukey)), mu = new Set(m.table.filter(d => d.pid).map(ukey));
-  m.table.filter(d => d.pid && !bu.has(ukey(d))).forEach(d => out.push({ cls: 'add', text: `Table + ${nameOf(d.id, d.pid)} (upgrade)` }));
-  b.table.filter(d => d.pid && !mu.has(ukey(d))).forEach(d => out.push({ cls: 'del', text: `Table − ${nameOf(d.id, d.pid)} (upgrade)` }));
+  const up = (d, had) => ({ cls: had ? 'del' : 'add', text: `Table ${had ? '−' : '+'} ${nameOf(d.id, d.pid)} (upgrade)`,
+    undo: () => restoreUpgrade(baseId(d.id), d.pid), tip: had ? 'puts this upgrade back on the Table' : 'takes this upgrade off the Table' });
+  m.table.filter(d => d.pid && !bu.has(ukey(d))).forEach(d => out.push(up(d, false)));
+  b.table.filter(d => d.pid && !mu.has(ukey(d))).forEach(d => out.push(up(d, true)));
   return out;
 }
 
@@ -1460,7 +1491,11 @@ function collectionChanges() {
   const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned), out = [];
   new Set([...Object.keys(B), ...Object.keys(M)]).forEach(k => {
     const d = (M[k] || 0) - (B[k] || 0);
-    if (d) { const { id, pid } = splitKey(k); out.push({ cls: d > 0 ? 'add' : 'del', text: `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}` }); }
+    if (d) {
+      const { id, pid } = splitKey(k);
+      out.push({ cls: d > 0 ? 'add' : 'del', text: `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}`,
+        undo: () => restoreOwned(k), tip: 'puts the count of this version back to what is saved' });
+    }
   });
   return out;
 }
@@ -1472,19 +1507,76 @@ function receivingChanges() {
   cleanPurchases(purchases).forEach(p => {
     const o = bp.get(p.key);
     if (!o) { const k = p.order || p.key; if (!imported.has(k)) imported.set(k, []); imported.get(k).push(p); return; }
-    if (p.arrived && !o.arrived) out.push({ cls: 'add', text: `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}` });
-    if (!p.arrived && o.arrived) out.push({ cls: 'del', text: `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}` });
-    if (p.removed && !o.removed) out.push({ cls: 'del', text: `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}` });
+    const undo = () => restorePurchase(p.key), tip = 'puts this order line back the way it is saved';
+    if (p.arrived && !o.arrived) out.push({ cls: 'add', text: `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
+    if (!p.arrived && o.arrived) out.push({ cls: 'del', text: `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
+    if (p.removed && !o.removed) out.push({ cls: 'del', text: `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
   });
-  imported.forEach(ls => {
+  imported.forEach((ls, order) => {
     const n = ls.reduce((s, p) => s + p.qty, 0);
-    out.unshift({ cls: 'add', text: `Imported from TCGplayer: ${n} card${n > 1 ? 's' : ''}, order of ${fmtDate(ls[0].date) || 'unknown date'} (in the mail)` });
+    out.unshift({ cls: 'add', text: `Imported from TCGplayer: ${n} card${n > 1 ? 's' : ''}, order of ${fmtDate(ls[0].date) || 'unknown date'} (in the mail)`,
+      undo: () => undoImport(order), tip: 'takes this order back out (the import bookmark will offer it again)' });
   });
   // imported orders with nothing we could add (no One Piece singles): remembered so they aren't offered again
   const bo = new Set(cleanOrders(base.orders));
   const empty = cleanOrders(importedOrders).filter(k => !bo.has(k) && !imported.has(k));
-  if (empty.length) out.push({ cls: '', text: `${empty.length} imported order${empty.length > 1 ? 's' : ''} with no One Piece singles (remembered, so ${empty.length > 1 ? "they aren't" : "it isn't"} offered again)` });
+  if (empty.length) out.push({ cls: '', text: `${empty.length} imported order${empty.length > 1 ? 's' : ''} with no One Piece singles (remembered, so ${empty.length > 1 ? "they aren't" : "it isn't"} offered again)`,
+    undo: () => { importedOrders = importedOrders.filter(k => !empty.includes(k)); }, tip: 'forgets these orders (the import bookmark will offer them again)' });
   return out;
+}
+
+// ---------- Undo: clicking a line in the Changes box puts that piece back the way it is on GitHub
+// (the saved file), so the line disappears. Nothing is saved; "Undo all" does every line at once.
+// A card's Card Organization lines all undo together: the card goes back to exactly where the saved
+// deck has it (Deck copies with their collection copies, Table, Set Aside; and its upgrades when it
+// comes back from Set Aside, which removed them).
+function restoreOrgCard(num) {
+  const b = cleanOrg(orgBase.state);
+  const fromSetAside = [...setAside].some(x => baseId(x) === num);
+  deck = deck.filter(d => baseId(d.id) !== num).concat(b.deck.filter(d => baseId(d.id) === num));
+  table = table.filter(d => baseId(d.id) !== num || (d.pid && !fromSetAside))
+    .concat(b.table.filter(d => baseId(d.id) === num && (!d.pid || fromSetAside)));
+  setAside = new Set([...[...setAside].filter(x => baseId(x) !== num), ...b.setAside.filter(x => baseId(x) === num)]);
+}
+function restoreUpgrade(num, pid) {
+  const saved = cleanOrg(orgBase.state).table.find(d => d.pid === pid && baseId(d.id) === num);
+  table = table.filter(d => !(d.pid === pid && baseId(d.id) === num)).concat(saved ? [saved] : []);
+}
+function restoreOwned(k) {
+  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned);
+  if (B[k]) M[k] = B[k]; else delete M[k];
+  owned = fromKeyMap(M);
+}
+function restorePurchase(key) {
+  const saved = cleanPurchases(sharedFiles.receiving.state.purchases).find(p => p.key === key);
+  const p = purchases.find(x => x.key === key);
+  if (p && saved) { p.arrived = saved.arrived; p.removed = saved.removed; p.changedAt = saved.changedAt; }
+}
+function undoImport(order) {
+  const savedKeys = new Set(cleanPurchases(sharedFiles.receiving.state.purchases).map(p => p.key));
+  purchases = purchases.filter(p => (p.order || p.key) !== order || savedKeys.has(p.key));
+  if (!cleanOrders(sharedFiles.receiving.state.orders).includes(order)) importedOrders = importedOrders.filter(k => k !== order);
+}
+let changeItems = [];   // the lines shown in the Changes box, in order (index = data-i)
+function undoChange(i) {
+  const it = changeItems[i];
+  if (!it || !it.undo || savingAll) return;
+  it.undo();
+  render();
+  refreshTypesList();
+}
+function undoAll() {
+  const n = changeItems.length;
+  if (!n || savingAll || !confirm(`Undo all ${n} unsaved change${n > 1 ? 's' : ''}? Everything goes back to how it is on GitHub.`)) return;
+  const b = cleanOrg(orgBase.state);
+  deck = b.deck; table = b.table; setAside = new Set(b.setAside);
+  if (!collectionLoadError) {
+    owned = deepCopy(sharedFiles.collection.state.owned);
+    purchases = deepCopy(sharedFiles.receiving.state.purchases);
+    importedOrders = deepCopy(sharedFiles.receiving.state.orders);
+  }
+  render();
+  refreshTypesList();
 }
 
 let changesQueued = false, savingAll = false;
@@ -1509,24 +1601,61 @@ function renderChanges() {
   const org = orgChanges(), col = collectionLoadError ? [] : collectionChanges(), rec = collectionLoadError ? [] : receivingChanges();
   const n = org.length + col.length + rec.length;
   const fresh = isDefaultName(currentStateName), newDeck = org.length > 0 && fresh;
+  changeItems = [...org, ...col, ...rec];
+  let idx = 0;
+  const line = it => { const i = idx++;
+    return `<li class="${it.cls} undoable" role="button" tabindex="0" onclick="undoChange(${i})" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); undoChange(${i}); }" title="${esc('Click to undo: ' + it.tip)}">${esc(it.text)}</li>`; };
   const sec = (title, sub, items) => `<div class="changes-sec"><h4>${esc(title)}${sub ? ` <span class="meta">· ${esc(sub)}</span>` : ''}</h4>` +
-    (items.length ? `<ul>${items.map(i => `<li class="${i.cls}">${esc(i.text)}</li>`).join('')}</ul>` : '<div class="none">No changes</div>') + '</div>';
+    (items.length ? `<ul>${items.map(line).join('')}</ul>` : '<div class="none">No changes</div>') + '</div>';
   document.getElementById('changes-list').innerHTML = n
     ? sec('Card Organization', fresh ? 'new deck' : currentStateName, org) + sec('Collection', '', col) + sec('Receiving', '', rec) : '';
-  document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
+  // three looks: the intro ("splash": what you can do), the change log, or "✓ Everything is saved"
+  // for a few seconds after a save
+  const saved = !n && Date.now() < savedFlashUntil, intro = !n && !saved;
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('undo-all-btn', n > 0); show('changes-hint', n > 0); show('save-all-btn', n > 0 || savingAll); show('load-deck-btn', !intro);
+  const introDeck = document.getElementById('intro-deck');
+  if (introDeck) introDeck.textContent = fresh ? 'Loaded: a new, empty deck (not saved yet).' : `Loaded: the deck "${currentStateName}".`;
+  document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : saved ? '✓ Everything is saved' : 'Change Log';
   const btn = document.getElementById('save-all-btn');
   btn.disabled = !n || savingAll;
   if (!savingAll) btn.textContent = newDeck ? 'Save changes and create new deck' : 'Save changes';
   btn.title = newDeck
     ? 'Save everything listed here to GitHub. The deck is new, so this asks for its name and creates it.'
     : 'Save everything listed here to GitHub. If someone else saved the same file since you loaded it, their version wins and you\'re told which of your changes were not saved.';
-  box.classList.toggle('clean', !n);
-  box.classList.toggle('off', !n && Date.now() >= savedFlashUntil);
+  box.classList.toggle('clean', saved);
+  box.classList.toggle('intro', intro);
   if (document.body && document.body.classList) document.body.classList.toggle('has-changes', n > 0);   // phones: floating Save
   const badge = document.getElementById('nav-changes-n');
   if (badge) badge.textContent = n || '';
   const phoneSave = document.getElementById('phone-save');
   if (phoneSave && !savingAll) phoneSave.textContent = newDeck ? `Save + create deck (${n})` : `Save changes (${n})`;
+  // the first change (the Change Log leaving its intro) asks for the save password right away
+  if (n > 0 && lastChangeCount === 0 && !savingAll) setTimeout(askPasswordForEdits, 0);
+  lastChangeCount = n;
+}
+// Asked when the Change Log first shows a change, so nobody makes changes they can't save. After
+// that the usual rules (getPassword()): kept in this page's memory only, forgotten after 30 minutes
+// without saving, when the tab is reloaded or closed, on a wrong password, or with Lock. Cancel =
+// keep working; Save changes asks again.
+let lastChangeCount = 0, askingPassword = false;
+async function askPasswordForEdits() {
+  if (askingPassword || rememberedPassword) return;
+  askingPassword = true;
+  try {
+    const pw = getPassword('Password (needed to save your changes):');
+    if (!pw) return;
+    // The Worker checks the password before anything else: 401 = wrong, any other answer = right.
+    const { res } = await workerCall({ action: 'check', password: pw });
+    if (res.status === 401) {
+      forgetPassword();
+      alert("That password isn't right. You can keep making changes; Save changes will ask for it again.");
+    }
+  } catch (e) {
+    /* offline: Save changes checks it */
+  } finally {
+    askingPassword = false;
+  }
 }
 
 // ---------- Market value (TCGplayer market prices from data/tcgplayer.json)
@@ -2077,10 +2206,10 @@ const WORKER = "https://optcg-state.46jwnf9v56.workers.dev";
 // load, when the Worker rejects it, or when "Lock" is clicked.
 const PASSWORD_IDLE_MS = 30 * 60 * 1000;
 let rememberedPassword = '', passwordUsedAt = 0, passwordTimer = null;
-function getPassword() {
+function getPassword(question = "Password:") {
   if (rememberedPassword && Date.now() - passwordUsedAt > PASSWORD_IDLE_MS) forgetPassword();
   if (!rememberedPassword) {
-    const pw = prompt("Password:");
+    const pw = prompt(question);
     if (!pw) return '';
     rememberedPassword = pw;
   }
@@ -2132,13 +2261,6 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const verKey = (id, pid) => id + '|' + (pid || '');
 const splitKey = k => { const i = k.indexOf('|'); const pid = k.slice(i + 1); return { id: k.slice(0, i), pid: pid ? Number(pid) : null }; };
 const deepCopy = o => JSON.parse(JSON.stringify(o));
-
-// Keep only well-formed {id, qty} entries (qty a positive whole number). Used for deck / table.
-function cleanList(list) {
-  return (Array.isArray(list) ? list : [])
-    .map(d => ({ id: String(d && d.id || ''), qty: Math.floor(Number(d && d.qty)) }))
-    .filter(d => VALID_ID.test(d.id) && d.qty > 0);
-}
 
 // key -> qty  <->  [{id, pid?, qty}]
 function keyMap(list) {
@@ -3082,16 +3204,27 @@ function applyOrg(name, file, { keepFilters = false } = {}) {
   if (keepFilters) { render(); refreshTypesList(); } else applyDeckFilters();
 }
 
-// All calls are POST so the password never goes in a URL (see worker/optcg-state.js).
-async function workerCall(body) {
-  const res = await fetch(WORKER, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  let data = {};
-  try { data = await res.json(); } catch (e) { /* non-JSON error body */ }
-  return { res, data };
+// All calls are POST so the password never goes in a URL (see worker/optcg-state.js). A call that
+// takes longer than `timeout` is abandoned (it throws), so a hung Worker can't freeze the page: page
+// load then falls back to the site's copy. Saves get longer, since each file is its own GitHub commit.
+async function workerCall(body, timeout = body.action === 'commit' ? 45000 : 15000) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl && setTimeout(() => ctl.abort(), timeout);
+  try {
+    const res = await fetch(WORKER, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      ...(ctl ? { signal: ctl.signal } : {})
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* non-JSON error body */ }
+    return { res, data };
+  } catch (e) {
+    throw ctl && ctl.signal.aborted ? new Error('the save service took too long to answer') : e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // "default" = a new deck that isn't saved yet. The default FILE only holds the filters and is never
@@ -3231,7 +3364,9 @@ async function saveAllChanges() {
       sharedFiles.decks[target] = { sha: r.sha, state: deepCopy(orgState) };
       currentStateName = target;
       orgBase = { name: target, sha: r.sha, state: deepCopy(orgState) };
-      deck = cleanDeck(orgState.deck);   // a new deck may use fewer copies from the collection
+      // a new deck may use fewer copies from the collection; otherwise keep the working deck, so an
+      // edit made while the save was on its way stays (as a new change)
+      if (trimmed) deck = cleanDeck(orgState.deck);
     } else if (r.conflict && mode === 'new') {
       problems.push(`Someone else just created a deck named "${target}", so your deck was not saved. Your changes are still here: click Save changes again and pick another name.`);
       refresh.push(target);   // so the name shows as taken
