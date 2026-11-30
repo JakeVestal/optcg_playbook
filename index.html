@@ -94,12 +94,21 @@ a:hover { text-decoration: underline; }
 .save-all { font-size: 1em; font-weight: 700; padding: 8px 22px; border-radius: 18px; background: #1e3a2f; border-color: #3fb950; color: #3fb950; }
 .save-all:hover { background: #24503d; }
 .save-all:disabled { display: none; }
-.changes-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; margin-top: 8px; }
+/* three columns: Card Organization | Collection | Receiving (stacked on phones) */
+.changes-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 28px; margin-top: 10px; }
 .changes-cols:empty { display: none; }
-.changes-sec h4 { margin: 0 0 4px; font-size: 0.82em; color: #7eb8ff; }
+.changes-sec { min-width: 0; }
+.changes-sec h4 { margin: 0 0 6px; font-size: 0.82em; color: #7eb8ff; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.changes-sec h4 .meta { font-weight: normal; }
 .changes-sec ul { margin: 0; padding-left: 18px; font-size: 0.8em; line-height: 1.5; }
+.changes-sec .none { font-size: 0.8em; color: var(--muted); }
 .changes-sec .add { color: #3fb950; }
 .changes-sec .del { color: #f85149; }
+.changes-sec .move { color: #c792ea; }
+.changes-btns { display: flex; gap: 8px; align-items: center; }
+.save-choice { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.save-choice button { padding: 10px; font-size: 0.95em; }
+@media (max-width: 900px) { .changes-cols { grid-template-columns: minmax(0, 1fr); } }
 .mv-line .mv-sub { font-weight: 500; color: var(--muted); font-size: 0.95em; }
 .mv-line .mv-buy { color: var(--gold); font-weight: 600; }
 .own-thumb { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; flex-shrink: 0; border: 1px solid var(--border); }
@@ -484,11 +493,14 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 </div>
 
-<!-- Changes box: unsaved changes (collection + loaded state) and one "Save changes" button -->
+<!-- Changes box: everything unsaved (Card Organization | Collection | Receiving) and the ONLY save button -->
 <div class="panel changes-box off" id="changes-box">
   <div class="changes-head">
     <h3 id="changes-title">Unsaved changes</h3>
-    <button id="save-all-btn" class="save-all" onclick="saveAllChanges()" title="Save everything listed here to GitHub in one go: the shared collection and the loaded state (deck, Table, Set Aside, filters)">Save changes</button>
+    <div class="changes-btns">
+      <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+      <button id="save-all-btn" class="save-all" onclick="saveAllChanges()">Save changes</button>
+    </div>
   </div>
   <div class="changes-cols" id="changes-list"></div>
 </div>
@@ -526,9 +538,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="owned-value" class="mv-line"></div>
       <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
       <div class="btn-row">
-        <button class="secondary" id="save-coll-btn" onclick="saveCollection()" style="display:none;" title="Save only the collection changes (cards owned, arrivals, imports). Save changes at the top saves everything at once.">Save Collection</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save or load asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
-        <button class="secondary" onclick="reloadCollection()" title="Download the shared collection again, to see what was saved from another device (asks first if you have unsaved collection changes)">Reload</button>
+        <button class="secondary" onclick="reloadCollection()" title="Load the latest Collection, orders and saved decks from GitHub, to see what was saved from another device (asks first if you have unsaved Collection or Receiving changes)">Reload</button>
         <button class="secondary" onclick="openViewCollection()" title="Every card you own as a picture grid, with how many and the market price">View collection</button>
         <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Go through owned cards whose version (which art) isn't recorded yet and pick the ones you have">Specify versions</button>
         <a href="#" class="help-link" onclick="openImport(); return false;" title="Bookmark setup, or paste an import if the bookmark couldn't open this page">Import help / paste</a>
@@ -569,9 +579,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <span class="state-chip" id="deck-state"></span></h3>
       <div class="btn-row">
-        <button class="secondary" id="save-state-btn" onclick="saveState()" style="display:none;" title="Save the deck, Table, Set Aside and filters under a name, to load again later">Save State</button>
-        <button class="secondary" onclick="loadState()" title="Open a saved state: replaces the deck, Table, Set Aside and filters with the saved ones">Load State</button>
-        <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save or load asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+        <button class="secondary" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors.">Load Deck</button>
         <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
         <button class="secondary" onclick="viewAltArts()" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
         <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
@@ -629,10 +637,23 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 <div class="modal" id="state-modal" onclick="closeStatePicker()" style="overflow-y:auto; align-items:flex-start; padding-top:60px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:420px; width:92%;" onclick="event.stopPropagation()">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="margin:0; color:var(--gold);">Load a saved state</h3>
+      <h3 style="margin:0; color:var(--gold);">Load a deck</h3>
       <button onclick="closeStatePicker()">Cancel</button>
     </div>
     <div id="state-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+</div>
+
+<!-- Save changes with a saved deck loaded: update it, or save the changes as a new deck -->
+<div class="modal" id="save-modal" onclick="saveChoice(null)" style="overflow-y:auto; align-items:flex-start; padding-top:80px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:420px; width:92%;" onclick="event.stopPropagation()">
+    <h3 style="margin:0; color:var(--gold);">Save the deck changes</h3>
+    <p class="meta" id="save-modal-text" style="margin:8px 0 0;"></p>
+    <div class="save-choice">
+      <button id="save-update-btn" class="active" onclick="saveChoice('update')">Update the deck</button>
+      <button onclick="saveChoice('new')" title="Keep the loaded deck as it is on GitHub and save these changes as a new deck (asks for a name)">Save as a new deck</button>
+      <button class="secondary" onclick="saveChoice(null)">Cancel</button>
+    </div>
   </div>
 </div>
 
@@ -743,10 +764,9 @@ let allCards = [];
 let table = [];   // [{id, qty, pid?}] cards being considered; pid = a specific version (alt-art upgrade)
 let hideIn = new Set();   // 'deck' | 'table' | 'owned' | 'mail': hide cards already in those lists
 let mainIdByBase = {};    // base card number -> id of the card shown in the main list
-let owned = [];            // manual collection changes [{id, pid?, qty}] (see "Shared collection")
-let purchases = [];        // imported TCGplayer order lines (see "Shared collection")
-let importedOrders = [];   // hashes of imported order numbers
-let allocations = {};      // saved decks' collection allocations { stateName: { "num|pid": n } } (see "Deck allocations")
+let owned = [];            // cards we own, manual changes [{id, pid?, qty}] (collection.json, see "Saved files")
+let purchases = [];        // imported TCGplayer order lines (receiving.json)
+let importedOrders = [];   // hashes of imported order numbers (receiving.json)
 let setAside = new Set();
 let deck = [];
 let activeBlocks = new Set();
@@ -755,14 +775,15 @@ let activeCats = new Set();
 let activeTags = new Set();
 let activeTypes = new Set();
 let sortKey = '';
-// Name of the saved state currently loaded ("default" at page load). Shown on the Deck and Table
-// panels unless it's "default".
+// Name of the deck file currently loaded. "default" = a new deck that isn't saved yet (the default
+// file itself only holds the filters every deck opens with). Shown on the Deck and Table panels.
 let currentStateName = 'default';
 function renderStateName() {
-  const label = currentStateName && currentStateName.toLowerCase() !== 'default' ? 'State: ' + currentStateName : '';
+  const fresh = isDefaultName(currentStateName);
+  const label = fresh ? (deck.length || table.length || setAside.size ? 'New deck (not saved yet)' : '') : 'Deck: ' + currentStateName;
   ['deck-state', 'table-state'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) { el.textContent = label; el.title = label ? `Loaded saved state "${currentStateName}"` : ''; }
+    if (el) { el.textContent = label; el.title = label ? (fresh ? 'Save changes will ask for a name' : `Loaded deck "${currentStateName}"`) : ''; }
   });
 }
 // On: official rotation exceptions count toward the Block filter (e.g. ST02-007 shows as Block 4).
@@ -797,11 +818,10 @@ async function load() {
   cardIndex = new Map(allCards.map(c => [c.id, c]));
   window.cardVariants = variants;
   mainIdByBase = Object.fromEntries(allCards.map(c => [baseId(c.id), c.id]));
-  // apply the saved 'default' state (if any) BEFORE the first render, so it never
-  // overwrites filters the user has already started clicking
-  await loadCollection();
-  const applied = await loadDefaultState();
-  if (!applied) { render(); refreshTypesList(); markStateSaved(); }
+  // the saved files (default filters, collection, receiving, decks) BEFORE the first render, so the
+  // default filters never overwrite filters the user has already started clicking
+  await loadSharedFiles();
+  applyOrg(DEFAULT_NAME, null);   // a new, blank deck with the default filters
   const pendingImport = takeImportFromHash();
   // version names in the Collection / In the mail panels come from the TCGplayer data
   renderValuePlot();
@@ -1037,8 +1057,7 @@ function render() {
   // ("Show more"); a new search or filter starts again from the top.
   const total = cards.length;
   if (mq('(max-width: 700px)')) {
-    const st = collectState(), sig = JSON.stringify([st.search, st.activeBlocks, st.activeColors, st.activeCats, st.activeTags, st.costFilter,
-      st.powerFilter, st.counterFilter, st.hideIn, st.includeExceptions, [...activeTypes], st.sortKey]);
+    const sig = JSON.stringify([document.getElementById('search').value, currentFilters(), [...activeTypes], sortKey]);
     if (sig !== phoneListSig) { phoneListSig = sig; phoneListLimit = PHONE_PAGE; }
     cards = cards.slice(0, phoneListLimit);
   }
@@ -1060,9 +1079,9 @@ function render() {
           </div>
           <div class="card-actions">
             <button onclick="this.closest('.card').classList.toggle('minimized')" title="Shrink this card (click again to expand it)">−</button>
-            <button onclick="setAsideCard('${c.id}')" title="Set aside: hide this card from the list. It goes to the Set Aside box; click it there to bring it back.">×</button>
-            <button onclick="addToDeck('${c.id}')" title="Add to deck">+Deck</button>
-            <button onclick="addToTable('${c.id}')" title="Put on the table (considering)">+Table</button>
+            <button onclick="setAsideCard('${c.id}')" title="Set aside: hide this card from the list. It goes to the Set Aside box (out of the Deck and off the Table if it's there); click it there to bring it back.">×</button>
+            <button onclick="addToDeck('${c.id}')" title="Add a copy to the deck (moves it off the Table if it's there)">+Deck</button>
+            <button onclick="addToTable('${c.id}')" title="Put it on the Table (considering). If it's in the deck, all its copies move to the Table.">+Table</button>
             <button onclick="ownCard('${c.id}')" title="Record owned copies (pick the version)">+Own</button>
             ${altCount(c.id) ? `<button onclick="viewCardArts('${c.id}')" title="See this card's alternate arts and their market prices">Alts ×${altCount(c.id)}</button>` : ''}
           </div>
@@ -1094,14 +1113,13 @@ function render() {
 }
 
 function setAsideCard(id) {
+  takeOut(baseId(id), { upgrades: true });   // out of the Deck and off the Table, alt-art upgrades too
   setAside.add(id);
-  render();
-  refreshTypesList();
+  orgMoved();
 }
 function restoreCard(id) {
   setAside.delete(id);
-  render();
-  refreshTypesList();
+  orgMoved();
 }
 function renderSetAside() {
   scheduleChanges();   // keep the Changes box current
@@ -1134,36 +1152,60 @@ function bump(list, id, delta) {
   return list.filter(d => d.qty > 0);
 }
 
+// ---------- Card Organization: Deck, Table and Set Aside. A card (card number) is in at most one of
+// them: adding it to one takes it out of the others, and the Changes box shows that as one "moved"
+// line. Moving a card out of the Deck takes ALL its copies. Exception: alt-art upgrades on the Table
+// (entries with a pid, from View Alt Art) aren't "the card", they're notes about which art to buy, so
+// they stay next to the deck copies; only Set Aside removes them.
+// Returns true when the card was somewhere else (so the whole page needs a re-render).
+function takeOut(num, { from = ['deck', 'table', 'setAside'], upgrades = false } = {}) {
+  const before = deck.length + table.length + setAside.size;
+  if (from.includes('deck')) deck = deck.filter(d => baseId(d.id) !== num);
+  if (from.includes('table')) table = table.filter(d => baseId(d.id) !== num || (d.pid && !upgrades));
+  if (from.includes('setAside')) setAside = new Set([...setAside].filter(x => baseId(x) !== num));
+  return deck.length + table.length + setAside.size !== before;
+}
+function orgMoved() { render(); refreshTypesList(); }
+
 // Tournament rules are WARNINGS only; nothing is ever blocked.
-function addToDeck(id) { deck = bump(deck, id, 1); renderDeck(); afterListChange(id); renderOwned(); }
+function addToDeck(id) {
+  const moved = takeOut(baseId(id), { from: ['table', 'setAside'] });
+  deck = bump(deck, id, 1);
+  if (moved) { orgMoved(); return; }
+  renderDeck(); afterListChange(id); renderOwned();
+}
 
 // ---------- Deck allocations
 // A deck entry is { id, qty, alloc? } where alloc = { "<pid>" | "none": n } counts the copies that came
 // FROM THE COLLECTION (by version). Copies added from the main card list are not allocated and are
 // unlimited (the deck rules only warn). Allocated copies can never exceed Available:
 //   Available = owned − allocations of every OTHER saved deck − this deck's current allocations.
-// Saving a state also records the deck's allocations in the shared collection file, under the
-// state's name, which is what the Collection table's per-deck columns show.
+// The allocations live only in each deck's own file, so saving a deck never touches the collection
+// file. The Collection table's per-deck columns read them from every saved deck file.
 const sumAlloc = d => Object.values((d && d.alloc) || {}).reduce((s, n) => s + n, 0);
 const allocKey = (num, v) => verKey(num, v === 'none' || v == null ? null : Number(v));
-function workingAlloc() {
+function deckAllocMap(list) {   // deck list -> { "num|pid": copies from the collection }
   const m = {};
-  deck.forEach(d => Object.entries(d.alloc || {}).forEach(([v, n]) => { const k = allocKey(baseId(d.id), v); m[k] = (m[k] || 0) + n; }));
+  (list || []).forEach(d => Object.entries(d.alloc || {}).forEach(([v, n]) => { const k = allocKey(baseId(d.id), v); m[k] = (m[k] || 0) + n; }));
   return m;
 }
+const workingAlloc = () => deckAllocMap(deck);
 function ownedByAllocKey() {
   const m = {};
   Object.entries(ownedMap()).forEach(([k, q]) => { const { id, pid } = splitKey(k); const a = verKey(baseId(id), pid); m[a] = (m[a] || 0) + q; });
   return m;
 }
-function otherDecksAlloc() {
+// Every saved deck's allocations, as loaded from GitHub (or last saved here), except one deck.
+function savedDecksAlloc(except = null) {
   const m = {};
-  Object.entries(allocations).forEach(([name, a]) => {
-    if (name === currentStateName) return;   // the current deck is counted from the working deck instead
-    Object.entries(a).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; });
+  Object.entries(sharedFiles.decks).forEach(([name, f]) => {
+    if (name === except) return;
+    Object.entries(deckAllocMap(f.state.deck)).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; });
   });
   return m;
 }
+// the loaded deck is counted from the working deck instead
+const otherDecksAlloc = () => savedDecksAlloc(currentStateName);
 function availableFor(akey) {
   return (ownedByAllocKey()[akey] || 0) - (otherDecksAlloc()[akey] || 0) - (workingAlloc()[akey] || 0);
 }
@@ -1173,11 +1215,13 @@ function addFromCollection(rowKey) {
   const { id, pid } = splitKey(rowKey);
   const num = baseId(id), akey = verKey(num, pid), v = pid ? String(pid) : 'none';
   if (availableFor(akey) <= 0) { alert('Every copy of this card you own is already in a deck.'); return; }
+  const moved = takeOut(num, { from: ['table', 'setAside'] });   // into the Deck: off the Table / out of Set Aside
   let e = deck.find(d => baseId(d.id) === num);
   if (!e) { e = { id: mainIdByBase[num] || id, qty: 0 }; deck.push(e); }
   e.alloc = e.alloc || {};
   if (sumAlloc(e) >= e.qty) e.qty++;   // no card-list copy to convert: add a new copy
   e.alloc[v] = (e.alloc[v] || 0) + 1;
+  if (moved) { orgMoved(); return; }
   renderDeck(); afterListChange(num); renderOwned();
 }
 // "−Deck" on a Collection row: take one of those owned copies back out of the deck.
@@ -1245,23 +1289,16 @@ function useFromCollection(deckId) {
 }
 function closeChooser() { document.getElementById('choose-modal').classList.remove('open'); }
 
-// After a successful Save State: record this deck's allocations in the shared collection.
-async function recordAllocations(password, name) {
-  const now = cleanAllocations({ [name]: workingAlloc() })[name] || {};
-  if (JSON.stringify(now) === JSON.stringify(allocations[name] || {})) return '';
-  if (collectionLoadError)
-    return "\n\nNote: the cards this deck uses from the collection couldn't be recorded, because the shared collection didn't load. Reload the page and save the state again.";
-  if (Object.keys(now).length) allocations[name] = now; else delete allocations[name];
-  const ok = await saveCollection({ password, quiet: true });
-  renderOwned();
-  return ok ? `\n\nThe cards it uses from the collection were recorded too (Collection column "${name}").`
-    : "\n\nNote: the state was saved, but recording the cards it uses from the collection failed. Click Save Collection to retry.";
-}
+// +Table: the card is now being considered. If it was in the Deck, ALL its copies move to the Table.
 function addToTable(id) {
-  if (!table.some(d => d.id === id && !d.pid)) table.push({ id, qty: 1 });
+  const num = baseId(id);
+  const moved = takeOut(num, { from: ['deck', 'setAside'] });
+  if (!table.some(d => baseId(d.id) === num && !d.pid)) table.push({ id, qty: 1 });
+  if (moved) { orgMoved(); return; }
   renderTable(); afterListChange(id);
 }
-// An alt-art "upgrade": a specific version you'd like (from View Alt Art).
+// An alt-art "upgrade": a specific version you'd like (from View Alt Art). Not a move: it sits next
+// to the deck copies of that card (see "Card Organization").
 function addVersionToTable(num, pid) {
   if (!table.some(d => baseId(d.id) === num && d.pid === pid)) table.push({ id: num, qty: 1, pid });
   renderTable(); afterListChange(num);
@@ -1344,78 +1381,109 @@ function renderTable() {
   document.getElementById('table-list').innerHTML = table.map(d => {
     const name = d.pid ? versionName(d.id, d.pid) : (cardById(d.id) || {}).name || '';
     return `<div class="list-row" data-hover-id="${esc(d.id)}"${d.pid ? ` data-hover-pid="${d.pid}"` : ''}><span class="lbl">${esc(d.id)} ${esc(name)}${d.pid ? ' <span class="meta">(upgrade)</span>' : ''}</span>` +
-      (d.pid ? '' : `<button onclick="tableToDeck('${esc(d.id)}')" title="Add one copy to the deck">+Deck</button>`) +
+      (d.pid ? '' : `<button onclick="tableToDeck('${esc(d.id)}')" title="Move it to the deck (one copy; +Deck again for more)">+Deck</button>`) +
       `<button onclick="removeFromTable('${esc(d.id)}', ${d.pid || 'null'})" title="Remove from table">×</button></div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Empty: use +Table on a card</div>';
   updateShopButtons();
 }
 
-// ---------- Changes box: what's unsaved in the browser, compared with the last load/save.
-// Collection: compared with collectionBase. Loaded state: compared with stateBase (a snapshot taken
-// when a state is loaded or saved). Search text and sort order are not counted as changes.
-let stateBase = null;
-function stateSnapshot() {
-  const st = collectState();
-  delete st.search; delete st.sortKey;
-  Object.keys(st).forEach(k => { if (Array.isArray(st[k]) && st[k].every(v => typeof v === 'string')) st[k] = [...st[k]].sort(); });
-  st.deck = cleanDeck(st.deck).sort((a, b) => a.id.localeCompare(b.id));
-  st.table = cleanTable(st.table).sort((a, b) => (a.id + '|' + (a.pid || '')).localeCompare(b.id + '|' + (b.pid || '')));
-  return st;
+// ---------- Changes box: everything unsaved, worked out fresh on every change by comparing the page
+// with the files as loaded from GitHub (or last saved here). It is never stored anywhere.
+//   Card Organization  the loaded deck's file (Deck, Table, Set Aside) vs orgBase
+//   Collection         collection.json (cards we own)
+//   Receiving          receiving.json (TCGplayer orders: imported, arrived, back in the mail, removed)
+// Filters, search and sort are never saved, so changing them never shows up here.
+// Each change is { cls: 'add' | 'del' | 'move' | '', text }.
+const BLANK_ORG = { deck: [], table: [], setAside: [] };
+let orgBase = { name: 'default', sha: null, state: { deck: [], table: [], setAside: [] } };   // the loaded deck as on GitHub
+function cleanOrg(s) {
+  s = s && typeof s === 'object' ? s : {};
+  return { deck: cleanDeck(s.deck), table: cleanTable(s.table),
+    setAside: [...new Set((Array.isArray(s.setAside) ? s.setAside : []).filter(id => typeof id === 'string' && VALID_ID.test(id)))] };
 }
-function markStateSaved() { stateBase = JSON.stringify(stateSnapshot()); scheduleChanges(); }
-const stateDirty = () => stateBase !== null && JSON.stringify(stateSnapshot()) !== stateBase;
+const currentOrg = () => ({ deck, table, setAside: [...setAside] });
+const sortObj = o => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => a.localeCompare(b)));
+function orgSnapshot(o) {   // order-independent, for "is anything different?"
+  const c = cleanOrg(o);
+  return JSON.stringify({
+    deck: c.deck.map(d => (d.alloc ? { ...d, alloc: sortObj(d.alloc) } : d)).sort((a, b) => a.id.localeCompare(b.id)),
+    table: c.table.sort((a, b) => (a.id + '|' + (a.pid || '')).localeCompare(b.id + '|' + (b.pid || ''))),
+    setAside: c.setAside.sort()
+  });
+}
+const orgDirty = () => orgSnapshot(currentOrg()) !== orgSnapshot(orgBase.state);
 
 function nameOf(id, pid) { return `${baseId(id)} ${pid ? versionName(id, pid) : ((cardById(mainIdByBase[baseId(id)]) || cardById(id) || {}).name || '')}`; }
-const li = (cls, text) => `<li class="${cls}">${esc(text)}</li>`;
 function signed(n) { return n > 0 ? `+${n}` : `${n}`; }
 
+const LOC_NAMES = { deck: 'Deck', table: 'Table', setAside: 'Set Aside' };
+function orgChanges() {
+  const b = cleanOrg(orgBase.state), m = cleanOrg(currentOrg()), out = [];
+  // card number -> where it is: { deck: copies, alloc: copies from the collection, table, setAside }
+  const where = o => {
+    const w = {};
+    const at = num => (w[num] = w[num] || { deck: 0, alloc: 0, table: false, setAside: false });
+    o.deck.forEach(d => { const e = at(baseId(d.id)); e.deck += d.qty; e.alloc += sumAlloc(d); });
+    o.table.forEach(d => { if (!d.pid) at(baseId(d.id)).table = true; });
+    o.setAside.forEach(x => { at(baseId(x)).setAside = true; });
+    return w;
+  };
+  const B = where(b), M = where(m);
+  const locs = e => (e ? ['deck', 'table', 'setAside'].filter(l => (l === 'deck' ? e.deck > 0 : e[l])) : []);
+  new Set([...Object.keys(B), ...Object.keys(M)]).forEach(num => {
+    const be = B[num], me = M[num], bl = locs(be), ml = locs(me), name = nameOf(num, null);
+    if (bl.length === 1 && ml.length === 1 && bl[0] !== ml[0]) {   // one place before, another now
+      const qty = bl[0] === 'deck' ? be.deck : ml[0] === 'deck' ? me.deck : 0;
+      out.push({ cls: 'move', text: `${name}${qty > 1 ? ` (${qty}x)` : ''} moved from ${LOC_NAMES[bl[0]]} to ${LOC_NAMES[ml[0]]}` });
+      return;
+    }
+    const bd = be ? be.deck : 0, md = me ? me.deck : 0, ba = be ? be.alloc : 0, ma = me ? me.alloc : 0;
+    if (md !== bd) {
+      const fromColl = md > bd && ma > ba ? ` (${ma - ba} from the collection)` : '';
+      out.push({ cls: md > bd ? 'add' : 'del', text: `Deck ${signed(md - bd)} ${name}${fromColl}` });
+    } else if (ma !== ba) {
+      out.push({ cls: '', text: `Deck: ${ma > ba ? ma - ba + ' more' : ba - ma + ' fewer'} of ${num} from the collection` });
+    }
+    ['table', 'setAside'].forEach(l => {
+      const had = !!(be && be[l]), has = !!(me && me[l]);
+      if (had !== has) out.push({ cls: has ? 'add' : 'del', text: `${LOC_NAMES[l]} ${has ? '+' : '−'} ${name}` });
+    });
+  });
+  const ukey = d => baseId(d.id) + '|' + d.pid;   // alt-art upgrades on the Table
+  const bu = new Set(b.table.filter(d => d.pid).map(ukey)), mu = new Set(m.table.filter(d => d.pid).map(ukey));
+  m.table.filter(d => d.pid && !bu.has(ukey(d))).forEach(d => out.push({ cls: 'add', text: `Table + ${nameOf(d.id, d.pid)} (upgrade)` }));
+  b.table.filter(d => d.pid && !mu.has(ukey(d))).forEach(d => out.push({ cls: 'del', text: `Table − ${nameOf(d.id, d.pid)} (upgrade)` }));
+  return out;
+}
+
 function collectionChanges() {
-  const b = collectionBase, out = [];
-  const B = keyMap(b.owned), M = keyMap(owned);
+  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned), out = [];
   new Set([...Object.keys(B), ...Object.keys(M)]).forEach(k => {
     const d = (M[k] || 0) - (B[k] || 0);
-    if (d) { const { id, pid } = splitKey(k); out.push(li(d > 0 ? 'add' : 'del', `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}`)); }
-  });
-  const bp = new Map(cleanPurchases(b.purchases).map(p => [p.key, p]));
-  let imported = 0;
-  const newOrders = new Set();
-  cleanPurchases(purchases).forEach(p => {
-    const o = bp.get(p.key);
-    if (!o) { imported += p.qty; newOrders.add(p.order); return; }
-    if (p.arrived && !o.arrived) out.push(li('add', `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}`));
-    if (!p.arrived && o.arrived) out.push(li('del', `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}`));
-    if (p.removed && !o.removed) out.push(li('del', `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}`));
-  });
-  if (imported) out.push(li('add', `Imported from TCGplayer: ${imported} cards in ${newOrders.size} order${newOrders.size > 1 ? 's' : ''} (in the mail)`));
-  const bA = cleanAllocations(b.allocations), mA = cleanAllocations(allocations);
-  new Set([...Object.keys(bA), ...Object.keys(mA)]).forEach(n => {
-    if (JSON.stringify(bA[n] || {}) !== JSON.stringify(mA[n] || {})) out.push(li('', `Cards from the collection used by deck "${n}" updated`));
+    if (d) { const { id, pid } = splitKey(k); out.push({ cls: d > 0 ? 'add' : 'del', text: `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}` }); }
   });
   return out;
 }
 
-function stateChanges() {
-  if (stateBase === null) return [];
-  const b = JSON.parse(stateBase), m = stateSnapshot(), out = [];
-  const qty = list => { const r = {}; list.forEach(d => { const k = baseId(d.id); r[k] = (r[k] || 0) + d.qty; }); return r; };
-  const alloc = list => { const r = {}; list.forEach(d => { r[baseId(d.id)] = (r[baseId(d.id)] || 0) + sumAlloc(d); }); return r; };
-  const bq = qty(b.deck), mq = qty(m.deck), ba = alloc(b.deck), ma = alloc(m.deck);
-  new Set([...Object.keys(bq), ...Object.keys(mq)]).forEach(k => {
-    const d = (mq[k] || 0) - (bq[k] || 0), da = (ma[k] || 0) - (ba[k] || 0);
-    if (d) out.push(li(d > 0 ? 'add' : 'del', `Deck ${signed(d)} ${nameOf(k, null)}`));
-    if (da) out.push(li('', `Deck: ${da > 0 ? da + ' more' : -da + ' fewer'} of ${k} from the collection`));
+function receivingChanges() {
+  const base = sharedFiles.receiving.state, out = [];
+  const bp = new Map(cleanPurchases(base.purchases).map(p => [p.key, p]));
+  const imported = new Map();   // order -> its new lines
+  cleanPurchases(purchases).forEach(p => {
+    const o = bp.get(p.key);
+    if (!o) { const k = p.order || p.key; if (!imported.has(k)) imported.set(k, []); imported.get(k).push(p); return; }
+    if (p.arrived && !o.arrived) out.push({ cls: 'add', text: `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}` });
+    if (!p.arrived && o.arrived) out.push({ cls: 'del', text: `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}` });
+    if (p.removed && !o.removed) out.push({ cls: 'del', text: `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}` });
   });
-  const tkey = d => d.id + '|' + (d.pid || '');
-  const bt = new Set(b.table.map(tkey)), mt = new Set(m.table.map(tkey));
-  m.table.filter(d => !bt.has(tkey(d))).forEach(d => out.push(li('add', `Table + ${nameOf(d.id, d.pid)}${d.pid ? ' (upgrade)' : ''}`)));
-  b.table.filter(d => !mt.has(tkey(d))).forEach(d => out.push(li('del', `Table − ${nameOf(d.id, d.pid)}${d.pid ? ' (upgrade)' : ''}`)));
-  const bs = new Set(b.setAside), ms = new Set(m.setAside);
-  m.setAside.filter(x => !bs.has(x)).forEach(x => out.push(li('add', `Set aside + ${nameOf(x, null)}`)));
-  b.setAside.filter(x => !ms.has(x)).forEach(x => out.push(li('del', `Set aside − ${nameOf(x, null)}`)));
-  const labels = { activeBlocks: 'Block', activeColors: 'Color', activeCats: 'Card type', activeTags: 'Card functions',
-    costFilter: 'Cost', powerFilter: 'Power', counterFilter: 'Counter', hideIn: 'Hide cards in', includeExceptions: 'Rotated-out legal cards' };
-  const changedFilters = Object.keys(labels).filter(k => JSON.stringify(b[k]) !== JSON.stringify(m[k]));
-  if (changedFilters.length) out.push(li('', `Filters changed: ${changedFilters.map(k => labels[k]).join(', ')}`));
+  imported.forEach(ls => {
+    const n = ls.reduce((s, p) => s + p.qty, 0);
+    out.unshift({ cls: 'add', text: `Imported from TCGplayer: ${n} card${n > 1 ? 's' : ''}, order of ${fmtDate(ls[0].date) || 'unknown date'} (in the mail)` });
+  });
+  // imported orders with nothing we could add (no One Piece singles): remembered so they aren't offered again
+  const bo = new Set(cleanOrders(base.orders));
+  const empty = cleanOrders(importedOrders).filter(k => !bo.has(k) && !imported.has(k));
+  if (empty.length) out.push({ cls: '', text: `${empty.length} imported order${empty.length > 1 ? 's' : ''} with no One Piece singles (remembered, so ${empty.length > 1 ? "they aren't" : "it isn't"} offered again)` });
   return out;
 }
 
@@ -1438,62 +1506,27 @@ function scheduleChanges() {
 function renderChanges() {
   const box = document.getElementById('changes-box');
   if (!box) return;
-  const col = collectionLoadError ? [] : collectionChanges(), st = stateChanges();
-  const sec = (title, items) => items.length ? `<div class="changes-sec"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>` : '';
-  const n = col.length + st.length;
-  const stateTitle = isDefaultName(currentStateName) ? 'Default state (how the page opens)' : `State "${currentStateName}"`;
-  document.getElementById('changes-list').innerHTML = sec('Collection', col) + sec(stateTitle, st);
+  const org = orgChanges(), col = collectionLoadError ? [] : collectionChanges(), rec = collectionLoadError ? [] : receivingChanges();
+  const n = org.length + col.length + rec.length;
+  const fresh = isDefaultName(currentStateName), newDeck = org.length > 0 && fresh;
+  const sec = (title, sub, items) => `<div class="changes-sec"><h4>${esc(title)}${sub ? ` <span class="meta">· ${esc(sub)}</span>` : ''}</h4>` +
+    (items.length ? `<ul>${items.map(i => `<li class="${i.cls}">${esc(i.text)}</li>`).join('')}</ul>` : '<div class="none">No changes</div>') + '</div>';
+  document.getElementById('changes-list').innerHTML = n
+    ? sec('Card Organization', fresh ? 'new deck' : currentStateName, org) + sec('Collection', '', col) + sec('Receiving', '', rec) : '';
   document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
-  document.getElementById('save-all-btn').disabled = !n;
+  const btn = document.getElementById('save-all-btn');
+  btn.disabled = !n || savingAll;
+  if (!savingAll) btn.textContent = newDeck ? 'Save changes and create new deck' : 'Save changes';
+  btn.title = newDeck
+    ? 'Save everything listed here to GitHub. The deck is new, so this asks for its name and creates it.'
+    : 'Save everything listed here to GitHub. If someone else saved the same file since you loaded it, their version wins and you\'re told which of your changes were not saved.';
   box.classList.toggle('clean', !n);
   box.classList.toggle('off', !n && Date.now() >= savedFlashUntil);
   if (document.body && document.body.classList) document.body.classList.toggle('has-changes', n > 0);   // phones: floating Save
   const badge = document.getElementById('nav-changes-n');
   if (badge) badge.textContent = n || '';
   const phoneSave = document.getElementById('phone-save');
-  if (phoneSave && !savingAll) phoneSave.textContent = `Save changes (${n})`;
-  // the individual save buttons only show when their part has unsaved changes
-  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
-  show('save-state-btn', st.length > 0);
-  show('save-coll-btn', col.length > 0);
-}
-
-// "Save changes": the loaded state (its own file) and the shared collection, in one go.
-async function saveAllChanges() {
-  const st = stateDirty(), cl = collectionDirty();
-  if (!st && !cl) return;
-  if (collectionLoadError && cl) { alert("The shared collection didn't load, so it can't be saved. Click Reload in the Collection box first."); return; }
-  // the default state: OK changes it, Cancel asks for a new name to save under instead
-  let target = currentStateName;
-  if (st && isDefaultName(target) && !confirmChangeDefault()) target = null;
-  const password = getPassword();
-  if (!password) return;
-  if (st && !target && !(target = await askSaveName(password, ''))) return;
-  const btn = document.getElementById('save-all-btn'), phoneSave = document.getElementById('phone-save');
-  btn.disabled = true; btn.textContent = 'Saving…';
-  savingAll = true;
-  if (phoneSave) { phoneSave.disabled = true; phoneSave.textContent = 'Saving…'; }
-  try {
-    if (st) {
-      const { res, data } = await workerCall({ action: "save", password, name: target, state: collectState() });
-      if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
-      if (!res.ok) { alert("Saving the state failed: " + (data.error || res.status)); return; }
-      currentStateName = data.name || target;
-      renderStateName();
-      markStateSaved();
-      await recordAllocations(password, currentStateName);   // also saves the collection when allocations changed
-    }
-    if (collectionDirty() && !(await saveCollection({ password, quiet: true }))) return;
-    render(); refreshTypesList();
-    flashSaved();
-  } catch (e) {
-    alert("Save error: " + e.message);
-  } finally {
-    btn.textContent = 'Save changes';
-    savingAll = false;
-    if (phoneSave) phoneSave.disabled = false;
-    renderChanges();
-  }
+  if (phoneSave && !savingAll) phoneSave.textContent = newDeck ? `Save + create deck (${n})` : `Save changes (${n})`;
 }
 
 // ---------- Market value (TCGplayer market prices from data/tcgplayer.json)
@@ -1668,8 +1701,15 @@ async function openShoppingList(includeTable) {
   document.getElementById('shop-title').textContent = 'Shopping list: ' + (includeTable ? 'Deck + Table' : 'Deck');
   document.getElementById('shop-modal').classList.add('open');
   renderShop(true);
-  await loadTcgData();
+  // meanwhile: has anyone saved the collection, orders or a deck since this page loaded them?
+  const [changed] = await Promise.all([changedOnGitHub(), loadTcgData()]);
   renderShop(false);
+  if (changed && changed.length) {
+    const list = changed.length > 1 ? changed.slice(0, -1).join(', ') + ' and ' + changed[changed.length - 1] : changed[0];
+    alert(`Heads up: since this page loaded, someone saved ${list}.\n\nThis shopping list might be wrong. Before ordering: save your deck changes, reload the page, and check the allocations (the deck columns in the Collection box).`);
+  } else if (changed === null) {
+    alert("Couldn't check GitHub for newer changes, so this list is based on what this page loaded. If someone may have changed the collection, save your deck changes and reload the page before ordering.");
+  }
 }
 
 function renderShop(loading) {
@@ -1896,7 +1936,7 @@ function renderPicker() {
   }).join('');
   document.getElementById('pick-back').style.visibility = pick.i > 0 ? 'visible' : 'hidden';
   const next = document.getElementById('pick-next');
-  next.textContent = own ? 'Save' : (pick.i < pick.queue.length - 1 ? 'Next →' : 'Done');
+  next.textContent = own ? 'Done' : (pick.i < pick.queue.length - 1 ? 'Next →' : 'Done');
   next.title = own ? 'Record these copies in the collection (click Save changes afterwards to keep them)'
     : pick.i < pick.queue.length - 1 ? 'Next card'
     : specify ? 'Record these versions in the collection (click Save changes afterwards to keep them)'
@@ -2060,31 +2100,34 @@ function renderLock() {
   document.querySelectorAll('.lock-btn').forEach(b => { b.style.display = rememberedPassword ? '' : 'none'; });
 }
 
-// ---------- Shared collection: ONE file, saved_states/collection.json, shared by the household.
-// It loads at page load, and only "Save Collection" writes it (Save/Load State never touch it).
-//
-// File format (version 2):
-//   owned:     [{id, pid?, qty}]  manual changes from +Own and −. pid is the TCGplayer product id
-//                                 of the version (missing = "version not specified"). qty can be
-//                                 negative, e.g. a purchased card that was later traded away.
-//   purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed}]
-//                                 imported TCGplayer order lines with the real price paid.
-//                                 Not arrived (and not removed) = "In the mail".
-//   orders:    [orderKey]         imported orders (a one-way hash of the order number), so the
-//                                 same order is never imported twice.
-// Cards in the house, per card + version = arrived purchases + manual changes.
-//
-// Saving re-reads the latest copy through the Worker and merges it with this page's changes:
-//   owned      per card + version: mine + theirs − what this page loaded
-//   purchases  union by key; once marked arrived or removed it stays that way
-//   orders     union
-// so two people editing at once never overwrite each other, and an older open tab that doesn't
-// know about purchases can't erase them.
-const COLLECTION_NAME = 'collection';
-let collectionBase = { owned: [], purchases: [], orders: [] };   // as last loaded / saved here
-let collectionMeta = {};                                          // { updatedAt }
+// ---------- Saved files: saved_states/<name>.json in the repo, read and written through the Worker
+// (worker/optcg-state.js). Each one is kept here as { sha, state } as last loaded or saved; the sha is
+// GitHub's version id, sent back when saving, so a file someone else saved in the meantime is never
+// overwritten: the first save wins (see "Save changes").
+//   default.json     the filters every deck opens with. Never written by the page; edit it in the repo.
+//   collection.json  { version: 3, owned: [{id, pid?, qty}], updatedAt }   (Collection)
+//                    manual changes from +Own and −. pid is the TCGplayer product id of the version
+//                    (missing = "version not specified"). qty can be negative, e.g. a purchased card
+//                    that was later traded away.
+//   receiving.json   { version: 1, purchases: [...], orders: [orderKey], updatedAt }   (Receiving)
+//                    purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed,
+//                    changedAt}], imported TCGplayer order lines with the real price paid. Not arrived
+//                    (and not removed) = "In the mail". orders: imported orders (a one-way hash of the
+//                    order number), so the same order is never imported twice.
+//   <deck>.json      { deck: [{id, qty, alloc?}], table: [{id, qty, pid?}], setAside: [id] }
+//                    (Card Organization; see "Deck allocations" for alloc)
+// Cards in the house, per card + version = manual changes + arrived purchases.
+const COLLECTION_NAME = 'collection', RECEIVING_NAME = 'receiving';
+const RESERVED_NAMES = ['default', COLLECTION_NAME, RECEIVING_NAME];
+const DECK_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+let sharedFiles = {
+  collection: { sha: null, state: { owned: [] } },
+  receiving: { sha: null, state: { purchases: [], orders: [] } },
+  decks: {}   // name -> { sha, state: { deck, table, setAside } }
+};
+let serviceDown = '';   // why the Worker couldn't be read at page load ('' = fine); the page then shows the site's copy
 
-const isReservedName = n => n.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() === COLLECTION_NAME;
+const isReservedName = n => RESERVED_NAMES.includes(String(n || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase());
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const verKey = (id, pid) => id + '|' + (pid || '');
 const splitKey = k => { const i = k.indexOf('|'); const pid = k.slice(i + 1); return { id: k.slice(0, i), pid: pid ? Number(pid) : null }; };
@@ -2136,36 +2179,10 @@ function cleanPurchases(list) {
 const cleanOrders = list => [...new Set((Array.isArray(list) ? list : [])
   .filter(k => typeof k === 'string' && /^[0-9a-z_-]{1,64}$/i.test(k)))].sort();
 
-const collectionState = () => ({ owned: cleanManual(owned), purchases: cleanPurchases(purchases), orders: cleanOrders(importedOrders),
-  allocations: cleanAllocations(allocations) });
-// { stateName: { "OP18-031|712892": 2, "EB01-012|": 1 } }: how many owned copies (card number + version,
-// "" = version not specified) each saved deck uses. Written when a state is saved.
-function cleanAllocations(a) {
-  const out = {};
-  if (!a || typeof a !== 'object') return out;
-  Object.keys(a).sort().forEach(name => {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(name) || !a[name] || typeof a[name] !== 'object') return;
-    const m = {};
-    Object.keys(a[name]).sort().forEach(k => {
-      const i = k.indexOf('|'), id = k.slice(0, i), pid = k.slice(i + 1), n = Math.floor(Number(a[name][k]));
-      if (i > 0 && VALID_ID.test(id) && (pid === '' || /^\d{1,12}$/.test(pid)) && n > 0) m[k] = n;
-    });
-    if (Object.keys(m).length) out[name] = m;
-  });
-  return out;
-}
-function setCollection(st) {
-  owned = cleanManual(st.owned);
-  purchases = cleanPurchases(st.purchases);
-  importedOrders = cleanOrders(st.orders);
-  allocations = cleanAllocations(st.allocations);
-}
-function collectionDirty() {
-  const b = collectionBase;
-  return JSON.stringify(collectionState()) !==
-    JSON.stringify({ owned: cleanManual(b.owned), purchases: cleanPurchases(b.purchases), orders: cleanOrders(b.orders),
-      allocations: cleanAllocations(b.allocations) });
-}
+// Unsaved Collection / Receiving changes: the page vs the file as loaded or last saved.
+const collectionDirty = () => JSON.stringify(cleanManual(owned)) !== JSON.stringify(cleanManual(sharedFiles.collection.state.owned));
+const receivingDirty = () => JSON.stringify([cleanPurchases(purchases), cleanOrders(importedOrders)]) !==
+  JSON.stringify([cleanPurchases(sharedFiles.receiving.state.purchases), cleanOrders(sharedFiles.receiving.state.orders)]);
 
 // What is actually in the house: key (card|version) -> qty, never below 0.
 function ownedMap() {
@@ -2360,14 +2377,16 @@ function renderOwned() {
   document.getElementById('owned-count').textContent = rows.reduce((s, r) => s + r.qty, 0);
   const arrivedKeys = new Set(purchases.filter(p => p.arrived && !p.removed).map(p => verKey(p.id, p.pid)));
   const q = (document.getElementById('coll-search')?.value || '').trim().toLowerCase();
-  // Per-deck columns: every saved deck with allocations, plus the current deck while it has
-  // unsaved allocations (marked *). The current deck's column shows the working deck.
+  // Per-deck columns: every saved deck that uses copies from the collection (from the deck files), plus
+  // the loaded deck, which shows the working deck (marked * while that differs from its saved file).
   const work = workingAlloc(), other = otherDecksAlloc(), ownedA = ownedByAllocKey();
-  const workDiffers = JSON.stringify(cleanAllocations({ x: work }).x || {}) !== JSON.stringify(allocations[currentStateName] || {});
-  const deckCols = Object.keys(allocations).filter(n => n !== currentStateName).sort((a, b) => a.localeCompare(b))
-    .map(n => ({ name: n, label: n, vals: allocations[n] }));
-  if (Object.keys(work).length || allocations[currentStateName])
-    deckCols.push({ name: currentStateName, label: currentStateName + (workDiffers ? '*' : ''), vals: work, current: true });
+  const savedCur = sharedFiles.decks[currentStateName];
+  const savedWork = savedCur ? deckAllocMap(savedCur.state.deck) : {};
+  const workDiffers = JSON.stringify(sortObj(work)) !== JSON.stringify(sortObj(savedWork));
+  const deckCols = Object.keys(sharedFiles.decks).filter(n => n !== currentStateName).sort((a, b) => a.localeCompare(b))
+    .map(n => ({ name: n, label: n, vals: deckAllocMap(sharedFiles.decks[n].state.deck) })).filter(c => Object.keys(c.vals).length);
+  if (Object.keys(work).length || Object.keys(savedWork).length)
+    deckCols.push({ name: currentStateName, label: (isDefaultName(currentStateName) ? 'new deck' : currentStateName) + (workDiffers ? '*' : ''), vals: work, current: true });
   const table = rows.map(r => {
     const num = baseId(r.id);
     const card = cardById(mainIdByBase[num]) || cardById(r.id);
@@ -2384,7 +2403,7 @@ function renderOwned() {
     ['Color', 'color'], ['MktVal_tot', 'tot'], ...deckCols.map(c => [c.label, 'alloc:' + c.name, c.current && workDiffers]), ['', '']];
   document.getElementById('owned-head').innerHTML = '<tr>' + cols.map(([label, key, unsaved]) => key
     ? `<th class="sortable${numericCol(key) ? ' num' : ''}${key.startsWith('alloc:') ? ' deckcol' : ''}" data-sort="${esc(key)}" onclick="sortCollection('${esc(key)}')"` +
-      (unsaved ? ' title="Not saved yet: Save State records it"' : key.startsWith('alloc:') ? ` title="Copies allocated to the saved deck ${esc(label)}"` : ' title="Sort by this column (click again to reverse)"') +
+      (unsaved ? ' title="Not saved yet: Save changes records it"' : key.startsWith('alloc:') ? ` title="Copies allocated to the saved deck ${esc(label)}"` : ' title="Sort by this column (click again to reverse)"') +
       `>${esc(label)}<span class="arrow"></span></th>`
     : '<th></th>').join('') + '</tr>';
   // Cards without a market price: a subtle count; clicking it shows only those cards.
@@ -2450,13 +2469,13 @@ function renderOwned() {
     st.innerHTML = `<div>Couldn't load the shared collection (${esc(collectionLoadError)}). Saving and importing are paused: click Reload.</div>`;
     return;
   }
-  const dirty = collectionDirty();
-  st.className = 'warnings' + (dirty ? '' : collectionMeta.updatedAt ? ' ok' : ' muted');
-  st.innerHTML = dirty
-    ? '<div>Unsaved changes: click Save Collection</div>'
-    : (collectionMeta.updatedAt
-        ? `<div>Saved · ${esc(new Date(collectionMeta.updatedAt).toLocaleString())}</div>`
-        : '<div>Not saved yet</div>');
+  const dirty = collectionDirty() || receivingDirty();
+  const at = [sharedFiles.collection.state.updatedAt, sharedFiles.receiving.state.updatedAt].filter(Boolean).sort().pop();
+  const down = serviceDown ? `<div>Couldn't reach the save service, so this is the site's copy (it can be a minute behind a save).</div>` : '';
+  st.className = 'warnings' + (dirty || down ? '' : at ? ' ok' : ' muted');
+  st.innerHTML = down + (dirty
+    ? '<div>Unsaved changes: click Save changes at the top</div>'
+    : (at ? `<div>Saved · ${esc(new Date(at).toLocaleString())}</div>` : '<div>Not saved yet</div>'));
 }
 
 function renderIncoming() {
@@ -2712,7 +2731,8 @@ function sheetAct(a) {
   const { id, pid } = sheetFor || {};
   if (!id) return;
   if (a === 'deck-') removeFromDeck(id);
-  else if (a === 'deck+' || a === 'table-deck') addToDeck(id);
+  else if (a === 'deck+') addToDeck(id);
+  else if (a === 'table-deck') { closeCardSheet(); addToDeck(id); return; }   // moves it off the Table
   else if (a === 'restore') { closeCardSheet(); restoreCard(id); return; }
   else if (a === 'table-x') { closeCardSheet(); removeFromTable(id, pid); return; }
   else if (a === 'alts') { closeCardSheet(); viewCardArts(id); return; }
@@ -2785,141 +2805,100 @@ async function renderValuePlot() {
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
 
-// Same purchase line edited in two places: the later "arrived" change wins (lines from before
-// timestamps existed: arrived wins). Removal (cancelled / refunded) is final.
-function mergeLine(a, b) {
-  const sa = a.changedAt || '', sb = b.changedAt || '';
-  const arrived = sa === sb ? (a.arrived || b.arrived) : (sa > sb ? a.arrived : b.arrived);
-  return { ...(sa >= sb ? a : b), arrived, removed: a.removed || b.removed, changedAt: sa > sb ? sa : sb };
-}
-
-function mergeCollections(base, mine, theirs) {
-  const B = keyMap(base.owned), M = keyMap(mine.owned), T = keyMap(theirs.owned);
-  const out = {};
-  let pulled = 0;
-  new Set([...Object.keys(B), ...Object.keys(M), ...Object.keys(T)]).forEach(k => {
-    const b = B[k] || 0, m = M[k] || 0, t = T[k] || 0;
-    if (t !== b) pulled++;
-    out[k] = m + t - b;
-  });
-  const basePurchases = new Map(cleanPurchases(base.purchases).map(p => [p.key, p]));
-  const P = new Map();
-  [...cleanPurchases(theirs.purchases), ...cleanPurchases(mine.purchases)].forEach(p => {
-    const e = P.get(p.key);
-    P.set(p.key, e ? mergeLine(e, p) : p);
-  });
-  cleanPurchases(theirs.purchases).forEach(p => {
-    const bp = basePurchases.get(p.key);
-    if (!bp || bp.arrived !== p.arrived || bp.removed !== p.removed) pulled++;
-  });
-  // Allocations, per deck: if this page changed a deck's allocation, keep ours; otherwise take theirs.
-  const A = {};
-  const bA = base.allocations || {}, mA = mine.allocations || {}, tA = theirs.allocations || bA;
-  new Set([...Object.keys(bA), ...Object.keys(mA), ...Object.keys(tA)]).forEach(n => {
-    const mineChanged = JSON.stringify(mA[n] || {}) !== JSON.stringify(bA[n] || {});
-    const pick = mineChanged ? mA[n] : tA[n];
-    if (pick && Object.keys(pick).length) A[n] = pick;
-    if (!mineChanged && JSON.stringify(tA[n] || {}) !== JSON.stringify(bA[n] || {})) pulled++;
-  });
-  return {
-    merged: { owned: fromKeyMap(out), purchases: cleanPurchases([...P.values()]), orders: cleanOrders([...(mine.orders || []), ...(theirs.orders || [])]),
-      allocations: cleanAllocations(A) },
-    pulled
-  };
-}
-
-// Reads the copy published on the site. A save can take about a minute to show up here;
-// that is safe because saving always merges with the latest copy first.
-// If loading fails (network, a hiccup during a GitHub Pages update, bad JSON) we must NOT treat the
-// collection as empty: an empty "orders" list would make an import offer every order again.
-// Instead the page shows an error and pauses saving and importing until a reload succeeds.
+// ---------- Loading the saved files
+// Normally straight from GitHub through the Worker ("read": every file with its sha, no password).
+// If the Worker can't be reached, the page falls back to the copy published on this site (which can
+// lag about a minute behind a save) and works out each file's sha itself, so saving stays safe: a
+// stale copy just means that file's save is refused as "someone else changed it".
+// If a file fails to load we must NOT treat it as empty: an empty "orders" list would make an import
+// offer every order again. collectionLoadError then pauses saving and importing until a reload works.
 let collectionLoadError = '';
-async function loadCollection() {
-  let data = {}, err = '';
+async function readFiles(names) {
+  const { res, data } = await workerCall(names ? { action: 'read', names } : { action: 'read' });
+  if (!res.ok || !data || !data.files || typeof data.files !== 'object')
+    throw new Error((data && data.error) || `the save service answered ${res.status}`);
+  return data.files;
+}
+async function gitBlobSha(buf) {   // the sha GitHub gives a file with exactly these bytes
+  const head = new TextEncoder().encode(`blob ${buf.byteLength}\0`);
+  const all = new Uint8Array(head.length + buf.byteLength);
+  all.set(head); all.set(new Uint8Array(buf), head.length);
+  const h = await crypto.subtle.digest('SHA-1', all);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function readFromSite(names) {
+  const out = {};
+  await Promise.all(names.map(async n => {
+    try {
+      const res = await fetch(`saved_states/${n}.json`, { cache: 'no-cache' });
+      if (res.status === 404) return;   // not saved yet
+      if (!res.ok) { out[n] = { error: `the site answered ${res.status}` }; return; }
+      const buf = await res.arrayBuffer();
+      out[n] = { sha: await gitBlobSha(buf), state: JSON.parse(new TextDecoder().decode(buf)) };
+    } catch (e) { out[n] = { error: e.message || 'unreadable' }; }
+  }));
+  return out;
+}
+function adoptCollection(f) {   // f = { sha, state } from GitHub, or null = not saved yet
+  if (f && f.error) throw new Error(`collection: ${f.error}`);
+  const s = (f && f.state) || {};
+  sharedFiles.collection = { sha: f ? f.sha : null, state: { owned: cleanManual(s.owned), updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '' } };
+  owned = deepCopy(sharedFiles.collection.state.owned);
+}
+function adoptReceiving(f) {
+  if (f && f.error) throw new Error(`receiving: ${f.error}`);
+  const s = (f && f.state) || {};
+  sharedFiles.receiving = { sha: f ? f.sha : null,
+    state: { purchases: cleanPurchases(s.purchases), orders: cleanOrders(s.orders), updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '' } };
+  purchases = deepCopy(sharedFiles.receiving.state.purchases);
+  importedOrders = deepCopy(sharedFiles.receiving.state.orders);
+}
+// Everything: the default filters, the collection, receiving and every saved deck. Replaces the
+// collection and receiving in the page (callers ask first when they have unsaved changes); the
+// loaded deck's Deck / Table / Set Aside are left alone.
+async function loadSharedFiles() {
+  let got, full = true;
   try {
-    const res = await fetch('saved_states/' + COLLECTION_NAME + '.json', { cache: 'no-cache' });
-    if (res.ok) data = await res.json();
-    else if (res.status !== 404) err = `the site answered ${res.status}`;   // 404 = nothing saved yet
+    got = await readFiles();
+    serviceDown = '';
   } catch (e) {
-    err = e.message || 'network error';
+    serviceDown = e.message || 'unreachable';
+    console.warn("save service read failed, using the site's copy:", serviceDown);
+    got = await readFromSite([DEFAULT_NAME, COLLECTION_NAME, RECEIVING_NAME]);
+    full = false;
   }
-  if (err || !data || typeof data !== 'object') {
-    collectionLoadError = err || 'unreadable file';
-    console.warn('collection load failed:', collectionLoadError);
-    return;   // keep whatever is already in memory
+  if (got[DEFAULT_NAME] && got[DEFAULT_NAME].state) defaultFilters = cleanFilters(got[DEFAULT_NAME].state);
+  const bad = [COLLECTION_NAME, RECEIVING_NAME].filter(n => got[n] && got[n].error);
+  if (bad.length) {
+    collectionLoadError = bad.map(n => `${n}: ${got[n].error}`).join(', ');
+    console.warn('collection load failed:', collectionLoadError);   // keep whatever is in memory
+  } else {
+    collectionLoadError = '';
+    adoptCollection(got[COLLECTION_NAME] || null);
+    adoptReceiving(got[RECEIVING_NAME] || null);
   }
-  collectionLoadError = '';
-  setCollection(data);
-  collectionMeta = { updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', version: data.version || 1 };
-  collectionBase = deepCopy(collectionState());
+  if (full) {
+    const decks = {};
+    Object.entries(got).forEach(([n, f]) => {
+      if (!isReservedName(n) && DECK_NAME.test(n) && f && !f.error) decks[n] = { sha: f.sha, state: cleanOrg(f.state) };
+    });
+    sharedFiles.decks = decks;
+  }
 }
 
+// "Reload" in the Collection box: the latest collection, orders and saved decks from GitHub.
 async function reloadCollection() {
-  if (collectionDirty() && !confirm('Discard your unsaved collection changes and reload the shared collection?')) return;
-  await loadCollection();
+  if ((collectionDirty() || receivingDirty()) && !confirm('Discard your unsaved Collection and Receiving changes and load the latest from GitHub?')) return;
+  await loadSharedFiles();
   if (collectionLoadError) alert("The shared collection still couldn't be loaded (" + collectionLoadError + "). Try again in a minute.");
+  else if (serviceDown) alert("Couldn't reach the save service (" + serviceDown + "), so this is the site's copy, which can be a minute behind.");
   render();
   refreshTypesList();
 }
 
-// opts.password: reuse a password already asked for; opts.quiet: no success messages (used when a
-// Save State also records its deck's allocations). Returns true when the collection is saved/current.
-async function saveCollection(opts = {}) {
-  const say = m => { if (!opts.quiet) alert(m); };
-  if (collectionLoadError) {
-    alert("The shared collection didn't load when this page opened, so saving is paused to protect it. Click Reload (or reload the page) first.");
-    return false;
-  }
-  const password = opts.password || getPassword();
-  if (!password) return false;
-  try {
-    // Latest copy straight from GitHub through the Worker (the site's copy can lag a minute).
-    let { res, data } = await workerCall({ action: "load", password, name: COLLECTION_NAME });
-    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return false; }
-    if (!res.ok && res.status !== 404) { alert("Save failed: " + (data.error || res.status)); return false; }
-    const raw = res.ok && data.state ? data.state : {};
-    // A version-2 file that comes back without "version: 2" was saved by an outdated copy of this
-    // page (a tab opened before the update). Its owned list is unreliable, so keep ours; its
-    // purchases/orders can't do harm because those merge as a union.
-    const staleWriter = collectionMeta.version === 2 && raw.version !== 2;
-    const theirs = { owned: staleWriter ? cleanManual(collectionBase.owned) : cleanManual(raw.owned),
-      purchases: cleanPurchases(raw.purchases), orders: cleanOrders(raw.orders),
-      // a copy saved by an older page has no allocations at all: keep what we had, don't erase them
-      allocations: 'allocations' in raw ? cleanAllocations(raw.allocations) : deepCopy(collectionBase.allocations || {}) };
-    if (!collectionDirty()) {
-      // Nothing changed here: just adopt the latest shared copy, no save needed.
-      setCollection(theirs);
-      collectionBase = deepCopy(theirs);
-      collectionMeta = { updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '', version: raw.version || 1 };
-      render();
-      refreshTypesList();
-      say("No changes to save. You're looking at the latest shared collection.");
-      return true;
-    }
-    const { merged, pulled } = mergeCollections(collectionBase, collectionState(), theirs);
-    const state = { version: 2, ...merged, updatedAt: new Date().toISOString() };
-    ({ res, data } = await workerCall({ action: "save", password, name: COLLECTION_NAME, state }));
-    if (!res.ok) { alert("Save failed: " + (data.error || res.status)); return false; }
-    setCollection(merged);
-    collectionBase = deepCopy(merged);
-    collectionMeta = { updatedAt: state.updatedAt, version: 2 };
-    render();
-    refreshTypesList();
-    say((pulled
-      ? `Collection saved. It also includes ${pulled} change${pulled > 1 ? 's' : ''} someone else saved since this page loaded.`
-      : "Collection saved.") +
-      (staleWriter ? "\n\nNote: an outdated copy of this page (an old open tab?) had saved the collection. Its changes to owned cards were ignored. Please reload any other open tabs of this site." : ''));
-    flashSaved();
-    return true;
-  } catch (e) {
-    alert("Save error: " + e.message);
-    return false;
-  }
-}
-
-// Warn before leaving the page with unsaved collection changes.
+// Warn before leaving the page with anything unsaved.
 window.addEventListener('beforeunload', e => {
-  if (collectionDirty() || stateDirty()) { e.preventDefault(); e.returnValue = ''; }
+  if (orgDirty() || collectionDirty() || receivingDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // ---------- Import TCGplayer orders
@@ -3039,55 +3018,40 @@ function confirmImport() {
   renderImportPreview();
   closeImport();
   collectionChanged(ids);
-  if (confirm(`Imported ${n} order${n > 1 ? 's' : ''}. Save the shared collection now?`)) saveCollection();
+  alert(`Added ${n} order${n > 1 ? 's' : ''} to In the mail. Click Save changes at the top to keep ${n > 1 ? 'them' : 'it'}.`);
 }
 
-function collectState() {
+// ---------- Filters: never saved with a deck. Every deck opens with the default filters (from
+// default.json), except that a deck with a Leader shows the Leader's color(s).
+function cleanFilters(s) {
+  s = s && typeof s === 'object' ? s : {};
+  const strs = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string');
   return {
-    setAside: [...setAside],
-    deck,
-    table,
-    // the collection is NOT part of a saved state: it has its own single shared file
-    activeBlocks: [...activeBlocks],
-    activeColors: [...activeColors],
-    activeCats: [...activeCats],
-    activeTags: [...activeTags],
-    costFilter: [...rangeSel.cost],
-    powerFilter: [...rangeSel.power],
-    counterFilter: [...rangeSel.counter],
-    hideIn: [...hideIn],
-    includeExceptions,
-    sortKey,
-    search: document.getElementById('search')?.value || ''
+    activeBlocks: strs(s.activeBlocks), activeColors: strs(s.activeColors), activeCats: strs(s.activeCats),
+    // COUNTER1000/COUNTER2000 tag filters were removed (the Counter dropdown replaces them)
+    activeTags: strs(s.activeTags).filter(t => t !== 'COUNTER1000' && t !== 'COUNTER2000'),
+    costFilter: strs(s.costFilter), powerFilter: strs(s.powerFilter), counterFilter: strs(s.counterFilter),
+    hideIn: strs(s.hideIn),
+    includeExceptions: s.includeExceptions !== false   // on unless the default file turns it off
   };
 }
-
-function applyState(s) {
-  if (!s) return;
-  setAside = new Set((s.setAside || []).filter(id => VALID_ID.test(id)));
-  deck = cleanDeck(s.deck);
-  table = cleanTable(s.table);
-  // s.owned (from states saved before the collection was split off) is ignored on purpose
-  activeBlocks = new Set(s.activeBlocks || []);
-  activeColors = new Set(s.activeColors || []);
-  activeCats = new Set(s.activeCats || []);
-  // COUNTER1000/COUNTER2000 tag filters were removed (the Counter dropdown replaces them)
-  activeTags = new Set((s.activeTags || []).filter(t => t !== 'COUNTER1000' && t !== 'COUNTER2000'));
-  rangeSel.cost = new Set(s.costFilter || []);
-  rangeSel.power = new Set(s.powerFilter || []);
-  rangeSel.counter = new Set(s.counterFilter || []);
-  hideIn = new Set(s.hideIn || []);
-  includeExceptions = s.includeExceptions !== false;   // on unless a state explicitly turns it off
-  // intentionally do not restore activeTypes — types list is rebuilt from other filters
-  activeTypes = new Set();
-  sortKey = s.sortKey || '';
-  if (document.getElementById('search')) document.getElementById('search').value = s.search || '';
-
-  function isActive(btn, set) {
-    const val = btn.dataset.value || btn.textContent.trim();
-    return set.has(val);
-  }
-
+let defaultFilters = cleanFilters({});
+function currentFilters() {
+  return { activeBlocks: [...activeBlocks], activeColors: [...activeColors], activeCats: [...activeCats], activeTags: [...activeTags],
+    costFilter: [...rangeSel.cost], powerFilter: [...rangeSel.power], counterFilter: [...rangeSel.counter], hideIn: [...hideIn], includeExceptions };
+}
+function applyFilters(f) {
+  activeBlocks = new Set(f.activeBlocks);
+  activeColors = new Set(f.activeColors);
+  activeCats = new Set(f.activeCats);
+  activeTags = new Set(f.activeTags);
+  rangeSel.cost = new Set(f.costFilter);
+  rangeSel.power = new Set(f.powerFilter);
+  rangeSel.counter = new Set(f.counterFilter);
+  hideIn = new Set(f.hideIn);
+  includeExceptions = f.includeExceptions !== false;
+  activeTypes = new Set();   // the archetype list is rebuilt from the other filters
+  const isActive = (btn, set) => set.has(btn.dataset.value || btn.textContent.trim());
   document.querySelectorAll('#block-filter button:not(.secondary)').forEach(b => b.classList.toggle('active', isActive(b, activeBlocks)));
   document.querySelectorAll('#color-filter button:not(.secondary)').forEach(b => b.classList.toggle('active', isActive(b, activeColors)));
   document.querySelectorAll('#cat-filter button:not(.secondary)').forEach(b => b.classList.toggle('active', isActive(b, activeCats)));
@@ -3095,9 +3059,27 @@ function applyState(s) {
   document.querySelectorAll('#hide-filter button').forEach(b => b.classList.toggle('active', isActive(b, hideIn)));
   const exc = document.getElementById('exc-toggle');
   if (exc) exc.classList.toggle('active', includeExceptions);
-
   render();
   refreshTypesList();
+}
+function leaderColors() {
+  const lead = deck.map(d => cardById(d.id) || cardById(mainIdByBase[baseId(d.id)])).find(isLeader);
+  return lead ? (lead.colors || '').split('|').filter(Boolean) : [];
+}
+function applyDeckFilters() {
+  const f = deepCopy(defaultFilters);
+  const lc = leaderColors();
+  if (lc.length) f.activeColors = lc;
+  applyFilters(f);
+}
+// Puts a deck in Deck / Table / Set Aside: file = { sha, state } as on GitHub, or null for a new,
+// blank deck (name "default"). Its filters: the defaults + the Leader's colors.
+function applyOrg(name, file, { keepFilters = false } = {}) {
+  const st = cleanOrg(file ? file.state : BLANK_ORG);
+  currentStateName = name;
+  orgBase = { name, sha: file ? file.sha : null, state: deepCopy(st) };
+  deck = st.deck; table = st.table; setAside = new Set(st.setAside);
+  if (keepFilters) { render(); refreshTypesList(); } else applyDeckFilters();
 }
 
 // All calls are POST so the password never goes in a URL (see worker/optcg-state.js).
@@ -3112,102 +3094,258 @@ async function workerCall(body) {
   return { res, data };
 }
 
-// The "default" state is special: it's what the page loads for everyone when it opens. It is never
-// suggested as a name, and changing it always asks first (with an explanation).
+// "default" = a new deck that isn't saved yet. The default FILE only holds the filters and is never
+// written by the page, so it can't be saved over by accident.
 const DEFAULT_NAME = 'default';
 const isDefaultName = n => String(n || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() === DEFAULT_NAME;
-function confirmChangeDefault() {
-  return confirm('Change the DEFAULT state?\n\n' +
-    'The default state is how this page looks when anyone opens it, on any device: the filters, ' +
-    'the Deck, the Table and Set Aside all start from it.\n\n' +
-    'OK replaces it with what you have now, for everyone.\n' +
-    'Cancel lets you save this as its own state with a new name instead.');
+
+// Save changes with a saved deck loaded: "update" it or save the changes as a "new" deck (null = cancel).
+let saveChoiceDone = null;
+function askSaveMode(name) {
+  return new Promise(resolve => {
+    saveChoiceDone = resolve;
+    document.getElementById('save-modal-text').textContent =
+      `"${name}" is loaded. Update it with these Deck / Table / Set Aside changes, or keep it as it is on GitHub and save the changes as a new deck?`;
+    const up = document.getElementById('save-update-btn');
+    up.textContent = `Update "${name}"`;
+    up.title = `Save the changes into the deck "${name}"`;
+    document.getElementById('save-modal').classList.add('open');
+  });
 }
-// Asks which name to save the state under; null = cancelled. Never pre-fills "default".
-async function askSaveName(password, suggestion) {
-  const name = (prompt("Name for this state (letters, numbers, _ -):", isDefaultName(suggestion) ? '' : suggestion || '') || '').trim();
-  if (!name) return null;
-  if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is reserved for the shared collection. Please pick another name.'); return null; }
-  if (isDefaultName(name)) return confirmChangeDefault() ? DEFAULT_NAME : null;
-  try {
-    const { res, data } = await workerCall({ action: "exists", password, name });
-    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return null; }
-    if (res.ok && data.exists && !confirm("A state named '" + name + "' already exists. Overwrite it?")) return null;
-  } catch (e) {
-    // ignore check errors and proceed
+function saveChoice(v) {
+  document.getElementById('save-modal').classList.remove('open');
+  const done = saveChoiceDone;
+  saveChoiceDone = null;
+  if (done) done(v);
+}
+// Name for a new deck: not empty, not reserved, not an existing deck. null = cancelled.
+function askNewDeckName() {
+  let typed = '';
+  for (;;) {
+    const raw = prompt('Name for the new deck (letters, numbers, _ and -; spaces become _):', typed);
+    if (raw == null || !raw.trim()) return null;
+    typed = raw;
+    const name = raw.trim().replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+    if (isReservedName(name)) { alert(`"${name}" is a reserved name. Please pick another one.`); continue; }
+    const taken = Object.keys(sharedFiles.decks).find(n => n.toLowerCase() === name.toLowerCase());
+    if (taken) { alert(`There's already a deck named "${taken}". Pick another name (to change that deck, load it first).`); continue; }
+    return name;
   }
-  return name;
+}
+// Saving the loaded deck's changes as a NEW deck: the loaded deck keeps the collection copies it
+// uses (its file doesn't change), so the new deck only gets copies that are still free. The others
+// stay in the new deck as cards to get ("use mine" offers any spares).
+function withFreeAllocs(list) {
+  const own = ownedByAllocKey(), used = savedDecksAlloc(), free = {};
+  return cleanDeck(list).map(d => {
+    if (!d.alloc) return d;
+    const alloc = {};
+    Object.entries(d.alloc).forEach(([v, n]) => {
+      const k = allocKey(baseId(d.id), v);
+      if (free[k] == null) free[k] = Math.max(0, (own[k] || 0) - (used[k] || 0));
+      const take = Math.min(n, free[k]);
+      free[k] -= take;
+      if (take) alloc[v] = take;
+    });
+    return Object.keys(alloc).length ? { id: d.id, qty: d.qty, alloc } : { id: d.id, qty: d.qty };
+  });
+}
+function setSaving(on) {
+  savingAll = on;
+  const btn = document.getElementById('save-all-btn'), phoneSave = document.getElementById('phone-save');
+  if (on) {
+    btn.disabled = true; btn.textContent = 'Saving…';
+    if (phoneSave) { phoneSave.disabled = true; phoneSave.textContent = 'Saving…'; }
+  } else {
+    if (phoneSave) phoneSave.disabled = false;
+    renderChanges();
+  }
 }
 
-async function saveState() {
+// "Save changes": the ONLY way anything is saved. It writes, in one go:
+//   Card Organization  the loaded deck's file (update), or a new deck file
+//   Collection         collection.json          Receiving  receiving.json
+// each only if GitHub still has the version this page started from (the Worker sends the sha and
+// GitHub refuses the write otherwise). A file someone else saved in the meantime is NOT written:
+// the first save wins. Those changes of yours are listed in a message and dropped, and the page
+// shows the latest version of that file instead. The other files still save.
+async function saveAllChanges() {
+  if (savingAll) return;
+  const orgD = orgDirty(), colD = collectionDirty(), recD = receivingDirty();
+  if (!orgD && !colD && !recD) return;
+  if (collectionLoadError && (colD || recD)) { alert("The shared collection didn't load, so it can't be saved. Click Reload in the Collection box first."); return; }
+  const fromName = currentStateName;
+  let target = null, mode = null;
+  if (orgD) {
+    mode = isDefaultName(fromName) ? 'new' : await askSaveMode(fromName);
+    if (!mode) return;
+    target = mode === 'new' ? askNewDeckName() : fromName;
+    if (!target) return;
+  }
   const password = getPassword();
   if (!password) return;
-  const name = await askSaveName(password, currentStateName);
-  if (!name) return;
-
-  try {
-    const { res, data } = await workerCall({ action: "save", password, name, state: collectState() });
-    if (res.ok) {
-      currentStateName = data.name || name;
-      renderStateName();
-      markStateSaved();
-      const note = await recordAllocations(password, currentStateName);
-      flashSaved();
-      alert("Saved as " + data.name + note);
+  // the change lines being saved: if a file turns out to be taken, these say exactly what was lost
+  const lines = { org: orgChanges(), col: collectionChanges(), rec: receivingChanges() };
+  const now = new Date().toISOString();
+  const commit = [];
+  let orgState = null, trimmed = 0;
+  if (orgD) {
+    orgState = cleanOrg(currentOrg());
+    if (mode === 'new' && !isDefaultName(fromName)) {
+      const before = orgState.deck.reduce((s, d) => s + sumAlloc(d), 0);
+      orgState.deck = withFreeAllocs(orgState.deck);
+      trimmed = before - orgState.deck.reduce((s, d) => s + sumAlloc(d), 0);
     }
-    else alert("Save failed: " + (data.error || res.status));
+    commit.push({ name: target, state: orgState, base: mode === 'new' ? null : orgBase.sha });
+  }
+  const colState = { version: 3, owned: cleanManual(owned), updatedAt: now };
+  if (colD) commit.push({ name: COLLECTION_NAME, state: colState, base: sharedFiles.collection.sha });
+  const recState = { version: 1, purchases: cleanPurchases(purchases), orders: cleanOrders(importedOrders), updatedAt: now };
+  if (recD) commit.push({ name: RECEIVING_NAME, state: recState, base: sharedFiles.receiving.sha });
+
+  setSaving(true);
+  let results = null;
+  try {
+    const { res, data } = await workerCall({ action: 'commit', password, files: commit });
+    if (res.status === 401) { forgetPassword(); alert('Save failed: bad password'); return; }
+    if (!res.ok || !data || !Array.isArray(data.results)) {
+      alert(/unknown action/.test((data && data.error) || '')
+        ? "Nothing was saved: the save service (Cloudflare Worker) hasn't been updated for this version of the page yet."
+        : 'Nothing was saved: ' + ((data && data.error) || `the save service answered ${res.status}`));
+      return;
+    }
+    results = data.results;
   } catch (e) {
-    alert("Save error: " + e.message);
+    alert('Nothing was saved: ' + (e.message || 'network error'));
+    return;
+  } finally {
+    if (!results) setSaving(false);
+  }
+
+  const by = {};
+  results.forEach(r => { if (r && r.name) by[r.name] = r; });
+  const lost = [], problems = [], refresh = [];
+  if (orgD) {
+    const r = by[target] || {};
+    if (r.ok) {
+      sharedFiles.decks[target] = { sha: r.sha, state: deepCopy(orgState) };
+      currentStateName = target;
+      orgBase = { name: target, sha: r.sha, state: deepCopy(orgState) };
+      deck = cleanDeck(orgState.deck);   // a new deck may use fewer copies from the collection
+    } else if (r.conflict && mode === 'new') {
+      problems.push(`Someone else just created a deck named "${target}", so your deck was not saved. Your changes are still here: click Save changes again and pick another name.`);
+      refresh.push(target);   // so the name shows as taken
+    } else if (r.conflict) {
+      lost.push([`Card Organization (deck "${target}")`, lines.org]);
+      refresh.push(target);
+    } else {
+      problems.push(`The deck "${target}" was not saved (${r.error || 'no answer'}). Your changes are still here; try again.`);
+    }
+  }
+  [[colD, COLLECTION_NAME, 'Collection', colState, lines.col], [recD, RECEIVING_NAME, 'Receiving', recState, lines.rec]].forEach(([dirty, name, label, state, ls]) => {
+    if (!dirty) return;
+    const r = by[name] || {};
+    if (r.ok) sharedFiles[name] = { sha: r.sha, state: deepCopy(state) };
+    else if (r.conflict) { lost.push([label, ls]); refresh.push(name); }
+    else problems.push(`${label} was not saved (${r.error || 'no answer'}). Your changes are still here; try again.`);
+  });
+  if (refresh.length && !(await refreshFromGitHub(refresh)))
+    problems.push("The latest version couldn't be loaded. Please reload the page before making more changes.");
+  setSaving(false);
+  render();
+  refreshTypesList();
+  const savedSome = results.some(r => r && r.ok);
+  if (lost.length) {
+    alert('Someone else saved changes while you were working, so these changes of yours were NOT saved:\n\n' +
+      lost.map(([label, ls]) => label + ':\n' + ls.map(l => '  • ' + l.text).join('\n')).join('\n\n') +
+      '\n\nThe page now shows their latest version.' + (savedSome ? ' Everything else was saved.' : ''));
+  }
+  if (problems.length) alert(problems.join('\n\n'));
+  if (!lost.length && !problems.length) flashSaved();
+  if (trimmed && by[target] && by[target].ok) {
+    alert(`Saved as the new deck "${target}". ${trimmed} card${trimmed > 1 ? 's' : ''} from the collection ${trimmed > 1 ? 'are' : 'is'} still used by "${fromName}", ` +
+      `so in "${target}" ${trimmed > 1 ? 'they count' : 'it counts'} as cards to get ("use mine" offers any spare copies).`);
   }
 }
 
-// Load State: after the password, show the list of saved states to pick from. With an older
-// Worker that has no "list" action, fall back to typing the name.
-let statePassword = '';   // held in memory only while the picker is open
-async function loadState() {
-  const password = getPassword();
-  if (!password) return;
-  let names = null;
+// After a refused save: load the latest version of those files and show it (your changes there are gone).
+async function refreshFromGitHub(names) {
   try {
-    const { res, data } = await workerCall({ action: "list", password });
-    if (res.status === 401) { forgetPassword(); alert("Load failed: bad password"); return; }
-    if (res.ok && Array.isArray(data.names)) names = data.names.filter(n => typeof n === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(n));
-  } catch (e) { /* fall back to typing the name */ }
-  if (!names) {
-    const name = prompt("State name to load:", "default");
-    if (name) await loadNamedState(password, name);
-    return;
+    const got = await readFiles(names);
+    names.forEach(n => {
+      const f = got[n] || null;
+      if (n === COLLECTION_NAME) adoptCollection(f);
+      else if (n === RECEIVING_NAME) adoptReceiving(f);
+      else {
+        if (f && !f.error) sharedFiles.decks[n] = { sha: f.sha, state: cleanOrg(f.state) };
+        else delete sharedFiles.decks[n];
+        if (n === currentStateName) applyOrg(n, sharedFiles.decks[n] || null, { keepFilters: true });
+      }
+    });
+    return true;
+  } catch (e) {
+    console.warn('refresh after a refused save failed', e);
+    return false;
   }
-  if (!names.length) { alert("There are no saved states yet."); return; }
-  statePassword = password;
+}
+
+// Before a shopping list: has anyone saved the collection, the orders or a deck since this page loaded
+// them (or last saved)? Then the list may be wrong. -> what changed, or null if GitHub can't be asked.
+async function changedOnGitHub() {
+  try {
+    const { res, data } = await workerCall({ action: 'versions' });
+    if (!res.ok || !data || !data.files || typeof data.files !== 'object') return null;
+    const v = data.files, out = [];
+    if ((v[COLLECTION_NAME] || null) !== sharedFiles.collection.sha) out.push('the Collection');
+    if ((v[RECEIVING_NAME] || null) !== sharedFiles.receiving.sha) out.push('Receiving (orders)');
+    Object.keys(v).filter(n => !isReservedName(n) && DECK_NAME.test(n)).sort().forEach(n => {
+      const mine = n === currentStateName ? orgBase.sha : (sharedFiles.decks[n] || {}).sha;
+      if (v[n] !== mine) out.push(`the deck "${n}"`);
+    });
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Load Deck: pick a saved deck (or a new blank one). No password: the deck files are public.
+async function loadState() {
+  let names = Object.keys(sharedFiles.decks);
+  try {   // decks someone created since this page loaded show up too
+    const { res, data } = await workerCall({ action: 'versions' });
+    if (res.ok && data && data.files) names = Object.keys(data.files).filter(n => !isReservedName(n) && DECK_NAME.test(n));
+  } catch (e) { /* the list from page load */ }
+  names.sort((a, b) => a.localeCompare(b));
   const list = document.getElementById('state-list');
   list.replaceChildren();
-  names.forEach(n => {
+  const add = (n, label) => {
     const b = document.createElement('button');
-    b.textContent = n + (isDefaultName(n) ? '  (how the page opens)' : '') + (n === currentStateName ? '  (loaded now)' : '');
+    b.textContent = label + (n === currentStateName ? '  (loaded now)' : '');
     b.className = n === currentStateName ? 'active' : '';
-    b.addEventListener('click', async () => { const pw = statePassword; closeStatePicker(); await loadNamedState(pw, n); });
+    b.addEventListener('click', () => { closeStatePicker(); loadNamedState(n); });
     list.appendChild(b);
-  });
+  };
+  add(DEFAULT_NAME, 'New deck (blank)');
+  names.forEach(n => add(n, n));
   document.getElementById('state-modal').classList.add('open');
 }
-function closeStatePicker() { statePassword = ''; document.getElementById('state-modal').classList.remove('open'); }
+function closeStatePicker() { document.getElementById('state-modal').classList.remove('open'); }
 
-async function loadNamedState(password, name) {
-  if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is the shared collection, not a saved state. It loads automatically.'); return; }
-  try {
-    const { res, data } = await workerCall({ action: "load", password, name });
-    if (res.ok) {
-      currentStateName = data.name || name;
-      applyState(data.state);
-      markStateSaved();
-      alert("Loaded " + data.name);
-    } else { if (res.status === 401) forgetPassword(); alert("Load failed: " + (data.error || res.status)); }
-  } catch (e) {
-    alert("Load error: " + e.message);
+async function loadNamedState(name) {
+  if (orgDirty() && !confirm(`Your Deck / Table / Set Aside changes${isDefaultName(currentStateName) ? '' : ` to "${currentStateName}"`} aren't saved and will be lost. ` +
+      `Load ${isDefaultName(name) ? 'a new blank deck' : `"${name}"`} anyway?\n\n(Collection and Receiving changes are kept.)`)) return;
+  if (isDefaultName(name)) { applyOrg(DEFAULT_NAME, null); return; }
+  let f = null;
+  try { f = (await readFiles([name]))[name] || null; }   // the latest version
+  catch (e) {
+    try { f = (await readFromSite([name]))[name] || null; } catch (e2) { f = null; }
+    if (!f && sharedFiles.decks[name]) f = sharedFiles.decks[name];   // the copy from page load
   }
+  if (!f) { alert(`Couldn't find the deck "${name}".`); return; }
+  if (f.error) { alert(`The deck "${name}" couldn't be read (${f.error}).`); return; }
+  sharedFiles.decks[name] = { sha: f.sha, state: cleanOrg(f.state) };
+  applyOrg(name, sharedFiles.decks[name]);
 }
-
 
 // View Alt Art (Deck panel): every TCGplayer version of each card in the deck, with market price,
 // what you already own / have in the mail, a "+Table" button to mark it as an upgrade you'd like,
@@ -3260,20 +3398,6 @@ function closeAltModal() {
   document.getElementById('alt-modal').classList.remove('open');
 }
 
-
-async function loadDefaultState() {
-  try {
-    const res = await fetch('saved_states/default.json', { cache: 'no-cache' });
-    if (!res.ok) return false;
-    const state = await res.json();
-    applyState(state);
-    markStateSaved();
-    return true;
-  } catch (e) {
-    console.warn('default state load failed', e);
-    return false;
-  }
-}
 
 load();   // last, so every declaration above exists before the page starts
 

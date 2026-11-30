@@ -2,11 +2,11 @@
 """Nightly market value calculation -> data/market_value.csv (feeds the graph on the Utility Cards page).
 
 One row per series per night:  date,series,value,cards
-  * "Collection": cards in the house (saved_states/collection.json): manual entries + arrived
-    purchases, per card + version, never below 0. A recorded version is priced at its own TCGplayer
+  * "Collection": cards in the house: manual entries (saved_states/collection.json) + arrived
+    purchases (saved_states/receiving.json), per card + version, never below 0. A recorded version is priced at its own TCGplayer
     market price; a copy without a version at the standard version's price.
-  * one series per saved state (saved_states/<name>.json, except default and collection) that has
-    a deck: every card at its standard version's price.
+  * one series per saved deck (saved_states/<name>.json, except default, collection and receiving)
+    that has cards in its Deck: every card at its standard version's price.
 Same pricing as index.html (priceOf / stdPrice / defaultVersion). Re-running on the same day
 replaces that day's rows, so a manual run never creates duplicates. History is kept forever; the
 page shows the last 3 months by default.
@@ -45,14 +45,14 @@ def qty(v):
         return 0
 
 
-def collection_value(col, by_pid, std):
+def collection_value(col, recv, by_pid, std):
     owned = {}
     for d in col.get("owned") or []:
         cid, pid, q = str(d.get("id") or ""), d.get("pid"), qty(d.get("qty"))
         if CARD_ID.match(cid) and q:
             key = (cid, pid if isinstance(pid, int) else None)
             owned[key] = owned.get(key, 0) + q
-    for p in col.get("purchases") or []:
+    for p in recv.get("purchases") or []:
         cid, pid, q = str(p.get("id") or ""), p.get("pid"), qty(p.get("qty"))
         if p.get("arrived") and not p.get("removed") and CARD_ID.match(cid) and q > 0 and isinstance(pid, int):
             owned[(cid, pid)] = owned.get((cid, pid), 0) + q
@@ -96,13 +96,15 @@ def main():
 
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     rows = []
-    col_file = STATES / "collection.json"
-    if col_file.exists():
-        value, cards = collection_value(json.loads(col_file.read_text(encoding="utf-8")), by_pid, std)
+    col_file, recv_file = STATES / "collection.json", STATES / "receiving.json"
+    if col_file.exists() or recv_file.exists():
+        col = json.loads(col_file.read_text(encoding="utf-8")) if col_file.exists() else {}
+        recv = json.loads(recv_file.read_text(encoding="utf-8")) if recv_file.exists() else {}
+        value, cards = collection_value(col, recv, by_pid, std)
         rows.append({"date": today, "series": "Collection", "value": f"{value:.2f}", "cards": cards})
     for f in sorted(STATES.glob("*.json")):
         name = f.stem
-        if name.lower() in ("default", "collection") or not STATE_NAME.match(name):
+        if name.lower() in ("default", "collection", "receiving") or not STATE_NAME.match(name):
             continue
         try:
             state = json.loads(f.read_text(encoding="utf-8"))

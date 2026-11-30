@@ -1,5 +1,4 @@
 {
-  "setAside": [],
   "deck": [
     {
       "id": "OP18-001",
@@ -44,26 +43,5 @@
       "qty": 1
     }
   ],
-  "activeBlocks": [
-    "2",
-    "3",
-    "4",
-    "5",
-    "X"
-  ],
-  "activeColors": [
-    "Blue",
-    "Red"
-  ],
-  "activeCats": [
-    "CHARACTER"
-  ],
-  "activeTags": [],
-  "costFilter": [],
-  "powerFilter": [],
-  "counterFilter": [],
-  "hideIn": [],
-  "includeExceptions": true,
-  "sortKey": "",
-  "search": ""
+  "setAside": []
 }

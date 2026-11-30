@@ -1,5 +1,4 @@
 {
-  "setAside": [],
   "deck": [
     {
       "id": "EB05-050",
@@ -51,25 +50,5 @@
     }
   ],
   "table": [],
-  "activeBlocks": [
-    "2",
-    "3",
-    "4",
-    "5",
-    "X"
-  ],
-  "activeColors": [],
-  "activeCats": [
-    "CHARACTER",
-    "EVENT",
-    "STAGE"
-  ],
-  "activeTags": [],
-  "costFilter": [],
-  "powerFilter": [],
-  "counterFilter": [],
-  "hideIn": [],
-  "includeExceptions": true,
-  "sortKey": "",
-  "search": "meg"
+  "setAside": []
 }

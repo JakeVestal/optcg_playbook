@@ -20,7 +20,7 @@ A static website (GitHub Pages: https://jakevestal.github.io/optcg_playbook/) fo
 
 There is no build step or framework. Every page is a single hand-written HTML file with inline
 CSS and JS. The only live services the page calls are:
-- our Cloudflare Worker `optcg-state` (Save/Load State and Save Collection, see §5);
+- our Cloudflare Worker `optcg-state` (reads the saved files and runs "Save changes", see §5 and §14);
 - a community image proxy, `optcg-api.arjunbansal-ai.workers.dev/images/{id}`. If it fails, each
   image falls back to the official `en.onepiece-cardgame.com/images/cardlist/card/{id}.png`.
 - TCGplayer's image CDN (shopping list only).
@@ -38,7 +38,7 @@ Everything else is a static file that the nightly job refreshes.
 | `rules.html` | **Generated** by `scripts/update_cards.py`. Do not hand-edit it; edit the generator. |
 | `data/tcgplayer.json` | TCGplayer products and market prices per card number, built nightly by `scripts/update_prices.py` from tcgcsv.com. |
 | `scripts/update_prices.py` | Nightly price sync: tcgcsv.com category 68 (One Piece), all groups, products + prices. |
-| `worker/optcg-state.js` (**git-ignored, local only**) | Source of the Cloudflare Worker behind Save/Load State and Save Collection. It is pasted into the Cloudflare dashboard by hand. It is kept on the owner's computer (back it up with `tools/`) and is no longer on GitHub; older versions remain in git history. |
+| `worker/optcg-state.js` (**git-ignored, local only**) | Source of the Cloudflare Worker that reads the saved files and writes them for "Save changes" (§14). It is pasted into the Cloudflare dashboard by hand. It is kept on the owner's computer (back it up with `tools/`) and is no longer on GitHub; older versions remain in git history. |
 | `data/cards.csv` | **Source of truth for all card data.** |
 | `data/rules/comprehensive_rules.{pdf,txt}` | **Source of truth for the official rules.** |
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
@@ -48,10 +48,11 @@ Everything else is a static file that the nightly job refreshes.
 | `scripts/art_fingerprints.py` | Nightly art grouping of TCGplayer printings by image (keypoint matching), see §13. |
 | `data/art_groups.json`, `data/art_pairs.json`, `data/art_fingerprints.json` | Art groups per card number, plus their caches (§13). |
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
-| `saved_states/default.json` | Default Utility Cards filter/deck state, auto-loaded on page open. |
-| `saved_states/collection.json` | The shared household collection: owned cards per version, imported TCGplayer purchases, and imported order keys. It's the single source of truth, written only by "Save Collection". |
+| `saved_states/default.json` | The filters every deck opens with (page settings only, no cards). Never written by the page or the Worker; edit it in the repo. |
+| `saved_states/collection.json` | The shared household collection: owned cards per version (manual changes). Written only by "Save changes". |
+| `saved_states/receiving.json` | Imported TCGplayer orders: purchase lines (in the mail / arrived / removed) and imported order keys. Written only by "Save changes". |
 | `tools/` (**git-ignored, local only**) | `tcgplayer-import.js` (the "OPTCG import" bookmarklet) and `build_bookmarklet.py` (it copies the bookmark to the clipboard). These are never committed or served; see §9. |
-| `saved_states/<name>.json` | Other saved states, written through the Worker (each save is a commit to `main`). |
+| `saved_states/<name>.json` | Saved decks: Deck, Table and Set Aside (no filters), written through the Worker by "Save changes" (each file is its own commit to `main`). |
 | `scripts/scraper_status.py` | Shared health reporting for every scraper (`report()`, `ScraperBroken`). It writes `data/scraper-status.json` plus GitHub `::error` annotations and the run summary. |
 | `data/scraper-status.json` | Health of each scraper (`ok` / `failed` / `broken`, since, last OK). It changes only when a status changes. |
 | `scripts/update_cards.py` | Nightly updater: cards, then rules, then `rules.html`. |
@@ -144,8 +145,8 @@ Everything else is a static file that the nightly job refreshes.
   - Category: multi-select.
   - Tags: multi-select, **AND** (the card must have every selected tag).
   - Archetypes panel (card `types`): OR.
-- **"Include legal cards in rotated-out blocks"** (a toggle under the Block row; saved in states;
-  `default.json` turns it on; states without the key count as on):
+- **"Include legal cards in rotated-out blocks"** (a toggle under the Block row; like every filter
+  it comes from `default.json`, which turns it on; a missing key counts as on):
   - **On:** official rotation exceptions count toward the Block filter, using `card.blocks`.
   - **Off:** strict. Only block icons printed on the card's printings count, using
     `card.printedBlocks`. A card with a printing that carries a newer icon (e.g. OP05-004 "B1/2")
@@ -204,33 +205,29 @@ Everything else is a static file that the nightly job refreshes.
   upgrades and show "(upgrade)". Each entry has +Deck (plain entries only) and remove.
 - **Collection panel:** the **one shared household collection**, tracked per card **and version**
   (the version is the TCGplayer product id, `pid`).
-  - **Storage:** `saved_states/collection.json`, version 2:
-    - `owned: [{id, pid?, qty}]`: manual changes from +Own and −. A missing pid means "version not
-      specified". qty can be negative, e.g. a purchased card that was traded away.
-    - `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt}]`:
-      imported TCGplayer order lines with the **real price paid**. `changedAt` is when `arrived`
-      last changed.
-    - `orders: [orderKey]`: imported orders, each a one-way hash of the order number.
-    - `version`, `updatedAt`.
+  - **Storage:** two files (split from one on 2026-11-30, so each column of the Changes box has its
+    own file):
+    - `saved_states/collection.json` (version 3): `owned: [{id, pid?, qty}]`, manual changes from
+      +Own and −. A missing pid means "version not specified". qty can be negative, e.g. a
+      purchased card that was traded away. Plus `version`, `updatedAt`.
+    - `saved_states/receiving.json` (version 1):
+      `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt}]`,
+      imported TCGplayer order lines with the **real price paid** (`changedAt` = when `arrived` last
+      changed), and `orders: [orderKey]`, imported orders, each a one-way hash of the order number.
+      Plus `version`, `updatedAt`.
   - **Derived values:**
     - cards in the house = arrived purchases + manual changes (never below 0);
     - **In the mail** = purchases that are neither arrived nor removed.
-  - **Single source of truth:** the collection is **not** part of any saved state, and Save/Load
-    State never read or write it. The state name `collection` is reserved.
-  - **Loading:** it loads at page load from the site copy, before the default state. "Reload"
-    fetches it again.
-  - **Saving:** "Save Collection" (password) first reads the latest copy straight from GitHub
-    through the Worker, then merges:
-    - `owned`: per card + version, mine + theirs − the copy this page loaded;
-    - `purchases`: union by key. For the same line, the later `changedAt` decides `arrived`
-      (untimed lines: arrived wins); `removed` is final;
-    - `orders`: union.
-
-    A file that comes back without `version: 2`, after a version-2 file was loaded, was written by
-    an outdated tab, so its `owned` list is ignored. With no local changes, Save just adopts the
-    latest copy.
-  - **Unsaved changes:** the panel shows "Unsaved changes", and leaving the page asks for
-    confirmation.
+  - **Single source of truth:** the collection is **not** part of any deck file. The names
+    `default`, `collection` and `receiving` are reserved (`isReservedName()`).
+  - **Loading:** at page load, with every other saved file, straight from GitHub through the
+    Worker (see "Loading the saved files" in §14). "Reload" in the Collection box loads the
+    collection, receiving and the saved decks again (asking first if Collection or Receiving has
+    unsaved changes).
+  - **Saving:** only through "Save changes" (§14). There is no merging any more: if someone else
+    saved the same file since it was loaded, the first save wins.
+  - **Unsaved changes:** the panel says "click Save changes at the top", and leaving the page asks
+    for confirmation.
 - **View collection** (a Collection panel button): a popup grid of every owned card and version
   (from `ownedMap()`), showing image, quantity, TCGplayer market price and line total, plus a
   header with cards, versions and total market value. It sorts by color (Red, Green, Blue,
@@ -316,33 +313,32 @@ Everything else is a static file that the nightly job refreshes.
   deck, 1 for a Leader), minus copies of that version owned or in the mail. Upgrade copies also
   count toward the deck copies needed. When upgrades are on the list, every line uses product
   codes, with the standard version unless alt arts are picked.
-- **Save/Load State:** password-protected, through the Worker
-  `optcg-state.46jwnf9v56.workers.dev`. Every call is a POST with
-  `{action: save|load|exists|list, password, name?, state?}` (see `worker/optcg-state.js`).
-  **Load State** asks for the password, then shows a picker of the saved states (`list` returns the
-  names of the files in `saved_states/`, without `collection`). With an older Worker that has no
-  `list` action, it falls back to typing the name. State holds: setAside, deck, table, blocks, colors, cats, tags,
-  cost/power/counter filters, hideIn, sortKey, search. Saved states are files at `saved_states/<name>.json` in the public repo. An `owned` key in older
-  state files is ignored. The archetype selection
-  is deliberately not restored.
+- **Load Deck** (Deck box): a picker of the saved decks plus "New deck (blank)". No password: the
+  deck files are public, and the list comes from the Worker's `versions` call so decks created since
+  the page loaded show up too. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
+  its Deck / Table / Set Aside replace the page's. If the loaded deck has unsaved Card Organization
+  changes, it asks first; Collection and Receiving changes are kept. A deck file holds only
+  `{deck, table, setAside}`: older keys (filters, search, sortKey, owned) are ignored.
+- **Filters are never saved.** On page load and on every Load Deck, the filters reset to the
+  defaults from `default.json` (`applyDeckFilters()`), except that a deck with a Leader sets the
+  Color filter to the Leader's color(s). Changing a filter never shows up in the Changes box. The
+  archetype selection is cleared too.
 - **Password memory** (`getPassword()`): the Worker password is asked for once per tab and kept
   **only in page memory**. Never put it in localStorage, sessionStorage or cookies: that storage is
   shared by every `*.github.io` page of the account. It's forgotten when:
   - the tab is reloaded or closed;
   - 30 minutes pass without a save or load (`PASSWORD_IDLE_MS`);
   - the Worker answers 401;
-  - the user clicks **🔒 Lock**, which shows next to Save State and Save Collection while a
-    password is remembered.
-- **Loaded-state chip:** after a successful Load or Save State with any name except `default`, the
-  Deck and Table headers show "State: <name>" (`currentStateName`, the sanitized name the Worker
-  stores). Loading or saving `default` clears it. A failed load keeps the current name.
-- **Default state:** on load, the page fetches `saved_states/default.json` from
-  the same origin and applies it before the first render. It's special: it's how the page opens for
-  everyone, so it's never suggested as a save name, and every save to it asks first through
-  `confirmChangeDefault()`, which explains what it does. `isDefaultName()` matches it the way the
-  Worker sanitizes names, so "Default" or " default " count too and are saved as `default`. (Added
-  after the default was saved over by accident on 2026-11-29; that deck is now
-  `Green-Purple_Robin`.)
+  - the user clicks **🔒 Lock**, which shows next to Save changes while a password is remembered.
+
+  Only saving needs the password; loading never does.
+- **Loaded-deck chip:** the Deck and Table headers show "Deck: <name>" (`currentStateName`), or
+  "New deck (not saved yet)" when no saved deck is loaded and the Deck, Table or Set Aside has
+  cards.
+- **"default" is not a deck.** The page opens as a new blank deck (`currentStateName` =
+  `default`); `default.json` only holds the filters and can't be written by the page (the Worker
+  refuses it too). This replaced the old "default state", which got saved over by accident on
+  2026-11-29 (that deck is now `Green-Purple_Robin`).
 - **Image modal:** click a thumbnail to enlarge it.
 - **Tooltips:** every button outside the filter boxes has a `title` saying what it does (Close /
   Cancel and phone-only buttons excepted; the picker's Next/Done sets its own in `renderPicker()`).
@@ -434,7 +430,10 @@ bookmarklet**. Every rule below protects that path.
 5. **The Worker** (`worker/optcg-state.js`, local only):
    - it is password-protected (constant-time compare, a 1 s delay on a wrong password, no password
      in URLs);
-   - it writes only `saved_states/<sanitized-name>.json`;
+   - reading (`read`, `versions`) needs no password, because the files are public in the repo
+     anyway; writing (`commit`, and the legacy actions) needs it;
+   - it writes only `saved_states/<name>.json` (names `[A-Za-z0-9_-]{1,64}`), never `default`, and
+     each write only if GitHub still has the version the page started from;
    - it accepts requests only from the site's origin, and requests of at most 512 KB;
    - it never returns GitHub error details to the browser.
 
@@ -492,8 +491,8 @@ bookmarklet**. Every rule below protects that path.
   - middle: search, **Main Card List** (750px scroll), **Collection box** (full width; its table
     scrolls at 500px), then the **Market value** graph;
   - right column: **Deck**, then **In the mail**.
-- **Deck box buttons:** a compact group above the deck list (Save State, Load State, Lock, Copy
-  OPTCGSim, View Alt Art, Shopping list: Deck).
+- **Deck box buttons:** a compact group above the deck list (Load Deck, Copy OPTCGSim, View Alt
+  Art, Shopping list: Deck). There are no save buttons outside the Changes box.
   - "Shopping list: Deck" appears only when the deck has cards that aren't owned or in the mail.
   - "Shopping list: Deck + Table" lives in the Table box and appears only when the Table adds
     something to buy (`updateShopButtons()`).
@@ -521,10 +520,11 @@ bookmarklet**. Every rule below protects that path.
   `data-hover-pid`. Hovering shows the card image and market price (`hoverPreview()`).
 - **Value history:** `scripts/market_value.py` runs nightly after the price sync and appends to
   `data/market_value.csv` (`date,series,value,cards`).
-  - Series: `Collection`, plus one per saved state with a deck (not `default` or `collection`),
-    using the same pricing as the page.
+  - Series: `Collection` (collection.json + arrived purchases from receiving.json), plus one per
+    saved deck with cards (not `default`, `collection` or `receiving`), using the same pricing as
+    the page.
   - Re-running on the same day replaces that day's rows. History is kept forever.
-  - A new saved state simply starts a new series.
+  - A new saved deck simply starts a new series.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
@@ -546,16 +546,15 @@ bookmarklet**. Every rule below protects that path.
 - **"use mine ×N" on a Deck row:** shown (with a green highlight) when the row has card-list copies
   and the collection has free copies of that card number. It converts one copy per click through the
   same accounting, and asks which version if several are free.
-- **Persistence:**
-  - **The state file:** a saved state stores its deck with `alloc`.
-  - **The collection file:** Save State also records the deck's allocations in
-    `collection.json` → `allocations: { stateName: { "num|pid": n } }` (`recordAllocations()`, which
-    saves the collection quietly with the same password).
+- **Persistence:** only in each deck's own file (`alloc` on its deck entries). Saving a deck never
+  touches the collection file. Other decks' allocations (`savedDecksAlloc()`, for Available and the
+  columns) come from the deck files as loaded from GitHub or last saved here. (Until 2026-11-30
+  `collection.json` also kept a copy, `allocations`; it was dropped when the files were split.)
   - **Columns:** the Collection table shows one column per saved deck with allocations, plus the
-    current deck while it has unsaved allocations (labeled `name*`).
-- **Merge:** per deck, this page's change wins if it changed that deck's allocation; otherwise the
-  other copy's. A collection file saved by an older page (no `allocations` key) keeps the existing
-  allocations.
+    loaded deck (from the working deck), labeled `name*` while it differs from its saved file.
+  - **Save as a new deck** keeps the loaded deck's file as it is, so the copies it uses stay
+    with it: the new deck only gets copies that are still free (`withFreeAllocs()`), and the
+    others stay in it as cards to get. The page says how many.
 
 ## 13. Art grouping (scripts/art_fingerprints.py, nightly)
 
@@ -606,36 +605,75 @@ bookmarklet**. Every rule below protects that path.
 - **Re-verifying after a change:** render contact sheets (one row per group) for heavily
   reprinted cards, plus aligned overlays for pairs near the thresholds, and look at them.
 
-## 14. Changes box and "Save changes"
+## 14. Changes box, "Save changes" and the saved files
 
-- **The Changes box** (`#changes-box`) is a full-width box above the three columns. It lists
-  everything unsaved, as a **diff against the last load or save** rather than a running history,
-  so an undone edit disappears from it.
-  - **Only visible when it matters:** hidden (class `off`, also set in the HTML so it never flashes
-    on load) while nothing has changed. After a successful save (`flashSaved()`, called by Save
-    changes, Save State and Save Collection) it shows "✓ Everything is saved" for
-    `SAVED_FLASH_MS` (6 s), then hides again. On phones the Changes tab hides with it.
-  - **Collection** (vs `collectionBase`): owned +/− per card and version; "Arrived" / "Back to In
-    the mail" / "Removed"; unsaved TCGplayer imports; deck allocation updates.
-  - **State "name"** (vs `stateBase`): Deck +/− per card and copies taken from the collection;
-    Table and Set Aside additions and removals; which filters changed.
-  - **Not counted as changes:** search text and sort order.
-- **When `stateBase` is set** (`markStateSaved()`): after the default state is applied at page
-  load, after Load State, and after Save State.
-- **`renderChanges()`** runs through `scheduleChanges()`, which is called by `render()`,
-  `collectionChanged()` and each panel's render function.
-- **"Save changes"** (`saveAllChanges()`, one remembered password):
-  1. If the state changed, save it under `currentStateName`. If that's `default`,
-     `confirmChangeDefault()` asks first: OK changes the default; Cancel asks for a new name
-     (`askSaveName()`) and saves there instead, and cancelling that saves nothing.
-  2. Record its deck allocations (`recordAllocations`), which also saves the collection.
-  3. Save the collection if it's still dirty.
-- **Leaving the page** warns when the collection or the state has unsaved changes.
-- **Individual save buttons:** "Save State" (Deck box) and "Save Collection" (Collection box) only
-  appear while their part has unsaved changes. Save State's name prompt (`askSaveName()`)
-  suggests the loaded state's name, or nothing when that's `default`.
-- **State names:** letters, numbers, `_` and `-` only. The Worker turns anything else (spaces
-  too) into `_`.
+**The model:** the Changes box is the single, live statement of what the page would write to the
+repo. "Save changes" writes exactly that, unless someone else saved one of those files since this
+page loaded it, in which case the first save wins.
+
+- **The files** (`saved_states/`, read and written through the Worker, §9):
+
+  | File | Changes box column | Holds |
+  |---|---|---|
+  | `<deck>.json` | Card Organization | `{deck, table, setAside}` of one saved deck |
+  | `collection.json` | Collection | owned cards (manual changes) |
+  | `receiving.json` | Receiving | TCGplayer orders: purchase lines + imported order keys |
+  | `default.json` | none | the default filters; never written by the page |
+
+  The page keeps each as `{sha, state}` as last loaded or saved (`sharedFiles`, and `orgBase` for
+  the loaded deck). The sha is GitHub's blob sha, the file's version.
+- **Loading the saved files** (`loadSharedFiles()`, at page load and on Reload): one Worker
+  `read` returns every file with its sha, straight from GitHub (no Pages delay). If the Worker
+  can't be reached, the page falls back to the site's copy of default / collection / receiving and
+  works out each sha itself (`gitBlobSha()`), so saving stays safe: a stale copy only makes that
+  file's save count as "someone else changed it". The Collection box then says it's showing the
+  site's copy, and the saved decks aren't known (Load Deck still works, file by file). A file that
+  fails to load is never treated as empty (`collectionLoadError`, see §5).
+- **Card Organization rule** (`takeOut()`): a card (card number) is in at most one of Deck, Table
+  and Set Aside. Adding it to one removes it from the others: +Table on a deck card moves **all**
+  its copies to the Table; +Deck on a Table card moves it to the Deck as one copy (more with
+  +Deck); × (set aside) removes it from the Deck and the Table. Alt-art **upgrades** (Table
+  entries with a `pid`) are exempt: they're notes about which art to buy and stay next to the deck
+  copies; only Set Aside removes them. Plain removals work as before.
+- **The Changes box** (`#changes-box`, full width above the three columns) shows three columns,
+  each a **diff between the page and the file** (never a history, never stored):
+  - **Card Organization · <deck name or "new deck">** (`orgChanges()`, vs `orgBase`): per card
+    number, if it was in exactly one place and is now in exactly one other, one purple line
+    "<card> (Nx) moved from Deck to Table"; otherwise Deck +/− (with "(n from the collection)"),
+    Table +/−, Set Aside +/−, and upgrade lines.
+  - **Collection** (`collectionChanges()`): owned +/− per card and version.
+  - **Receiving** (`receivingChanges()`): one "Imported from TCGplayer" line per order, Arrived,
+    Back to In the mail, Removed.
+
+  Filters, search and sort are never saved, so they never appear. The box is hidden (class `off`,
+  also set in the HTML) while nothing differs; after a successful save it shows "✓ Everything is
+  saved" for `SAVED_FLASH_MS` (6 s). On phones the columns stack and the Changes tab hides with
+  the box. `renderChanges()` runs through `scheduleChanges()`.
+- **"Save changes"** (`saveAllChanges()`) is the **only** save button on the page (the 🔒 Lock
+  button sits next to it):
+  - **Card Organization changed, no saved deck loaded:** the button reads **"Save changes and
+    create new deck"** and asks for a name (`askNewDeckName()`: not empty, not reserved, not an
+    existing deck; spaces become `_`).
+  - **Card Organization changed, a saved deck loaded:** a pop-up (`askSaveMode()`) offers
+    **Update "<deck>"**, **Save as a new deck** (asks for a name; see §12 for its allocations) or
+    Cancel.
+  - Then one Worker `commit` sends every changed file with the sha it started from (`null` for a
+    new deck). GitHub refuses a write when the file's sha changed, so **each file saves only if
+    nobody else saved it in the meantime**. Files are independent: Ana's new deck saves even if
+    Jacob just saved the collection.
+  - **A refused file** (conflict): the message lists exactly which of your change lines were not
+    saved, then that file is reloaded from GitHub and shown (`refreshFromGitHub()`), so your
+    changes to it are gone, and the other files are saved. A refused **new** deck (someone just
+    created that name) keeps your changes and asks you to save again with another name.
+  - Other failures (network, old Worker) save nothing and keep everything.
+- **Shopping list check** (`changedOnGitHub()`): opening either shopping list asks the Worker for
+  the current shas. If the collection, receiving or any deck changed since the page loaded them,
+  a pop-up says the list might be wrong: save your deck changes, reload, and check allocations
+  before ordering.
+- **Leaving the page** warns while any of the three columns has changes.
+- **The Worker** (`worker/optcg-state.js`): `read` / `versions` (no password), `commit` (password),
+  plus the old one-file actions for tabs opened before 2026-11-30 (their collection / receiving /
+  default saves are refused with "reload the page"). It is pasted into Cloudflare by hand.
 
 ## 15. Phones and touch screens
 
