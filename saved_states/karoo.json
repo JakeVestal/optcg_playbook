@@ -4,6 +4,38 @@
     {
       "id": "OP18-001",
       "qty": 1
+    },
+    {
+      "id": "EB03-024",
+      "qty": 4
+    },
+    {
+      "id": "OP13-012",
+      "qty": 4
+    },
+    {
+      "id": "OP18-011",
+      "qty": 4
+    },
+    {
+      "id": "OP18-002",
+      "qty": 1
+    },
+    {
+      "id": "EB04-024",
+      "qty": 4
+    },
+    {
+      "id": "EB02-001",
+      "qty": 4
+    },
+    {
+      "id": "OP18-004",
+      "qty": 3
+    },
+    {
+      "id": "OP18-008",
+      "qty": 2
     }
   ],
   "table": [
@@ -20,11 +52,11 @@
     "X"
   ],
   "activeColors": [
-    "Blue"
+    "Blue",
+    "Red"
   ],
   "activeCats": [
-    "EVENT",
-    "LEADER"
+    "CHARACTER"
   ],
   "activeTags": [],
   "costFilter": [],
@@ -33,5 +65,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": "karoo"
+  "search": ""
 }
