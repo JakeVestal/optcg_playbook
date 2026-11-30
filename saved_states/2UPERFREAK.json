@@ -116,6 +116,10 @@
     {
       "id": "ST18-004",
       "qty": 1
+    },
+    {
+      "id": "EB02-035",
+      "qty": 1
     }
   ],
   "activeBlocks": [
@@ -141,5 +145,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": "zoro-"
+  "search": "sanji"
 }
