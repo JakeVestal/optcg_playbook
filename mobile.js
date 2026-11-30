@@ -166,7 +166,7 @@ const mNoDeck = () => isDefaultName(currentStateName) && !deck.length && !table.
 function mHomeHTML() {
   const copies = Object.values(ownedMap()).reduce((s, q) => s + q, 0);
   const cv = tcgData ? collectionValue() : null;
-  const mailN = inTheMail().reduce((s, p) => s + p.qty, 0);
+  const mailN = inTheMail().reduce((s, p) => s + p.qty, 0), missN = missingLines().reduce((s, p) => s + p.qty, 0);
   const fresh = isDefaultName(currentStateName);
   const task = (key, title, sub, stat) => `<button class="m-task" onclick="mGo('${key}')">` +
     `<span class="m-task-text"><span class="m-task-title">${title}</span><span class="m-task-sub">${sub}</span>` +
@@ -175,7 +175,8 @@ function mHomeHTML() {
     .map(a => `<a href="${esc(a.getAttribute('href'))}" target="_blank" rel="noopener">${esc(a.textContent)}</a>`).join(' · ');
   return mStatusHTML() + `<div class="m-tasks">` +
     task('collection', 'Collection', 'Check what we own, add a card', `${mPlural(copies, 'card')}${cv ? ' · ' + money(cv.total) : ''}`) +
-    task('receiving', 'Receiving', 'Mark cards that arrived', mailN ? `${mailN} in the mail` : 'Nothing in the mail') +
+    task('receiving', 'Receiving', 'Mark cards that arrived', (mailN ? `${mailN} in the mail` : 'Nothing in the mail') +
+      (missN ? ` · <span class="m-miss">${missN} missing</span>` : '')) +
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
       : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) + `</div>` +
     `<div class="m-links">` + (playbooks ? `<div>Playbooks: ${playbooks}</div>` : '') +
@@ -275,18 +276,22 @@ function mDeckUse(num) {
   return out;
 }
 
-// ---------- Receiving: In the mail by order, with Arrived; recently arrived lines can go back
+// ---------- Receiving: Missing (an order came short: follow up), In the mail by order with Arrived
+// and "Some missing…", recently arrived lines (they can go back), and the missing history
+const mGroups = lines => { const g = new Map(); lines.forEach(p => { const k = groupOf(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }); return g; };
 function mReceivingHTML() {
-  const lines = inTheMail(), groups = new Map();
-  lines.forEach(p => { const g = p.order || p.key; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
+  const lines = inTheMail(), groups = mGroups(lines);
   const n = lines.reduce((s, p) => s + p.qty, 0);
-  let h = mStatusHTML() + `<h3 class="m-h">In the mail <span class="meta">${mPlural(n, 'card')}${groups.size ? ` · ${mPlural(groups.size, 'order')}` : ''}</span></h3>`;
+  let h = mStatusHTML() + mMissingHTML();
+  h += `<h3 class="m-h">In the mail <span class="meta">${mPlural(n, 'card')}${groups.size ? ` · ${mPlural(groups.size, 'order')}` : ''}</span></h3>`;
   if (!lines.length) h += '<p class="m-note">Nothing in the mail. TCGplayer orders show up here once they are imported on the desktop site.</p>';
+  else h += '<p class="m-note">Tap Arrived as cards come in. An order came short? Tap Some missing… and count what arrived.</p>';
   groups.forEach((ls, order) => {
     const cnt = ls.reduce((s, p) => s + p.qty, 0), first = ls[0];
     h += `<div class="m-order"><div class="m-order-head"><span>${esc(fmtDate(first.date) || 'Order')}` +
-      `${first.est ? ` · est. ${esc(fmtDate(first.est))}` : ''} · ${mPlural(cnt, 'card')}</span>` +
-      (ls.length > 1 ? `<button class="m-arrived" onclick="markOrderArrived('${esc(order)}')">All arrived</button>` : '') + `</div>` +
+      `${first.est ? ` · est. ${esc(fmtDate(first.est))}` : ''} · ${mPlural(cnt, 'card')}</span><span class="m-order-btns">` +
+      `<button class="m-small" onclick="openCheckIn('${esc(order)}')">Some missing…</button>` +
+      (ls.length > 1 ? `<button class="m-arrived" onclick="markOrderArrived('${esc(order)}')">All arrived</button>` : '') + `</span></div>` +
       `<div class="m-list">` + ls.map(p => mRow('r:' + p.key, {
         qty: `${p.qty}×`, title: versionName(p.id, p.pid) || p.id,
         sub: `${esc(p.id)}${p.price != null ? ' · paid ' + money(p.price) : ''}`,
@@ -297,24 +302,55 @@ function mReceivingHTML() {
   if (recent.length) {
     h += `<h3 class="m-h">Arrived recently</h3><div class="m-list">` + recent.map(p => mRow('r:' + p.key, {
       qty: `${p.qty}×`, title: versionName(p.id, p.pid) || p.id,
-      sub: `${esc(p.id)} · arrived ${esc(new Date(p.changedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}`,
-      after: `<button class="m-icon" onclick="mBackToMail('${esc(p.key)}')" aria-label="Not here yet: back to In the mail" title="Not here yet: back to In the mail">↩</button>` },
+      sub: `${esc(p.id)} · arrived ${esc(mDay(p.changedAt))}${p.missingAt ? ' (was missing)' : ''}`,
+      after: `<button class="m-icon" onclick="mBackToMail('${esc(p.key)}')" aria-label="Not here yet" title="Not here yet: back to ${p.missingAt ? 'Missing' : 'In the mail'}">↩</button>` },
       () => mPurchaseDetail(p))).join('') + `</div>`;
+  }
+  const hist = missingHistory();
+  if (hist.length) {
+    const open = mOpen.has('mh');
+    h += `<button class="m-warnline m-histline" onclick="mToggle('mh')" aria-expanded="${open}">Missing history (${hist.length}) ${open ? '▴' : '▾'}</button>` +
+      (open ? `<ul class="m-hist">` + hist.map(p => `<li>${p.qty}× ${esc(p.id)} ${esc(versionName(p.id, p.pid))}<br><span class="meta">order of ${esc(fmtDate(p.date) || '?')} · ` +
+        `missing ${esc(fmtDate(p.missingAt))} → ${p.arrived ? 'arrived' : 'refunded'}${p.changedAt ? ' ' + esc(mDay(p.changedAt)) : ''}</span>` +
+        (p.note ? `<br><span class="meta">📝 ${esc(p.note)}</span>` : '') + `</li>`).join('') + `</ul>` : '');
   }
   return h;
 }
+const mDay = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+// Missing: open follow-ups, by order (on top, since they need doing)
+function mMissingHTML() {
+  const miss = missingLines();
+  if (!miss.length) return '';
+  const n = miss.reduce((s, p) => s + p.qty, 0);
+  let h = `<h3 class="m-h m-h-miss">Missing <span class="meta">${mPlural(n, 'card')} · follow up with the seller</span></h3>`;
+  mGroups(miss).forEach((ls, g) => {
+    const note = (ls.find(p => p.note) || {}).note;
+    h += `<div class="m-order m-missing"><div class="m-order-head"><span>Order of ${esc(fmtDate(ls[0].date) || '?')} · missing since ${esc(fmtDate(ls[0].missingAt))}</span>` +
+      `<button class="m-small" onclick="openCheckIn('${esc(g)}', 'missing')">Check in…</button></div>` +
+      (note ? `<div class="m-missnote">📝 ${esc(note)}</div>` : '') +
+      `<div class="m-list">` + ls.map(p => mRow('x:' + p.key, {
+        qty: `${p.qty}×`, title: versionName(p.id, p.pid) || p.id,
+        sub: `${esc(p.id)}${p.price != null ? ' · paid ' + money(p.price) : ''}`,
+        after: `<button class="m-arrived" onclick="markArrived('${esc(p.key)}')">Arrived</button>` }, () => mPurchaseDetail(p))).join('') + `</div>` +
+      `<div class="m-acts"><button onclick="editMissingNote('${esc(g)}')">${note ? 'Edit the note' : 'Add a note'}</button></div></div>`;
+  });
+  return h;
+}
 function mPurchaseDetail(p) {
+  const missing = p.missingAt && !p.arrived && !p.removed;
   return `<div class="m-ver">${mPic(baseId(p.id), p.pid, 'm-pic m-pic-big')}<div class="m-ver-txt">` +
     `<div>${esc(versionName(p.id, p.pid))}</div>` +
     `<div class="meta">Ordered ${esc(fmtDate(p.date) || '—')}${p.est ? ` · est. ${esc(fmtDate(p.est))}` : ''}</div>` +
+    (p.missingAt ? `<div class="meta">Logged missing ${esc(fmtDate(p.missingAt))}</div>` : '') +
     `<div class="meta">${p.qty}× · paid ${money(p.price)} each${tcgData ? ` · market ${money(priceOf(baseId(p.id), p.pid))}` : ''}</div>` +
-    (p.arrived ? '' : `<div class="m-acts"><button onclick="removePurchase('${esc(p.key)}')">Cancelled or refunded</button></div>`) +
+    (missing ? `<div class="m-acts"><button onclick="refundMissing('${esc(p.key)}')">Refunded (not coming)</button></div>`
+      : p.arrived ? '' : `<div class="m-acts"><button onclick="removePurchase('${esc(p.key)}')">Cancelled or refunded</button></div>`) +
     `</div></div>`;
 }
 // ↩ on a recently arrived line: it hasn't actually arrived (that exact order line goes back).
 function mBackToMail(key) {
   const p = purchases.find(x => x.key === key);
-  if (!p || !confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} back to In the mail?`)) return;
+  if (!p || !confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} back to ${p.missingAt ? 'Missing' : 'In the mail'}?`)) return;
   p.arrived = false;
   p.changedAt = new Date().toISOString();
   collectionChanged([p.id]);
@@ -351,7 +387,8 @@ function mDeckHTML() {
   }
   if (deck.length && tcgData) {
     const dv = deckValue(), bd = deckBreakdown();
-    h += `<div class="m-value">Market value ${money(dv.total)}<span class="meta"> · ours ${money(bd.own)} · in the mail ${money(bd.mail)} · to buy ≈ ${money(bd.buy)}</span></div>`;
+    h += `<div class="m-value">Market value ${money(dv.total)}<span class="meta"> · ours ${money(bd.own)} · in the mail ${money(bd.mail)}` +
+      `${bd.nMiss ? ` · <span class="m-miss">missing ${money(bd.miss)}</span>` : ''} · to buy ≈ ${money(bd.buy)}</span></div>`;
   }
   const tabs = [['deck', 'Deck', deck.reduce((s, d) => s + d.qty, 0)], ['table', 'Table', table.length], ['setAside', 'Set Aside', setAside.size]];
   h += `<div class="m-seg">` + tabs.map(([k, label, n]) =>

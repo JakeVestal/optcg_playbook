@@ -52,7 +52,7 @@ Everything else is a static file that the nightly job refreshes.
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
 | `saved_states/default.json` | The filters every deck opens with (page settings only, no cards). Never written by the page or the Worker; edit it in the repo. |
 | `saved_states/collection.json` | The shared household collection: owned cards per version (manual changes). Written only by "Save changes". |
-| `saved_states/receiving.json` | Imported TCGplayer orders: purchase lines (in the mail / arrived / removed) and imported order keys. Written only by "Save changes". |
+| `saved_states/receiving.json` | Imported TCGplayer orders: purchase lines (in the mail / arrived / missing / removed) and imported order keys. Written only by "Save changes". |
 | `tools/` (**git-ignored, local only**) | `tcgplayer-import.js` (the "OPTCG import" bookmarklet) and `build_bookmarklet.py` (it copies the bookmark to the clipboard). These are never committed or served; see §9. |
 | `saved_states/<name>.json` | Saved decks: Deck, Table and Set Aside (no filters), written through the Worker by "Save changes" (each file is its own commit to `main`). |
 | `scripts/scraper_status.py` | Shared health reporting for every scraper (`report()`, `ScraperBroken`). It writes `data/scraper-status.json` plus GitHub `::error` annotations and the run summary. |
@@ -213,13 +213,21 @@ Everything else is a static file that the nightly job refreshes.
       +Own and −. A missing pid means "version not specified". qty can be negative, e.g. a
       purchased card that was traded away. Plus `version`, `updatedAt`.
     - `saved_states/receiving.json` (version 1):
-      `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt}]`,
-      imported TCGplayer order lines with the **real price paid** (`changedAt` = when `arrived` last
-      changed), and `orders: [orderKey]`, imported orders, each a one-way hash of the order number.
-      Plus `version`, `updatedAt`.
+      `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt,
+      missingAt?, from?, note?}]`, imported TCGplayer order lines with the **real price paid**
+      (`changedAt` = when the line's status last changed), and `orders: [orderKey]`, imported orders,
+      each a one-way hash of the order number. Plus `version`, `updatedAt`.
+      - `missingAt` = the day those copies were logged as **Missing** (the order came short). It
+        stays after they turn up (`arrived`) or are refunded (`removed`), as the record.
+      - `from` = the line this one was split off when only some copies came (`<key>-m`).
+      - `note` = a short follow-up note (plain text, ≤ 200 characters, public like the rest).
+      - The optional fields are written only when set, so other lines don't change.
   - **Derived values:**
     - cards in the house = arrived purchases + manual changes (never below 0);
-    - **In the mail** = purchases that are neither arrived nor removed.
+    - **In the mail** = purchases that are neither arrived, removed nor missing;
+    - **Missing** (`missingLines()`) = `missingAt` set, neither arrived nor removed. Not in the
+      collection, but counted as **still coming** for the shopping list and the deck's value split
+      (`stillComing()`), so it isn't bought twice, until it's marked Refunded.
   - **Single source of truth:** the collection is **not** part of any deck file. The names
     `default`, `collection` and `receiving` are reserved (`isReservedName()`).
   - **Loading:** at page load, with every other saved file, straight from GitHub through the
@@ -258,6 +266,20 @@ Everything else is a static file that the nightly job refreshes.
 - **In the mail panel:** purchases grouped by order, each showing its date and estimated delivery.
   "Arrived" moves one line into the collection, "All arrived" moves a whole order, and × removes a
   cancelled or refunded line.
+- **An order came short: "Some missing…"** on every order opens the check-in pop-up
+  (`openCheckIn()`, `#checkin-modal`): one row per line with − / + for how many arrived (all by
+  default; All arrived / None arrived buttons), a running "18 of 21 arrived · 3 missing", and an
+  optional note. Done (`applyCheckIn()`): a line that fully came is Arrived; a line where none came
+  gets `missingAt` (today); a line where some came is **split**: the original keeps the copies that
+  came (Arrived) and a new line `<key>-m` with `from` takes the rest (Missing). Nothing is saved
+  until Save changes, and the Change Log shows "Checked in: 1 of 2x … arrived, 1 missing" /
+  "Missing: …" lines that undo like the others (`restorePurchase()` also drops unsaved split-offs).
+- **Missing** (red box on top of the In the mail panel, count in its title): the open follow-ups
+  by order with the date logged and the note. Per line: **Arrived** (it turned up: "Arrived after
+  all") and **Refunded** (`refundMissing()`, asks first: off the list, back on the shopping list).
+  Per order: **Check in…** (some turned up: the same pop-up, starting at 0) and **Note**
+  (`editMissingNote()`). "All arrived" never touches Missing lines. **Missing history** (folded)
+  keeps every resolved one: card, order, date logged, arrived or refunded and when, note.
 - **Import TCGplayer orders:**
   - **The bookmarklet** (`tools/tcgplayer-import.js`, **local only**): it's installed by hand with
     `python3 tools/build_bookmarklet.py`, and the site does not offer it. That script copies the
@@ -519,7 +541,9 @@ bookmarklet**. Every rule below protects that path.
   so the three add up to the total):
   - **Owned (from collection):** allocated copies.
   - **In the mail:** this deck's cards on their way, capped at what the deck still needs.
-  - **Still to buy ≈** value − owned − in the mail: roughly what the shopping list would cost.
+  - **Missing (following up):** only when some are logged as missing from an order.
+  - **Still to buy ≈** value − owned − in the mail − missing: roughly what the shopping list would
+    cost.
 - **Collection table** (hand-built, no library): the columns are image, Qty, MktVal (one card),
   Card Name (the version), Card Number, Color, MktVal_tot (MktVal × Qty), and an unlabeled column
   of + / − / ↩ buttons.
@@ -667,7 +691,8 @@ page loaded it, in which case the first save wins.
     Table +/−, Set Aside +/−, and upgrade lines.
   - **Collection** (`collectionChanges()`): owned +/− per card and version.
   - **Receiving** (`receivingChanges()`): one "Imported from TCGplayer" line per order, Arrived,
-    Back to In the mail, Removed.
+    Back to In the mail, Removed, and for orders that came short: Checked in (some copies missing),
+    Missing, Arrived after all, Refunded (was missing), and one note line per order.
 
   Filters, search and sort are never saved, so they never appear. On phones the columns stack.
   `renderChanges()` runs through `scheduleChanges()`.
@@ -766,9 +791,13 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
     row opens it: each version we own with its picture, price and − / + (`mOwnStep()`), what's in
     the mail and which decks use it, **+ Add a copy** (`ownCard()`: the version picker when there
     are several) and All arts.
-  - **Receiving** `#/receiving`: In the mail by order, **Arrived** on every line, **All arrived**
-    per order; tapping a line shows its picture, prices and "Cancelled or refunded". **Arrived
-    recently** (last 10 with a date) has ↩ (that exact line back to In the mail, asks first).
+  - **Receiving** `#/receiving`: **Missing** on top when an order came short (by order, with the
+    note, Arrived per line, Check in… and Add / Edit the note; open a line for Refunded). Then In
+    the mail by order: **Arrived** on every line, **All arrived** and **Some missing…** (the
+    check-in pop-up, §5) per order; tapping a line shows its picture, prices and "Cancelled or
+    refunded". **Arrived recently** (last 10 with a date) has ↩ (that exact line back to In the
+    mail, or to Missing if it was missing, asks first). **Missing history** folds open at the end.
+    The home screen's Receiving button shows the missing count.
   - **Deck** `#/deck`: mostly viewing and tweaking. With nothing loaded, "Pick a deck" (Leader
     picture, Leader, count; no "new deck": decks are built on the desktop site). Then the deck's
     Leader, count, legality (warnings fold open), value split, and Deck / Table / Set Aside tabs.

@@ -28,7 +28,7 @@
   if (v === 'mobile' || (v !== 'desktop' && phone)) document.documentElement.classList.add('m-on');
 })();
 </script>
-<link rel="stylesheet" href="mobile.css?v=1">
+<link rel="stylesheet" href="mobile.css?v=2">
 <style>
 :root {
   --bg: #0b1220;
@@ -264,6 +264,27 @@ button.secondary { background: #2a3650; }
 .mail-order { border-bottom: 1px solid var(--border); padding: 4px 0 6px; }
 .mail-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.78em; color: var(--muted); margin: 2px 0; }
 .mail-head button { padding: 1px 8px; font-size: 0.95em; border-radius: 8px; }
+.mail-btns { display: inline-flex; gap: 4px; flex-shrink: 0; }
+/* Missing: cards an order came without (follow up), the check-in pop-up, and the history */
+.miss-chip { font-size: 0.72em; font-weight: 700; color: #f85149; border: 1px solid #f85149; border-radius: 10px; padding: 0 7px; }
+.miss-chip:empty { display: none; }
+.missing-box { border: 1px solid rgba(248, 81, 73, 0.5); background: rgba(248, 81, 73, 0.06); border-radius: 8px; padding: 6px 8px; margin: 0 0 10px; }
+.missing-title { font-size: 0.82em; font-weight: 700; color: #f85149; }
+.missing-box .mail-order:last-child { border-bottom: 0; }
+.miss-note { font-size: 0.76em; color: var(--text); margin: 2px 0 4px; }
+.missing-hist { margin-top: 8px; font-size: 0.75em; color: var(--muted); }
+.missing-hist summary { cursor: pointer; }
+.hist-row { padding: 3px 0; border-bottom: 1px solid var(--border); }
+.mv-line .mv-miss { color: #f85149; }
+.ci-quick { display: flex; gap: 6px; margin: 4px 0 6px; }
+.ci-quick button { padding: 3px 10px; font-size: 0.78em; }
+.ci-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.88em; }
+.ci-img { width: 40px; height: 56px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: #0b1220; cursor: zoom-in; }
+.ci-name { flex: 1; min-width: 0; }
+.ci-row .counter { margin: 0; flex-shrink: 0; }
+.ci-miss { color: #f85149; font-weight: 600; }
+.ci-note { display: block; margin-top: 10px; font-size: 0.8em; color: var(--muted); }
+.ci-note input { display: block; width: 100%; margin-top: 4px; min-width: 0; }
 .imp-steps { font-size: 0.85em; line-height: 1.6; padding-left: 20px; }
 .imp-steps button { padding: 1px 8px; font-size: 0.9em; }
 .imp-order { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 0.85em; }
@@ -565,7 +586,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <li><button class="active" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors.">Load Deck</button> <strong>Edit a saved deck:</strong> load it, then change its Deck, Table or Set Aside.</li>
       <li><strong>Start a new deck:</strong> add cards to the Deck, the Table or Set Aside (+Deck, +Table and × on any card).</li>
       <li><strong>Update the collection:</strong> +Own on a card, or + / − in the Collection box.</li>
-      <li><strong>Update receiving:</strong> refresh In the mail by importing your TCGplayer orders (the OPTCG import bookmark), or click Arrived when cards come in.</li>
+      <li><strong>Update receiving:</strong> refresh In the mail by importing your TCGplayer orders (the OPTCG import bookmark), or click Arrived when cards come in (Some missing… when an order came short).</li>
     </ul>
     <div class="meta">Every change shows up here. Nothing is saved until you click Save changes, and you can undo any change by clicking it.</div>
   </div>
@@ -657,7 +678,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
     <!-- In the mail box -->
     <div class="panel" style="margin-top:12px;" id="mail-panel">
-      <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span></h3>
+      <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span> <span id="miss-count" class="miss-chip"></span></h3>
       <div id="mail-list"></div>
     </div>
 
@@ -720,6 +741,23 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <button onclick="saveChoice('new')" title="Keep the loaded deck as it is on GitHub and save these changes as a new deck (asks for a name)">Save as a new deck</button>
       <button class="secondary" onclick="saveChoice(null)">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- Check in an order: how many of each card arrived; the rest is logged as Missing -->
+<div class="modal" id="checkin-modal" onclick="closeCheckIn()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:640px; width:92%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+      <h3 style="margin:0; color:var(--gold);" id="checkin-title"></h3>
+      <button onclick="closeCheckIn()">Cancel</button>
+    </div>
+    <p class="meta" id="checkin-help" style="margin:0 0 6px;"></p>
+    <div class="ci-quick"><button class="secondary" onclick="checkInAll(true)">All arrived</button><button class="secondary" onclick="checkInAll(false)" title="Nothing came (a lost package)">None arrived</button></div>
+    <div id="checkin-list"></div>
+    <div class="shop-total" id="checkin-sum"></div>
+    <label class="ci-note" id="checkin-note-row">Note for the missing cards (optional, e.g. "messaged the seller Dec 1"; saved with the order in the public repo)
+      <input id="checkin-note" type="text" maxlength="200" autocomplete="off"></label>
+    <div style="display:flex; justify-content:flex-end; margin-top:12px;"><button class="active" id="checkin-done" onclick="applyCheckIn()">Done</button></div>
   </div>
 </div>
 
@@ -1443,7 +1481,8 @@ function renderDeck() {
     ? `<div>Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · standard versions</div>` +
       `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)}</div>` +
       `<div class="mv-sub">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}</div>` +
-      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail, all at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
+      (bd.nMiss ? `<div class="mv-sub mv-miss" title="Logged as missing from an order: not counted as still to buy until marked Refunded">Missing (following up): ${money(bd.miss)} · ${cnt(bd.nMiss)}</div>` : '') +
+      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, all at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
   updateShopButtons();
 }
 
@@ -1548,18 +1587,50 @@ function collectionChanges() {
 function receivingChanges() {
   const base = sharedFiles.receiving.state, out = [];
   const bp = new Map(cleanPurchases(base.purchases).map(p => [p.key, p]));
+  const cur = cleanPurchases(purchases);
   const imported = new Map();   // order -> its new lines
-  cleanPurchases(purchases).forEach(p => {
+  const splits = new Map();     // saved line -> new lines split off it (only some copies came)
+  cur.forEach(p => {
+    if (bp.has(p.key)) return;
+    if (p.from && bp.has(p.from)) { if (!splits.has(p.from)) splits.set(p.from, []); splits.get(p.from).push(p); return; }
+    const k = groupOf(p); if (!imported.has(k)) imported.set(k, []); imported.get(k).push(p);
+  });
+  const sum = (ls, f) => ls.filter(f).reduce((s, x) => s + x.qty, 0);
+  const isMissing = x => x.missingAt && !x.arrived && !x.removed;
+  const notes = new Map();      // order -> keys of saved lines whose note changed (nothing else)
+  cur.forEach(p => {
     const o = bp.get(p.key);
-    if (!o) { const k = p.order || p.key; if (!imported.has(k)) imported.set(k, []); imported.get(k).push(p); return; }
-    const undo = () => restorePurchase(p.key), tip = 'puts this order line back the way it is saved';
-    if (p.arrived && !o.arrived) out.push({ cls: 'add', text: `Arrived: ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
-    if (!p.arrived && o.arrived) out.push({ cls: 'del', text: `Back to In the mail: ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
-    if (p.removed && !o.removed) out.push({ cls: 'del', text: `Removed (cancelled/refunded): ${p.qty}x ${nameOf(p.id, p.pid)}`, undo, tip });
+    if (!o) return;
+    const name = nameOf(p.id, p.pid), undo = () => restorePurchase(p.key), tip = 'puts this order line back the way it is saved';
+    const parts = [p, ...(splits.get(p.key) || [])];
+    const before = out.length;
+    if (parts.length > 1 || p.qty !== o.qty) {   // checked in with some copies missing
+      const total = parts.reduce((s, x) => s + x.qty, 0), got = sum(parts, x => x.arrived && !x.removed);
+      const miss = sum(parts, isMissing), ref = sum(parts, x => x.removed);
+      out.push({ cls: miss ? 'del' : 'add', text: `Checked in: ${got} of ${total}x ${name} arrived` +
+        `${miss ? `, ${miss} missing` : ''}${ref ? `, ${ref} refunded` : ''}`, undo, tip });
+      return;
+    }
+    const wasMissing = isMissing(o);
+    if (p.arrived && !o.arrived) out.push({ cls: 'add', text: `${wasMissing ? 'Arrived after all' : 'Arrived'}: ${p.qty}x ${name}`, undo, tip });
+    if (!p.arrived && o.arrived) out.push({ cls: 'del', text: `Back to ${p.missingAt ? 'Missing' : 'In the mail'}: ${p.qty}x ${name}`, undo, tip });
+    if (p.removed && !o.removed) out.push({ cls: 'del', text: `${wasMissing ? 'Refunded (was missing)' : 'Removed (cancelled/refunded)'}: ${p.qty}x ${name}`, undo, tip });
+    if (isMissing(p) && !wasMissing) out.push({ cls: 'del', text: `Missing: ${p.qty}x ${name} (order of ${fmtDate(p.date) || 'unknown date'})`, undo, tip });
+    if (out.length === before && (p.note || '') !== (o.note || '')) {
+      if (!notes.has(groupOf(p))) notes.set(groupOf(p), []);
+      notes.get(groupOf(p)).push(p.key);
+    }
+  });
+  notes.forEach((keys, order) => {
+    const p = cur.find(x => x.key === keys[0]);
+    out.push({ cls: '', text: p.note ? `Note on the missing cards (order of ${fmtDate(p.date) || 'unknown date'}): "${p.note}"`
+      : `Note removed from the missing cards (order of ${fmtDate(p.date) || 'unknown date'})`,
+      undo: () => keys.forEach(restoreNote), tip: 'puts the saved note back' });
   });
   imported.forEach((ls, order) => {
-    const n = ls.reduce((s, p) => s + p.qty, 0);
-    out.unshift({ cls: 'add', text: `Imported from TCGplayer: ${n} card${n > 1 ? 's' : ''}, order of ${fmtDate(ls[0].date) || 'unknown date'} (in the mail)`,
+    const n = ls.reduce((s, p) => s + p.qty, 0), got = sum(ls, x => x.arrived && !x.removed), miss = sum(ls, isMissing);
+    out.unshift({ cls: 'add', text: `Imported from TCGplayer: ${n} card${n > 1 ? 's' : ''}, order of ${fmtDate(ls[0].date) || 'unknown date'} ` +
+      (got || miss ? `(${got} arrived${miss ? `, ${miss} missing` : ''})` : '(in the mail)'),
       undo: () => undoImport(order), tip: 'takes this order back out (the import bookmark will offer it again)' });
   });
   // imported orders with nothing we could add (no One Piece singles): remembered so they aren't offered again
@@ -1592,10 +1663,19 @@ function restoreOwned(k) {
   if (B[k]) M[k] = B[k]; else delete M[k];
   owned = fromKeyMap(M);
 }
+// An order line back exactly as saved (status, copies, missing record, note); lines split off it that
+// aren't saved yet go away.
 function restorePurchase(key) {
+  const savedList = cleanPurchases(sharedFiles.receiving.state.purchases);
+  const saved = savedList.find(p => p.key === key), savedKeys = new Set(savedList.map(p => p.key));
+  if (!saved) return;
+  purchases = purchases.filter(p => p.from !== key || savedKeys.has(p.key)).map(p => (p.key === key ? deepCopy(saved) : p));
+}
+function restoreNote(key) {
   const saved = cleanPurchases(sharedFiles.receiving.state.purchases).find(p => p.key === key);
   const p = purchases.find(x => x.key === key);
-  if (p && saved) { p.arrived = saved.arrived; p.removed = saved.removed; p.changedAt = saved.changedAt; }
+  if (!p || !saved) return;
+  if (saved.note) p.note = saved.note; else delete p.note;
 }
 function undoImport(order) {
   const savedKeys = new Set(cleanPurchases(sharedFiles.receiving.state.purchases).map(p => p.key));
@@ -1732,15 +1812,19 @@ function collectionValue() {
 function deckBreakdown() {
   const mail = {}, usedMail = {};
   inTheMail().forEach(p => { const b = baseId(p.id); mail[b] = (mail[b] || 0) + p.qty; });
-  const r = { own: 0, mail: 0, buy: 0, nOwn: 0, nMail: 0, nBuy: 0 };
+  const miss = {}, usedMiss = {};   // logged as missing: counted as coming until refunded
+  missingLines().forEach(p => { const b = baseId(p.id); miss[b] = (miss[b] || 0) + p.qty; });
+  const r = { own: 0, mail: 0, miss: 0, buy: 0, nOwn: 0, nMail: 0, nMiss: 0, nBuy: 0 };
   deck.forEach(d => {
     const b = baseId(d.id), price = stdPrice(b) || 0;
     const owned = Math.min(sumAlloc(d), d.qty);
     const inMail = Math.min(d.qty - owned, Math.max(0, (mail[b] || 0) - (usedMail[b] || 0)));
     usedMail[b] = (usedMail[b] || 0) + inMail;
-    const toBuy = d.qty - owned - inMail;
-    r.nOwn += owned; r.nMail += inMail; r.nBuy += toBuy;
-    r.own += owned * price; r.mail += inMail * price; r.buy += toBuy * price;
+    const missing = Math.min(d.qty - owned - inMail, Math.max(0, (miss[b] || 0) - (usedMiss[b] || 0)));
+    usedMiss[b] = (usedMiss[b] || 0) + missing;
+    const toBuy = d.qty - owned - inMail - missing;
+    r.nOwn += owned; r.nMail += inMail; r.nMiss += missing; r.nBuy += toBuy;
+    r.own += owned * price; r.mail += inMail * price; r.miss += missing * price; r.buy += toBuy * price;
   });
   return r;
 }
@@ -1774,10 +1858,10 @@ function shoppingNeeds(includeTable) {
     const max = isLeader(cardById(d.id)) ? 1 : 4;
     want[b] = Math.max(want[b] || 0, max);
   });
-  // cards already owned or in the mail don't need buying again
-  const counts = listCounts();
+  // cards already owned, in the mail or logged as missing (until refunded) don't need buying again
+  const owned = byCard(ownedMap()), coming = tally(stillComing());
   return Object.entries(want)
-    .map(([b, n]) => ({ id: b, need: n - (counts.owned[b] || 0) - (counts.mail[b] || 0), card: cardById(b) || (window.cardVariants?.[b] || [])[0] }))
+    .map(([b, n]) => ({ id: b, need: n - (owned[b] || 0) - (coming[b] || 0), card: cardById(b) || (window.cardVariants?.[b] || [])[0] }))
     .filter(x => x.need > 0)
     .sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -1791,7 +1875,7 @@ function shoppingUpgrades() {
     const num = baseId(d.id);
     const card = cardById(mainIdByBase[num]) || (window.cardVariants?.[num] || [])[0];
     const want = Math.min(4, inDeck[num] || (isLeader(card) ? 1 : 4));
-    const have = (ownedByVersion(num)[d.pid] || 0) + (mailByVersion(num)[d.pid] || 0);
+    const have = (ownedByVersion(num)[d.pid] || 0) + (mailByVersion(num, stillComing())[d.pid] || 0);
     return { id: num, pid: d.pid, need: want - have, card };
   }).filter(u => u.need > 0);
 }
@@ -1903,10 +1987,13 @@ function renderShop(loading) {
   }
   const total = needs.reduce((s, x) => s + x.need, 0) + upgrades.reduce((s, u) => s + u.need, 0);
   const n = needs.length + upgrades.length;
+  const wanted = new Set([...deck, ...table].map(d => baseId(d.id)));
+  const missN = missingLines().filter(p => wanted.has(baseId(p.id))).reduce((s, p) => s + p.qty, 0);
+  const missNote = missN ? ` ${missN} card${missN > 1 ? 's' : ''} logged as missing from an order ${missN > 1 ? 'are' : 'is'} left off until marked Refunded (In the mail box).` : '';
   document.getElementById('shop-summary').textContent = n
     ? `${total} cards to buy across ${n} lines` + (upgrades.length ? `, including ${upgrades.length} alt-art upgrade${upgrades.length > 1 ? 's' : ''} from the Table` : '') + '.' +
-      (promos.length ? ` Promo cards left out: ${promos.map(p => p.id).join(', ')}.` : '')
-    : (promos.length ? `Only promo cards are missing (${promos.map(p => p.id).join(', ')}); those are left out of Mass Entry.` : 'You already own everything on this list.');
+      (promos.length ? ` Promo cards left out: ${promos.map(p => p.id).join(', ')}.` : '') + missNote
+    : (promos.length ? `Only promo cards are missing (${promos.map(p => p.id).join(', ')}); those are left out of Mass Entry.` : 'You already own everything on this list.') + missNote;
 
   // Text block: name format until alt arts are chosen, then {qty}-{productId}
   const lines = [];
@@ -2291,9 +2378,13 @@ function renderLock() {
 //                    that was later traded away.
 //   receiving.json   { version: 1, purchases: [...], orders: [orderKey], updatedAt }   (Receiving)
 //                    purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed,
-//                    changedAt}], imported TCGplayer order lines with the real price paid. Not arrived
-//                    (and not removed) = "In the mail". orders: imported orders (a one-way hash of the
-//                    order number), so the same order is never imported twice.
+//                    changedAt, missingAt?, from?, note?}], imported TCGplayer order lines with the
+//                    real price paid. Not arrived, not removed, not missing = "In the mail".
+//                    missingAt = the day these copies were logged as Missing (an order that came
+//                    short; see "Check in an order"); it stays after they turn up (arrived) or are
+//                    refunded (removed), as the record. from = the line this one was split off
+//                    (only some copies came); note = a short follow-up note. orders: imported orders
+//                    (a one-way hash of the order number), so the same order is never imported twice.
 //   <deck>.json      { deck: [{id, qty, alloc?}], table: [{id, qty, pid?}], setAside: [id] }
 //                    (Card Organization; see "Deck allocations" for alloc)
 // Cards in the house, per card + version = manual changes + arrived purchases.
@@ -2331,10 +2422,13 @@ function fromKeyMap(m) {
 }
 const cleanManual = list => fromKeyMap(keyMap(list));
 
+const PURCHASE_KEY = /^[0-9a-z:_-]{1,100}$/i;
+// a follow-up note on missing cards: one line of plain text (always shown through esc())
+const cleanNote = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
 function cleanPurchases(list) {
   const out = new Map();
   (Array.isArray(list) ? list : []).forEach(p => {
-    if (!p || typeof p.key !== 'string' || !/^[0-9a-z:_-]{1,80}$/i.test(p.key)) return;
+    if (!p || typeof p.key !== 'string' || !PURCHASE_KEY.test(p.key)) return;
     const id = String(p.id || ''), qty = Math.floor(Number(p.qty)), pid = Number(p.pid);
     if (!VALID_ID.test(id) || !(qty > 0) || !(pid > 0)) return;
     const price = p.price == null || p.price === '' ? NaN : Number(p.price);
@@ -2344,7 +2438,10 @@ function cleanPurchases(list) {
       id, pid, qty, price: Number.isFinite(price) ? price : null,
       arrived: !!p.arrived, removed: !!p.removed,
       // when "arrived" last changed (Arrived / back to the mail); the later change wins in a merge
-      changedAt: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(p.changedAt || '') ? p.changedAt : ''
+      changedAt: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(p.changedAt || '') ? p.changedAt : '',
+      ...(ISO_DATE.test(p.missingAt || '') ? { missingAt: p.missingAt } : {}),
+      ...(typeof p.from === 'string' && PURCHASE_KEY.test(p.from) ? { from: p.from } : {}),
+      ...(cleanNote(p.note) ? { note: cleanNote(p.note) } : {})
     });
   });
   return [...out.values()].sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
@@ -2364,7 +2461,14 @@ function ownedMap() {
   Object.keys(m).forEach(k => { if (m[k] <= 0) delete m[k]; });
   return m;
 }
-const inTheMail = () => purchases.filter(p => !p.arrived && !p.removed);
+const inTheMail = () => purchases.filter(p => !p.arrived && !p.removed && !p.missingAt);
+// Missing: logged as missing from an order that came short, not resolved yet (neither turned up nor
+// refunded). Not in the collection; still counted as coming for the shopping list (so it isn't bought
+// twice) until it's marked Refunded.
+const missingLines = () => purchases.filter(p => p.missingAt && !p.arrived && !p.removed);
+const missingHistory = () => purchases.filter(p => p.missingAt && (p.arrived || p.removed))
+  .sort((a, b) => (b.changedAt || '').localeCompare(a.changedAt || '') || a.key.localeCompare(b.key));
+const groupOf = p => p.order || p.key;   // the order a purchase line belongs to
 function byCard(m) {
   const out = {};
   Object.entries(m).forEach(([k, q]) => { const b = baseId(splitKey(k).id); out[b] = (out[b] || 0) + q; });
@@ -2379,11 +2483,12 @@ function ownedByVersion(num) {
   });
   return out;
 }
-function mailByVersion(num) {
+function mailByVersion(num, lines = inTheMail()) {
   const out = {};
-  inTheMail().forEach(p => { if (baseId(p.id) === num) out[p.pid] = (out[p.pid] || 0) + p.qty; });
+  lines.forEach(p => { if (baseId(p.id) === num) out[p.pid] = (out[p.pid] || 0) + p.qty; });
   return out;
 }
+const stillComing = () => [...inTheMail(), ...missingLines()];   // in the mail + missing (not refunded yet)
 
 function adjustOwned(id, pid, delta) {
   const m = keyMap(owned);
@@ -2430,7 +2535,7 @@ function markArrived(key) {
 function markOrderArrived(order) {
   const ids = [];
   const now = new Date().toISOString();
-  purchases.forEach(p => { if (p.order === order && !p.removed && !p.arrived) { p.arrived = true; p.changedAt = now; ids.push(p.id); } });
+  purchases.forEach(p => { if (p.order === order && !p.removed && !p.arrived && !p.missingAt) { p.arrived = true; p.changedAt = now; ids.push(p.id); } });
   collectionChanged(ids);
 }
 // ↩ on a Collection entry: "this hasn't actually arrived". Moves the most recently arrived purchase
@@ -2441,7 +2546,7 @@ function moveBackToMail(key) {
     .sort((a, b) => (b.changedAt || '').localeCompare(a.changedAt || '') || b.date.localeCompare(a.date));
   if (!lines.length) return;
   const p = lines[0];
-  if (!confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} (ordered ${fmtDate(p.date) || 'earlier'}) back to In the mail?`)) return;
+  if (!confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} (ordered ${fmtDate(p.date) || 'earlier'}) back to ${p.missingAt ? 'Missing' : 'In the mail'}?`)) return;
   p.arrived = false;
   p.changedAt = new Date().toISOString();
   collectionChanged([p.id]);
@@ -2452,6 +2557,100 @@ function removePurchase(key) {
   p.removed = true;
   collectionChanged([p.id]);
 }
+// Refunded (or not coming) on a Missing line: it leaves the Missing list; the record stays.
+function refundMissing(key) {
+  const p = purchases.find(x => x.key === key);
+  if (!p || !confirm(`Mark ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} as refunded (not coming)?\n\n` +
+    'It leaves the Missing list and stays in the missing history. The shopping list counts it as needed again.')) return;
+  p.removed = true;
+  p.changedAt = new Date().toISOString();
+  collectionChanged([p.id]);
+}
+function editMissingNote(group) {
+  const ls = missingLines().filter(p => groupOf(p) === group);
+  if (!ls.length) return;
+  const v = prompt('Note for the missing cards from this order (for example "messaged the seller Dec 1"). It is saved with the order in the public repo:',
+    (ls.find(p => p.note) || {}).note || '');
+  if (v == null) return;
+  const note = cleanNote(v);
+  ls.forEach(p => { if (note) p.note = note; else delete p.note; });
+  collectionChanged([]);
+}
+
+// ---------- Check in an order ("Some missing…"): set how many of each card actually arrived. Lines
+// that fully came are marked Arrived; anything short is logged as Missing (missingAt = today), to
+// follow up with the seller. A line where only some copies came is split in two: the copies that came
+// (Arrived) and the rest (Missing, from = the original line). On Missing lines ("Check in…" there) it
+// checks in copies that turned up later; the rest stay missing. Nothing is saved until Save changes.
+let checkIn = null;   // { group, which: 'mail' | 'missing', got: { purchase key: copies that arrived } }
+function checkInLines() {
+  if (!checkIn) return [];
+  return (checkIn.which === 'missing' ? missingLines() : inTheMail()).filter(p => groupOf(p) === checkIn.group);
+}
+function openCheckIn(group, which = 'mail') {
+  checkIn = { group, which, got: {} };
+  const ls = checkInLines();
+  if (!ls.length) { checkIn = null; return; }
+  ls.forEach(p => { checkIn.got[p.key] = which === 'missing' ? 0 : p.qty; });
+  document.getElementById('checkin-note').value = which === 'missing' ? (ls.find(p => p.note) || {}).note || '' : '';
+  renderCheckIn();
+  document.getElementById('checkin-modal').classList.add('open');
+}
+function closeCheckIn() { checkIn = null; document.getElementById('checkin-modal').classList.remove('open'); }
+function checkInAdj(key, delta) {
+  const p = checkInLines().find(x => x.key === key);
+  if (!p) return;
+  checkIn.got[key] = Math.max(0, Math.min(p.qty, (checkIn.got[key] || 0) + delta));
+  renderCheckIn();
+}
+function checkInAll(on) { checkInLines().forEach(p => { checkIn.got[p.key] = on ? p.qty : 0; }); renderCheckIn(); }
+function renderCheckIn() {
+  const ls = checkInLines(), late = checkIn.which === 'missing', first = ls[0] || {};
+  const total = ls.reduce((s, p) => s + p.qty, 0), got = ls.reduce((s, p) => s + checkIn.got[p.key], 0), short = total - got;
+  document.getElementById('checkin-title').textContent = `${late ? 'Missing from' : 'Check in'} the order of ${fmtDate(first.date) || 'unknown date'}`;
+  document.getElementById('checkin-help').textContent = late
+    ? 'Set how many of each turned up after all. They go to the collection; the rest stay Missing.'
+    : 'Set how many of each card arrived. They go to the collection; anything short is logged as Missing, to follow up with the seller.';
+  document.getElementById('checkin-list').innerHTML = ls.map(p => {
+    const n = checkIn.got[p.key], miss = p.qty - n;
+    return `<div class="ci-row"><img class="ci-img" src="${tcgImg(p.pid)}" alt="" loading="lazy" onclick="openModal('${tcgImg(p.pid, true)}')">` +
+      `<div class="ci-name">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))}` +
+      `<div class="meta">${miss ? `<span class="ci-miss">${miss} missing</span>` : 'all here'}${p.price != null ? ` · paid ${money(p.price)} each` : ''}</div></div>` +
+      `<div class="counter"><button onclick="checkInAdj('${esc(p.key)}', -1)" ${n <= 0 ? 'disabled' : ''} title="One fewer arrived">−</button><span>${n}</span>` +
+      `<button onclick="checkInAdj('${esc(p.key)}', 1)" ${n >= p.qty ? 'disabled' : ''} title="One more arrived">+</button></div></div>`;
+  }).join('');
+  document.getElementById('checkin-sum').innerHTML = `${got} of ${total} card${total === 1 ? '' : 's'} arrived` +
+    (short ? ` · <span class="ci-miss">${short} missing</span>` : '');
+  document.getElementById('checkin-note-row').style.display = short ? '' : 'none';
+  document.getElementById('checkin-done').textContent = late ? (got ? `Check in ${got}` : 'Save the note') : short ? `Done: ${short} missing` : 'Done: all arrived';
+}
+function applyCheckIn() {
+  if (!checkIn) return;
+  const now = new Date().toISOString(), today = isoToday(), note = cleanNote(document.getElementById('checkin-note').value);
+  const keys = new Set(purchases.map(p => p.key)), add = [], ids = [];
+  const setNote = p => { if (note) p.note = note; else delete p.note; };
+  checkInLines().forEach(p => {
+    const got = Math.max(0, Math.min(p.qty, checkIn.got[p.key] ?? p.qty));
+    ids.push(p.id);
+    if (got === p.qty) { p.arrived = true; p.changedAt = now; return; }   // all of them came
+    if (!got) {                                                          // none of them came
+      if (!p.missingAt) { p.missingAt = today; p.changedAt = now; }
+      setNote(p);
+      return;
+    }
+    let k = p.key + '-m', i = 2;                                         // some came: split the line
+    while (keys.has(k)) k = p.key + '-m' + i++;
+    keys.add(k);
+    const rest = { ...p, key: k, qty: p.qty - got, arrived: false, removed: false, missingAt: p.missingAt || today, from: p.key, changedAt: now };
+    setNote(rest);
+    add.push(rest);
+    p.qty = got; p.arrived = true; p.changedAt = now;
+  });
+  purchases = cleanPurchases([...purchases, ...add]);
+  closeCheckIn();
+  collectionChanged(ids);
+}
+
 function collectionChanged(ids) {
   scheduleChanges();
   renderOwned();
@@ -2651,16 +2850,18 @@ function renderOwned() {
     : (at ? `<div>Saved · ${esc(new Date(at).toLocaleString())}</div>` : '<div>Not saved yet</div>'));
 }
 
+let missHistOpen = false;
 function renderIncoming() {
   const lines = inTheMail();
   document.getElementById('mail-count').textContent = lines.reduce((s, p) => s + p.qty, 0);
   const groups = new Map();
-  lines.forEach(p => { const g = p.order || p.key; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
-  document.getElementById('mail-list').innerHTML = [...groups.entries()].map(([order, ls]) => {
+  lines.forEach(p => { const g = groupOf(p); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
+  const mailHTML = [...groups.entries()].map(([order, ls]) => {
     const n = ls.reduce((s, p) => s + p.qty, 0);
     const est = ls[0].est ? ` · est. ${esc(fmtDate(ls[0].est))}` : '';
     return `<div class="mail-order"><div class="mail-head"><span>${esc(fmtDate(ls[0].date) || 'Order')}${est} · ${n} card${n > 1 ? 's' : ''}</span>` +
-      (ls.length > 1 ? `<button onclick="markOrderArrived('${esc(order)}')" title="Every card in this order arrived">All arrived</button>` : '') + `</div>` +
+      `<span class="mail-btns">${ls.length > 1 ? `<button onclick="markOrderArrived('${esc(order)}')" title="Every card in this order arrived">All arrived</button>` : ''}` +
+      `<button onclick="openCheckIn('${esc(order)}')" title="The order came short: count what arrived. The rest is logged as Missing, to follow up with the seller.">Some missing…</button></span></div>` +
       ls.map(p => {
         const name = versionName(p.id, p.pid);
         return `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(name)}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
@@ -2668,6 +2869,27 @@ function renderIncoming() {
           `<button onclick="removePurchase('${esc(p.key)}')" title="Cancelled or refunded">×</button></div>`;
       }).join('') + `</div>`;
   }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Nothing in the mail</div>';
+  // Missing: open follow-ups, by order
+  const miss = missingLines(), mg = new Map();
+  miss.forEach(p => { const g = groupOf(p); if (!mg.has(g)) mg.set(g, []); mg.get(g).push(p); });
+  const missN = miss.reduce((s, p) => s + p.qty, 0);
+  document.getElementById('miss-count').textContent = missN ? `${missN} missing` : '';
+  const missHTML = missN ? `<div class="missing-box"><div class="missing-title">Missing <b>${missN}</b> <span class="meta">· follow up with the seller</span></div>` +
+    [...mg.entries()].map(([g, ls]) => {
+      const note = (ls.find(p => p.note) || {}).note;
+      return `<div class="mail-order"><div class="mail-head"><span>Order of ${esc(fmtDate(ls[0].date) || '?')} · missing since ${esc(fmtDate(ls[0].missingAt))}</span>` +
+        `<span class="mail-btns"><button onclick="openCheckIn('${esc(g)}', 'missing')" title="Some of these turned up after all: count them in">Check in…</button>` +
+        `<button onclick="editMissingNote('${esc(g)}')" title="A short follow-up note (saved with the order in the public repo)">Note</button></span></div>` +
+        (note ? `<div class="miss-note">📝 ${esc(note)}</div>` : '') +
+        ls.map(p => `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
+          `<button onclick="markArrived('${esc(p.key)}')" title="It turned up after all: move it to the collection">Arrived</button>` +
+          `<button onclick="refundMissing('${esc(p.key)}')" title="Refunded or not coming: off the Missing list (the record stays), and back on the shopping list">Refunded</button></div>`).join('') + `</div>`;
+    }).join('') + `</div>` : '';
+  const hist = missingHistory();
+  const histHTML = hist.length ? `<details class="missing-hist"${missHistOpen ? ' open' : ''} ontoggle="missHistOpen = this.open"><summary>Missing history (${hist.length})</summary>` +
+    hist.map(p => `<div class="hist-row">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))} · order of ${esc(fmtDate(p.date) || '?')} · missing ${esc(fmtDate(p.missingAt))} → ` +
+      `${p.arrived ? 'arrived' : 'refunded'}${p.changedAt ? ' ' + esc(fmtDate(p.changedAt.slice(0, 10))) : ''}${p.note ? ` · 📝 ${esc(p.note)}` : ''}</div>`).join('') + `</details>` : '';
+  document.getElementById('mail-list').innerHTML = missHTML + mailHTML + histHTML;
   updateShopButtons();
 }
 
@@ -3629,7 +3851,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=1"></script>
+<script src="mobile.js?v=2"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>
