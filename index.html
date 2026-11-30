@@ -1428,7 +1428,8 @@ function renderChanges() {
   const col = collectionLoadError ? [] : collectionChanges(), st = stateChanges();
   const sec = (title, items) => items.length ? `<div class="changes-sec"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>` : '';
   const n = col.length + st.length;
-  document.getElementById('changes-list').innerHTML = sec('Collection', col) + sec(`State "${currentStateName}"`, st);
+  const stateTitle = isDefaultName(currentStateName) ? 'Default state (how the page opens)' : `State "${currentStateName}"`;
+  document.getElementById('changes-list').innerHTML = sec('Collection', col) + sec(stateTitle, st);
   document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
   document.getElementById('save-all-btn').disabled = !n;
   box.classList.toggle('clean', !n);
@@ -1448,19 +1449,23 @@ async function saveAllChanges() {
   const st = stateDirty(), cl = collectionDirty();
   if (!st && !cl) return;
   if (collectionLoadError && cl) { alert("The shared collection didn't load, so it can't be saved. Click Reload in the Collection box first."); return; }
-  if (st && currentStateName.toLowerCase() === 'default' &&
-      !confirm('Save these deck/table changes to the "default" state? That state loads for everyone when the page opens.\n\nTo keep them under another name instead, click Cancel and use Save State.')) return;
+  // the default state: OK changes it, Cancel asks for a new name to save under instead
+  let target = currentStateName;
+  if (st && isDefaultName(target) && !confirmChangeDefault()) target = null;
   const password = getPassword();
   if (!password) return;
+  if (st && !target && !(target = await askSaveName(password, ''))) return;
   const btn = document.getElementById('save-all-btn'), phoneSave = document.getElementById('phone-save');
   btn.disabled = true; btn.textContent = 'Saving…';
   savingAll = true;
   if (phoneSave) { phoneSave.disabled = true; phoneSave.textContent = 'Saving…'; }
   try {
     if (st) {
-      const { res, data } = await workerCall({ action: "save", password, name: currentStateName, state: collectState() });
+      const { res, data } = await workerCall({ action: "save", password, name: target, state: collectState() });
       if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
       if (!res.ok) { alert("Saving the state failed: " + (data.error || res.status)); return; }
+      currentStateName = data.name || target;
+      renderStateName();
       markStateSaved();
       await recordAllocations(password, currentStateName);   // also saves the collection when allocations changed
     }
@@ -3086,20 +3091,38 @@ async function workerCall(body) {
   return { res, data };
 }
 
-async function saveState() {
-  const password = getPassword();
-  if (!password) return;
-  const name = prompt("State name (letters, numbers, _ -):", currentStateName || "default");
-  if (!name) return;
-  if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is reserved for the shared collection. Please pick another name.'); return; }
-
+// The "default" state is special: it's what the page loads for everyone when it opens. It is never
+// suggested as a name, and changing it always asks first (with an explanation).
+const DEFAULT_NAME = 'default';
+const isDefaultName = n => String(n || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() === DEFAULT_NAME;
+function confirmChangeDefault() {
+  return confirm('Change the DEFAULT state?\n\n' +
+    'The default state is how this page looks when anyone opens it, on any device: the filters, ' +
+    'the Deck, the Table and Set Aside all start from it.\n\n' +
+    'OK replaces it with what you have now, for everyone.\n' +
+    'Cancel lets you save this as its own state with a new name instead.');
+}
+// Asks which name to save the state under; null = cancelled. Never pre-fills "default".
+async function askSaveName(password, suggestion) {
+  const name = (prompt("Name for this state (letters, numbers, _ -):", isDefaultName(suggestion) ? '' : suggestion || '') || '').trim();
+  if (!name) return null;
+  if (isReservedName(name)) { alert('"' + COLLECTION_NAME + '" is reserved for the shared collection. Please pick another name.'); return null; }
+  if (isDefaultName(name)) return confirmChangeDefault() ? DEFAULT_NAME : null;
   try {
     const { res, data } = await workerCall({ action: "exists", password, name });
-    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return; }
-    if (res.ok && data.exists && !confirm("A state named '" + name + "' already exists. Overwrite it?")) return;
+    if (res.status === 401) { forgetPassword(); alert("Save failed: bad password"); return null; }
+    if (res.ok && data.exists && !confirm("A state named '" + name + "' already exists. Overwrite it?")) return null;
   } catch (e) {
     // ignore check errors and proceed
   }
+  return name;
+}
+
+async function saveState() {
+  const password = getPassword();
+  if (!password) return;
+  const name = await askSaveName(password, currentStateName);
+  if (!name) return;
 
   try {
     const { res, data } = await workerCall({ action: "save", password, name, state: collectState() });
@@ -3139,7 +3162,7 @@ async function loadState() {
   list.replaceChildren();
   names.forEach(n => {
     const b = document.createElement('button');
-    b.textContent = n + (n === currentStateName ? '  (loaded now)' : '');
+    b.textContent = n + (isDefaultName(n) ? '  (how the page opens)' : '') + (n === currentStateName ? '  (loaded now)' : '');
     b.className = n === currentStateName ? 'active' : '';
     b.addEventListener('click', async () => { const pw = statePassword; closeStatePicker(); await loadNamedState(pw, n); });
     list.appendChild(b);

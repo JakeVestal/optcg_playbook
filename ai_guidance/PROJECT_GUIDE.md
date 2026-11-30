@@ -337,7 +337,12 @@ Everything else is a static file that the nightly job refreshes.
   Deck and Table headers show "State: <name>" (`currentStateName`, the sanitized name the Worker
   stores). Loading or saving `default` clears it. A failed load keeps the current name.
 - **Default state:** on load, the page fetches `saved_states/default.json` from
-  the same origin and applies it before the first render.
+  the same origin and applies it before the first render. It's special: it's how the page opens for
+  everyone, so it's never suggested as a save name, and every save to it asks first through
+  `confirmChangeDefault()`, which explains what it does. `isDefaultName()` matches it the way the
+  Worker sanitizes names, so "Default" or " default " count too and are saved as `default`. (Added
+  after the default was saved over by accident on 2026-11-29; that deck is now
+  `Green-Purple_Robin`.)
 - **Image modal:** click a thumbnail to enlarge it.
 - **Performance:** each official card image is a full-size PNG of about 290 KB. Thumbnails must stay
   `loading="lazy"`, or a page load downloads every card image.
@@ -613,14 +618,17 @@ bookmarklet**. Every rule below protects that path.
 - **`renderChanges()`** runs through `scheduleChanges()`, which is called by `render()`,
   `collectionChanged()` and each panel's render function.
 - **"Save changes"** (`saveAllChanges()`, one remembered password):
-  1. If the state changed, save it under `currentStateName`. If that's `default`, confirm first,
-     because the default state loads for everyone.
+  1. If the state changed, save it under `currentStateName`. If that's `default`,
+     `confirmChangeDefault()` asks first: OK changes the default; Cancel asks for a new name
+     (`askSaveName()`) and saves there instead, and cancelling that saves nothing.
   2. Record its deck allocations (`recordAllocations`), which also saves the collection.
   3. Save the collection if it's still dirty.
 - **Leaving the page** warns when the collection or the state has unsaved changes.
 - **Individual save buttons:** "Save State" (Deck box) and "Save Collection" (Collection box) only
-  appear while their part has unsaved changes. Save State's name prompt suggests the loaded
-  state's name.
+  appear while their part has unsaved changes. Save State's name prompt (`askSaveName()`)
+  suggests the loaded state's name, or nothing when that's `default`.
+- **State names:** letters, numbers, `_` and `-` only. The Worker turns anything else (spaces
+  too) into `_`.
 
 ## 15. Phones and touch screens
 
