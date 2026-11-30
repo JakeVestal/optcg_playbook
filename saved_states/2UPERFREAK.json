@@ -108,6 +108,14 @@
     {
       "id": "OP17-074",
       "qty": 1
+    },
+    {
+      "id": "ST18-005",
+      "qty": 1
+    },
+    {
+      "id": "ST18-004",
+      "qty": 1
     }
   ],
   "activeBlocks": [
@@ -133,5 +141,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": "yamato"
+  "search": "zoro-"
 }
