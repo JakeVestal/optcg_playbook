@@ -78,10 +78,6 @@
     {
       "id": "OP18-031",
       "qty": 2
-    },
-    {
-      "id": "OP08-067",
-      "qty": 4
     }
   ],
   "table": [
@@ -98,31 +94,15 @@
       "qty": 1
     },
     {
-      "id": "EB02-061",
-      "qty": 1
-    },
-    {
       "id": "EB02-036",
       "qty": 1
     },
     {
-      "id": "OP17-074",
-      "qty": 1
-    },
-    {
-      "id": "ST18-005",
-      "qty": 1
-    },
-    {
-      "id": "ST18-004",
-      "qty": 1
-    },
-    {
-      "id": "EB02-035",
-      "qty": 1
-    },
-    {
       "id": "OP16-078",
+      "qty": 1
+    },
+    {
+      "id": "OP08-067",
       "qty": 1
     }
   ],
@@ -138,7 +118,7 @@
     "Purple"
   ],
   "activeCats": [
-    "STAGE"
+    "CHARACTER"
   ],
   "activeTags": [],
   "costFilter": [],
@@ -147,5 +127,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": ""
+  "search": "sanji &"
 }
