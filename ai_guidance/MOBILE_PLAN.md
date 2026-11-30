@@ -1,7 +1,7 @@
-# Mobile site: plan (not started)
+# Mobile site: plan and decisions
 
-Written 2026-11-30 so a later session can pick it up. Status: **waiting on the design decisions at
-the bottom**; nothing is built yet.
+Written 2026-11-30. **Built the same day**: see PROJECT_GUIDE.md §16 for how it works now. This file
+keeps the plan, the decisions behind it, and what was left for later.
 
 ## Goal
 
@@ -102,20 +102,33 @@ missed.
 
 About two sessions.
 
-## Design decisions (to settle before building)
+## Design decisions (answered 2026-11-30)
 
-1. **How a phone gets the mobile site:** automatically on phone-sized screens (with a "Desktop
-   site" link), its own address (e.g. `/m/`), or only through a "Mobile site" link?
-2. **Home screen:** only the three tasks, or also the collection's total value and quick links to
-   Playbooks / Rules / Rotation?
-3. **Collection screen's main list:** only cards we own, or a search over every card showing how
-   many we own (handy for "do we have this?" at a show)?
-4. **Deck screen scope:** full deck building on the phone (search + add, Table, Set Aside), or
-   mostly viewing and tweaking a loaded deck (counts, alt arts, prices, shopping list)?
-5. **Saving on the phone:** a save bar at the bottom whenever something is unsaved (like today),
-   or only from the Changes screen?
-6. **Cards on screen:** big pictures in a grid, or compact rows with a small picture?
-7. **Tablets (iPad):** desktop site or mobile site?
-8. **Two people sorting at once:** build the adjustment-based collection saving above, or keep one
-   person at a time? If built: save after every tap (more commits, nearly live) or every few
-   seconds (fewer commits)? Mobile only, or the desktop Collection box too?
+1. **How a phone gets it:** automatically on phones, with a small, out-of-the-way "Desktop site" link.
+2. **Home:** the three tasks front and center; quieter links to the playbooks and Rules & Regulations.
+3. **Collection:** shows only what we own, with the option to search every card and add one (e.g.
+   bought at a show).
+4. **Deck:** mostly viewing and tweaking a loaded deck.
+5. **Saving:** a save bar at the bottom, unobtrusive and not distracting.
+6. **Cards:** compact rows; tap one to expand it and see its pictures.
+7. **Tablets:** the desktop site, with a link to the mobile site.
+8. **Two people at once:** not on this run (it would mean committing every few seconds); one at a
+   time, first save wins.
+
+Also: we open the site as a **home-screen web app** on iPhone (Safari → Share → Add to Home Screen →
+Open as Web App), so it has to work without an address bar, Back or reload button (§16).
+
+## What changed from the plan
+
+- **No step 0 refactor.** `mobile.js` is a second classic script that uses the main script's
+  globals, so the inline script stayed in `index.html`. Moving it to `app.js` is still a good
+  cleanup someday; it isn't needed for the mobile site.
+- **Coming back to the app** (not in the plan): one cheap check when the app returns to the screen,
+  because a home-screen app stays open for days without a reload button.
+
+## Later, maybe
+
+- **Two people sorting at once** (the adjustment-based saving below), if first save wins gets in the
+  way in practice.
+- **Import on phones** (see "Import on phones").
+- Back button closing an open pop-up on Android.

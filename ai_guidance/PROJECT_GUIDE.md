@@ -32,6 +32,8 @@ Everything else is a static file that the nightly job refreshes.
 | Path | Purpose |
 |---|---|
 | `index.html` | Utility Cards tool (the main page). Loads `data/cards.csv` at runtime. |
+| `mobile.js`, `mobile.css` | The mobile site (§16): phone screens on top of `index.html`'s script. Loaded by `index.html` on every device; active only with `<html class="m-on">`. Bump their `?v=` in `index.html` when you change them. |
+| `manifest.json`, `icons/` | Home-screen web app: name, colors and icons (`apple-touch-icon.png` 180px, 192px, 512px). |
 | `playbooks/{bonney,zoro,brook,franky,karoo}.html` | The five Leader playbooks, one page each. |
 | `rotation.html` | Reference page: official rotation exceptions (cards from rotated-out blocks that are still legal), rendered from `data/block_exceptions.json`. |
 | `status-banner.js` | Loaded by `index.html`, `rotation.html` and `rules.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
@@ -313,10 +315,13 @@ Everything else is a static file that the nightly job refreshes.
   deck, 1 for a Leader), minus copies of that version owned or in the mail. Upgrade copies also
   count toward the deck copies needed. When upgrades are on the list, every line uses product
   codes, with the standard version unless alt arts are picked.
-- **Load Deck** (in the Change Log: on its intro, and in its header while there are changes): a
-  picker of the saved decks plus "New deck (blank)". No password: the
-  deck files are public, and the list comes from the Worker's `versions` call so decks created since
-  the page loaded show up too. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
+- **Load Deck** (in the Change Log: on its intro, and in its header while there are changes; the
+  "Deck: <name>" chips on the Deck and Table boxes open it too): a picker of the saved decks plus
+  "New deck (blank)", each deck with its Leader's picture, the Leader and the card count
+  (`savedDeckList()`, `deckSummary()`). No password: the deck files are public, and the list comes
+  from the Worker's `versions` call so decks created since the page loaded show up too; decks that
+  are new or changed since the page loaded them are read (one `read` call) for their Leader and
+  count. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
   its Deck / Table / Set Aside replace the page's. If the loaded deck has unsaved Card Organization
   changes, it asks first; Collection and Receiving changes are kept. A deck file holds only
   `{deck, table, setAside}`: older keys (filters, search, sortKey, owned) are ignored.
@@ -452,6 +457,10 @@ bookmarklet**. Every rule below protects that path.
    - it commits only the listed data paths;
    - fetched data is only parsed, never executed.
 7. **No secrets live in the repo.** The Worker's secrets live only in Cloudflare.
+8. **The mobile site** (`mobile.js`, §16) follows the same rules: it is served from this site
+   (CSP `'self'`), escapes everything with `esc()`, and puts only validated card ids, product ids,
+   purchase keys and deck names inside `onclick`. The only thing it stores is the Desktop / Mobile
+   choice (`localStorage` key `optcg-view`), a harmless preference.
 
 ## 10. Scraper monitoring (every parser that depends on someone else's page structure)
 
@@ -647,8 +656,8 @@ page loaded it, in which case the first save wins.
     (Load Deck, start a new deck, update the collection, update receiving), with a Load Deck button.
   - **Change log** (anything unsaved): "Unsaved changes (N)" with Load Deck, Undo all, 🔒 Lock and
     Save changes in the header, and the three columns below.
-  - **"✓ Everything is saved"** (class `clean`) for `SAVED_FLASH_MS` (6 s) after a save, then the
-    intro again.
+  - **"✓ Saved: deck "karoo" · Collection"** (class `clean`, `flashSaved(what)`): what was just
+    saved, for `SAVED_FLASH_MS` (6 s), then the intro again.
 
   The three columns are each a **diff between the page and the file** (never a history, never
   stored):
@@ -673,7 +682,7 @@ page loaded it, in which case the first save wins.
     offers it again).
   - **Undo all** (asks first) restores all three columns.
 - **"Save changes"** (`saveAllChanges()`) is the **only** save button on the page (the 🔒 Lock
-  button sits next to it):
+  button sits next to it). **Ctrl+S** (⌘S on a Mac) does the same, unless a pop-up is open:
   - **Card Organization changed, no saved deck loaded:** the button reads **"Save changes and
     create new deck"** and asks for a name (`askNewDeckName()`: not empty, not reserved, not an
     existing deck; spaces become `_`).
@@ -700,7 +709,8 @@ page loaded it, in which case the first save wins.
 
 ## 15. Phones and touch screens
 
-Everything below lives in CSS media queries plus a few small helpers (`mq()`, `touchUI()`), so wider
+Phones get the **mobile site** (§16) automatically. This section is the desktop page on a phone
+(after "Desktop site"), in a narrow window, or on a tablet. Everything below lives in CSS media queries plus a few small helpers (`mq()`, `touchUI()`), so wider
 screens with a mouse keep the desktop layout unchanged.
 
 - **Phones** (`max-width: 700px`):
@@ -732,3 +742,59 @@ screens with a mouse keep the desktop layout unchanged.
   phone viewport, load the page into 390×844 iframes on a wider wrapper page (a test copy with the
   frame-buster off and the data embedded, served from disk).
 
+## 16. Mobile site (phones)
+
+Built 2026-11-30 from `ai_guidance/MOBILE_PLAN.md`. A separate, app-like experience on phones:
+`mobile.js` (screens) and `mobile.css`, running on `index.html`'s main script (same data, Change
+Log, undo, first-change password, Save changes, first save wins). Only the screens are new.
+
+- **Which site** (inline script in `<head>`, before anything paints): phones (the screen's short
+  side is under 600px) get the mobile site, tablets and computers the desktop site. The quiet
+  "Desktop site" link (mobile home) and "Mobile site" link (desktop header, shown on touch screens
+  and narrow windows) switch without reloading (`switchSite()`) and remember the choice on that
+  device (`localStorage` `optcg-view`). `?view=mobile` / `?view=desktop` forces one. Mobile =
+  `<html class="m-on">`: the desktop layout is hidden (`body > *` except `#m-app`, the pop-ups and
+  the scraper banner) but keeps rendering, so switching shows it up to date. The value graph (and
+  Plotly) waits until the desktop site is shown (`valuePlotPending`).
+- **Screens** (URL hash, so the phone's Back button works; ‹ in the top bar goes back):
+  - **Home** `#/`: three big buttons (Collection, Receiving, Deck) with a count each; quieter links
+    to the playbooks (read from the desktop header), Rules & Regulations and Rotation (they open in
+    their own window, so the app keeps its place); "Refresh" and "Desktop site" at the bottom.
+  - **Collection** `#/collection`: "Our cards" = one compact row per card number (copies, number,
+    color, versions, value of our copies), search (name, number, color) and a sort menu. "Add a
+    card" = search every card (2+ letters, first 50 matches) to add one bought at a show. Tapping a
+    row opens it: each version we own with its picture, price and − / + (`mOwnStep()`), what's in
+    the mail and which decks use it, **+ Add a copy** (`ownCard()`: the version picker when there
+    are several) and All arts.
+  - **Receiving** `#/receiving`: In the mail by order, **Arrived** on every line, **All arrived**
+    per order; tapping a line shows its picture, prices and "Cancelled or refunded". **Arrived
+    recently** (last 10 with a date) has ↩ (that exact line back to In the mail, asks first).
+  - **Deck** `#/deck`: mostly viewing and tweaking. With nothing loaded, "Pick a deck" (Leader
+    picture, Leader, count; no "new deck": decks are built on the desktop site). Then the deck's
+    Leader, count, legality (warnings fold open), value split, and Deck / Table / Set Aside tabs.
+    Tapping a card: its picture, collection / mail counts, − / + copies, Use ours, Move to Table,
+    Set aside, Alt arts. Below: shopping lists, Alt arts in the deck, Copy for OPTCGSim.
+  - **Changes** `#/changes`: the Change Log's three sections stacked; tap a line to undo it; Undo
+    all; 🔒 Lock while a password is remembered.
+- **Save bar**: thin, at the bottom, only while something is unsaved ("N unsaved changes ›" opens
+  Changes, and a small Save), then "✓ Saved: …" for a few seconds.
+- **Rendering**: `mobileRender()` re-renders the current screen at the end of every
+  `renderChanges()` (and from `setSaving()`). Controls that must keep focus (search, sort) live in
+  `#m-head` and are built once per screen; the list in `#m-body` is rebuilt. Opened rows are kept in
+  `mOpen`. Pop-ups are the desktop ones (they fill the screen on phones).
+- **Home-screen web app** (Safari: Share → Add to Home Screen → Open as Web App; how we use it):
+  `manifest.json`, the `apple-mobile-web-app-*` metas, `icons/`, `viewport-fit=cover` with a
+  see-through status bar. The top bar, save bar, page and pop-ups pad for the status bar and home
+  indicator with `env(safe-area-inset-*)`. There's no address bar, Back or reload button, so: ‹
+  goes back, other pages open in their own window, and **coming back to the app** after a minute
+  or more asks GitHub (one `versions` call, `mCheckForUpdates()`) whether anything was saved
+  elsewhere. With nothing unsaved the latest loads at once (the loaded deck too) with "↻ Updated:
+  …" in the bar; with unsaved changes they're kept and a note names the files that changed (saving
+  them would be refused) with "Discard my changes and load the latest". "Refresh" on the home screen
+  loads the latest on demand.
+- **Not on phones:** importing TCGplayer orders (desktop only), starting a deck from scratch, and
+  the filters / card list. Two people sorting at the same time still means first save wins per file
+  (see MOBILE_PLAN.md for the adjustment-based idea, not built).
+- **Testing:** the Node page harness with `mobile.js` appended (routing, screens, saving, coming
+  back to the app with two pages), and 390×844 screenshots through the iframe wrapper (§15) with
+  `?view=mobile`.

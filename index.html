@@ -2,11 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- Security policy: scripts only from this site; data can only be sent to this site and our
      Worker; images only from the hosts below. If you add a new image host or API, list it here. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://optcg-api.arjunbansal-ai.workers.dev https://en.onepiece-cardgame.com https://tcgplayer-cdn.tcgplayer.com; connect-src 'self' https://optcg-state.46jwnf9v56.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>OPTCG Utility Cards</title>
+<meta name="theme-color" content="#0b1220">
+<!-- Home-screen web app (Safari: Share > Add to Home Screen > Open as Web App): its name and icon,
+     full screen under a see-through status bar (the CSS pads for it with env(safe-area-inset-*)). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OPTCG">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<script>
+// Which site: phones (the screen's short side is under 600px) get the mobile site (mobile.js),
+// tablets and computers the desktop site. The "Mobile site" / "Desktop site" links remember a choice
+// on this device (a harmless preference in localStorage, never data or the password);
+// ?view=mobile or ?view=desktop in the address forces one. Decided here so nothing flashes.
+(function () {
+  var v = '';
+  try { v = new URLSearchParams(location.search).get('view') || localStorage.getItem('optcg-view') || ''; } catch (e) { /* storage blocked */ }
+  var phone = Math.min(screen.width, screen.height) < 600;
+  if (v === 'mobile' || (v !== 'desktop' && phone)) document.documentElement.classList.add('m-on');
+})();
+</script>
+<link rel="stylesheet" href="mobile.css?v=1">
 <style>
 :root {
   --bg: #0b1220;
@@ -27,6 +49,9 @@ body {
   color: var(--text);
   margin: 0;
   padding: 16px 20px 40px;
+  /* clear of the status bar (home-screen app) and the notch (phone on its side) */
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
   max-width: 1400px;
   margin-left: auto;
   margin-right: auto;
@@ -119,6 +144,12 @@ a:hover { text-decoration: underline; }
 .changes-box.clean .changes-hint { display: none; }
 .changes-btns { display: flex; gap: 8px; align-items: center; }
 .save-choice { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+/* Load Deck: one button per deck with its Leader's picture, the Leader and the card count */
+.deck-choice { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 12px 6px 6px; border-radius: 10px; }
+.deck-choice img, .deck-choice .dc-img { width: 30px; height: 42px; object-fit: cover; border-radius: 3px; flex-shrink: 0; background: #0b1220; }
+.deck-choice .dc-text { min-width: 0; }
+.deck-choice .dc-name { display: block; font-weight: 600; font-size: 1.05em; }
+.deck-choice .dc-text > .meta { display: block; }
 .save-choice button { padding: 10px; font-size: 0.95em; }
 @media (max-width: 900px) { .changes-cols { grid-template-columns: minmax(0, 1fr); } }
 .mv-line .mv-sub { font-weight: 500; color: var(--muted); font-size: 0.95em; }
@@ -273,7 +304,9 @@ button.secondary { background: #2a3650; }
 .leader-row { color: var(--gold); font-weight: 600; }
 .side-item.can-use { background: rgba(63,185,80,0.10); border-left: 3px solid #3fb950; padding-left: 6px; }
 .use-mine { padding: 0 7px; font-size: 0.85em; border-radius: 8px; border-color: #3fb950; color: #3fb950; margin-left: 4px; }
-.state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap; }
+.state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap;
+  background: transparent; font-family: inherit; line-height: 1.5; vertical-align: middle; cursor: pointer; }
+.state-chip:hover { background: #1e2a42; }
 .state-chip:empty { display: none; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
 .pick-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
@@ -288,11 +321,14 @@ button.secondary { background: #2a3650; }
 .counter button:disabled { opacity: 0.35; cursor: default; }
 #modal { z-index: 1200; }
 textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: ui-monospace, monospace; font-size: 0.85em; }
-.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;
+  border-top: env(safe-area-inset-top, 0px) solid var(--panel); }   /* keeps pop-up titles out from under the status bar */
 .modal.open { display: flex; }
 .modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
 
 /* ---------- Phones (max 700px wide) and touch screens. Wider screens keep the layout above. */
+.site-switch { display: none; }
+@media (pointer: coarse), (max-width: 700px) { .site-switch { display: inline; } }
 .filters-toggle, #phone-nav, #phone-save, .coll-sort, .hint-touch { display: none; }
 #card-sheet .sheet { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; width: min(380px, 94vw);
   display: flex; gap: 12px; margin-bottom: calc(12px + env(safe-area-inset-bottom)); }
@@ -316,7 +352,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   .list-row { padding: 6px 0; }
 }
 @media (max-width: 700px) {
-  body { padding: 10px 12px 140px; }
+  body { padding: 10px 12px 140px; padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
   h1 { font-size: 1.3em; }
   input, select, textarea { font-size: 16px !important; }   /* iPhones zoom in on smaller text fields */
   input[type="text"] { min-width: 0; }
@@ -382,7 +419,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <a href="playbooks/karoo.html">Karoo</a> ·
   <a href="rotation.html">Rotation</a> ·
   <a href="rules.html">Rules</a> ·
-  <a href="https://github.com/JakeVestal/optcg_playbook" target="_blank">GitHub</a>
+  <a href="https://github.com/JakeVestal/optcg_playbook" target="_blank">GitHub</a><span class="site-switch"> ·
+  <a href="#" onclick="switchSite('mobile'); return false;" title="The phone version: Collection, Receiving and Deck screens">Mobile site</a></span>
 </p>
 
 
@@ -403,7 +441,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     Market value box   - plotly graph under the Collection box (#value-panel)
     Deck box           - right-hand column, top (#deck-panel)
     In the mail box    - right-hand column, under the Deck box (#mail-panel)
-  PHONES (max 700px wide): filters folded behind "Filters" (#filters-toggle); one column, cards first;
+  MOBILE SITE: phones get mobile.js / mobile.css instead of this layout (html.m-on; see PROJECT_GUIDE.md §16).
+  PHONES on the desktop site (max 700px wide): filters folded behind "Filters" (#filters-toggle); one column, cards first;
   card list in pages of 40 ("Show more"); bottom tab bar (#phone-nav) + floating Save (#phone-save);
   Collection as stacked entries with a Sort menu (#coll-sort). TOUCH SCREENS: tapping a Deck / Set
   Aside / Table / In the mail entry opens the card sheet (#card-sheet); no hover previews.
@@ -543,7 +582,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
     <!-- Table box -->
     <div class="panel" style="margin-top:12px;" id="table-panel">
-      <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <span class="state-chip" id="table-state"></span></h3>
+      <h3>Table <span id="table-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(cards you're considering)</span> <button type="button" class="state-chip" id="table-state" onclick="loadState()"></button></h3>
       <div class="btn-row">
         <button class="secondary" id="shop-table-btn" onclick="openShoppingList(true)" style="display:none;" title="Shopping list for the deck plus the cards on the Table: everything you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck + Table</button>
       </div>
@@ -605,7 +644,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <div>
     <!-- Deck box -->
     <div class="panel" id="deck-panel">
-      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <span class="state-chip" id="deck-state"></span></h3>
+      <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <button type="button" class="state-chip" id="deck-state" onclick="loadState()"></button></h3>
       <div class="btn-row">
         <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
         <button class="secondary" onclick="viewAltArts()" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
@@ -810,9 +849,14 @@ function renderStateName() {
   const label = fresh ? (deck.length || table.length || setAside.size ? 'New deck (not saved yet)' : '') : 'Deck: ' + currentStateName;
   ['deck-state', 'table-state'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) { el.textContent = label; el.title = label ? (fresh ? 'Save changes will ask for a name' : `Loaded deck "${currentStateName}"`) : ''; }
+    if (el) { el.textContent = label; el.title = label ? (fresh ? 'Not saved yet: Save changes asks for a name. Click to load a saved deck instead.' : `Loaded deck "${currentStateName}". Click to load another deck or start a new one.`) : ''; }
   });
 }
+// The mobile site (mobile.js) is on when <html> has the class m-on (decided in <head>).
+const mobileSite = () => !!(document.documentElement.classList && document.documentElement.classList.contains('m-on'));
+let pageReady = false;          // the saved files are loaded and the first deck is applied
+let valuePlotPending = false;   // the mobile site skips the value graph (and Plotly) until the desktop site is shown
+
 // On: official rotation exceptions count toward the Block filter (e.g. ST02-007 shows as Block 4).
 // Off: strict, only the block icons actually printed on a card's printings count.
 let includeExceptions = true;
@@ -848,10 +892,11 @@ async function load() {
   // the saved files (default filters, collection, receiving, decks) BEFORE the first render, so the
   // default filters never overwrite filters the user has already started clicking
   await loadSharedFiles();
+  pageReady = true;
   applyOrg(DEFAULT_NAME, null);   // a new, blank deck with the default filters
   const pendingImport = takeImportFromHash();
   // version names in the Collection / In the mail panels come from the TCGplayer data
-  renderValuePlot();
+  if (mobileSite()) valuePlotPending = true; else renderValuePlot();
   loadTcgData().then(() => {
     render();
     if (pendingImport) openImport(pendingImport);
@@ -1558,6 +1603,7 @@ function undoImport(order) {
   if (!cleanOrders(sharedFiles.receiving.state.orders).includes(order)) importedOrders = importedOrders.filter(k => k !== order);
 }
 let changeItems = [];   // the lines shown in the Changes box, in order (index = data-i)
+let changeCounts = [0, 0, 0];   // how many of them are Card Organization, Collection, Receiving
 function undoChange(i) {
   const it = changeItems[i];
   if (!it || !it.undo || savingAll) return;
@@ -1580,11 +1626,12 @@ function undoAll() {
 }
 
 let changesQueued = false, savingAll = false;
-// The Changes box is hidden while nothing has changed. After a successful save it shows
-// "✓ Everything is saved" for a few seconds, then hides again.
+// After a successful save the Changes box shows "✓ Saved: <what was saved>" for a few seconds, then
+// its intro again.
 const SAVED_FLASH_MS = 6000;
-let savedFlashUntil = 0, savedFlashTimer = null;
-function flashSaved() {
+let savedFlashUntil = 0, savedFlashTimer = null, savedWhat = [];
+function flashSaved(what = []) {
+  savedWhat = what;
   savedFlashUntil = Date.now() + SAVED_FLASH_MS;
   clearTimeout(savedFlashTimer);
   savedFlashTimer = setTimeout(renderChanges, SAVED_FLASH_MS + 50);
@@ -1602,6 +1649,7 @@ function renderChanges() {
   const n = org.length + col.length + rec.length;
   const fresh = isDefaultName(currentStateName), newDeck = org.length > 0 && fresh;
   changeItems = [...org, ...col, ...rec];
+  changeCounts = [org.length, col.length, rec.length];
   let idx = 0;
   const line = it => { const i = idx++;
     return `<li class="${it.cls} undoable" role="button" tabindex="0" onclick="undoChange(${i})" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); undoChange(${i}); }" title="${esc('Click to undo: ' + it.tip)}">${esc(it.text)}</li>`; };
@@ -1616,13 +1664,15 @@ function renderChanges() {
   show('undo-all-btn', n > 0); show('changes-hint', n > 0); show('save-all-btn', n > 0 || savingAll); show('load-deck-btn', !intro);
   const introDeck = document.getElementById('intro-deck');
   if (introDeck) introDeck.textContent = fresh ? 'Loaded: a new, empty deck (not saved yet).' : `Loaded: the deck "${currentStateName}".`;
-  document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : saved ? '✓ Everything is saved' : 'Change Log';
+  document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})`
+    : saved ? (savedWhat.length ? `✓ Saved: ${savedWhat.join(' · ')}` : '✓ Everything is saved') : 'Change Log';
   const btn = document.getElementById('save-all-btn');
   btn.disabled = !n || savingAll;
   if (!savingAll) btn.textContent = newDeck ? 'Save changes and create new deck' : 'Save changes';
-  btn.title = newDeck
+  btn.title = (newDeck
     ? 'Save everything listed here to GitHub. The deck is new, so this asks for its name and creates it.'
-    : 'Save everything listed here to GitHub. If someone else saved the same file since you loaded it, their version wins and you\'re told which of your changes were not saved.';
+    : 'Save everything listed here to GitHub. If someone else saved the same file since you loaded it, their version wins and you\'re told which of your changes were not saved.') +
+    ` Shortcut: ${SAVE_KEY}.`;
   box.classList.toggle('clean', saved);
   box.classList.toggle('intro', intro);
   if (document.body && document.body.classList) document.body.classList.toggle('has-changes', n > 0);   // phones: floating Save
@@ -1633,6 +1683,7 @@ function renderChanges() {
   // the first change (the Change Log leaving its intro) asks for the save password right away
   if (n > 0 && lastChangeCount === 0 && !savingAll) setTimeout(askPasswordForEdits, 0);
   lastChangeCount = n;
+  if (typeof mobileRender === 'function') mobileRender();   // the mobile site's screens (mobile.js)
 }
 // Asked when the Change Log first shows a change, so nobody makes changes they can't save. After
 // that the usual rules (getPassword()): kept in this page's memory only, forgotten after 30 minutes
@@ -2978,10 +3029,10 @@ function adoptReceiving(f) {
 // Everything: the default filters, the collection, receiving and every saved deck. Replaces the
 // collection and receiving in the page (callers ask first when they have unsaved changes); the
 // loaded deck's Deck / Table / Set Aside are left alone.
-async function loadSharedFiles() {
+async function loadSharedFiles(pre = null) {   // pre = every file, already read with readFiles()
   let got, full = true;
   try {
-    got = await readFiles();
+    got = pre || await readFiles();
     serviceDown = '';
   } catch (e) {
     serviceDown = e.message || 'unreachable';
@@ -3289,6 +3340,7 @@ function setSaving(on) {
   if (on) {
     btn.disabled = true; btn.textContent = 'Saving…';
     if (phoneSave) { phoneSave.disabled = true; phoneSave.textContent = 'Saving…'; }
+    if (typeof mobileRender === 'function') mobileRender();
   } else {
     if (phoneSave) phoneSave.disabled = false;
     renderChanges();
@@ -3396,12 +3448,22 @@ async function saveAllChanges() {
       '\n\nThe page now shows their latest version.' + (savedSome ? ' Everything else was saved.' : ''));
   }
   if (problems.length) alert(problems.join('\n\n'));
-  if (!lost.length && !problems.length) flashSaved();
+  if (!lost.length && !problems.length) flashSaved([
+    ...(orgD ? [`${mode === 'new' ? 'new deck' : 'deck'} "${target}"`] : []), ...(colD ? ['Collection'] : []), ...(recD ? ['Receiving'] : [])]);
   if (trimmed && by[target] && by[target].ok) {
     alert(`Saved as the new deck "${target}". ${trimmed} card${trimmed > 1 ? 's' : ''} from the collection ${trimmed > 1 ? 'are' : 'is'} still used by "${fromName}", ` +
       `so in "${target}" ${trimmed > 1 ? 'they count' : 'it counts'} as cards to get ("use mine" offers any spare copies).`);
   }
 }
+
+// Ctrl+S (⌘S on a Mac) = Save changes, instead of the browser saving the page as a file. Ignored while
+// a pop-up is open (finish or close it first).
+const SAVE_KEY = /Mac|iPhone|iPad/.test((typeof navigator !== 'undefined' && navigator.platform) || '') ? '⌘S' : 'Ctrl+S';
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 's') return;
+  e.preventDefault();
+  if (!document.querySelector('.modal.open')) saveAllChanges();
+});
 
 // After a refused save: load the latest version of those files and show it (your changes there are gone).
 async function refreshFromGitHub(names) {
@@ -3444,25 +3506,55 @@ async function changedOnGitHub() {
 }
 
 // Load Deck: pick a saved deck (or a new blank one). No password: the deck files are public.
-async function loadState() {
+// The list comes fresh from GitHub, so decks created elsewhere since this page loaded show up too;
+// decks that are new or changed are read, so every deck shows its Leader and card count.
+function deckSummary(st) {   // { leader: card | null, main: cards without the Leader } (null = unknown)
+  if (!st) return null;
+  const d = cleanDeck(st.deck), lead = d.find(x => isLeader(cardById(x.id)));
+  return { leader: lead ? cardById(lead.id) : null, main: d.filter(x => !isLeader(cardById(x.id))).reduce((s, x) => s + x.qty, 0) };
+}
+async function savedDeckList() {
   let names = Object.keys(sharedFiles.decks);
-  try {   // decks someone created since this page loaded show up too
+  try {
     const { res, data } = await workerCall({ action: 'versions' });
-    if (res.ok && data && data.files) names = Object.keys(data.files).filter(n => !isReservedName(n) && DECK_NAME.test(n));
+    if (res.ok && data && data.files && typeof data.files === 'object') {
+      names = Object.keys(data.files).filter(n => !isReservedName(n) && DECK_NAME.test(n));
+      const stale = names.filter(n => n !== currentStateName && (sharedFiles.decks[n] || {}).sha !== data.files[n]).slice(0, 20);
+      if (stale.length) {
+        const got = await readFiles(stale);
+        stale.forEach(n => { const f = got[n]; if (f && !f.error) sharedFiles.decks[n] = { sha: f.sha, state: cleanOrg(f.state) }; });
+        renderOwned();   // other decks' collection copies (Available) may have changed
+      }
+    }
   } catch (e) { /* the list from page load */ }
-  names.sort((a, b) => a.localeCompare(b));
+  return names.sort((a, b) => a.localeCompare(b)).map(name => ({ name, info: deckSummary((sharedFiles.decks[name] || {}).state) }));
+}
+function deckInfoText(info) {
+  if (!info) return '';
+  const l = info.leader;
+  return (l ? `${l.name} · ${(l.colors || '').split('|').filter(Boolean).join('/')}` : 'No Leader') + ` · ${info.main}/50`;
+}
+function deckChoiceHTML(name, label, info, sub) {
+  const l = info && info.leader;
+  return (l ? `<img src="${proxyImg(l.id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(l.id)}'">` : '<span class="dc-img"></span>') +
+    `<span class="dc-text"><span class="dc-name">${esc(label)}${name === currentStateName ? ' <span class="meta">(loaded now)</span>' : ''}</span>` +
+    `<span class="meta">${esc(sub != null ? sub : deckInfoText(info))}</span></span>`;
+}
+async function loadState() {
   const list = document.getElementById('state-list');
+  list.innerHTML = '<div class="meta">Loading the decks…</div>';
+  document.getElementById('state-modal').classList.add('open');
+  const decks = await savedDeckList();
   list.replaceChildren();
-  const add = (n, label) => {
+  const add = (n, label, info, sub) => {
     const b = document.createElement('button');
-    b.textContent = label + (n === currentStateName ? '  (loaded now)' : '');
-    b.className = n === currentStateName ? 'active' : '';
+    b.className = 'deck-choice' + (n === currentStateName ? ' active' : '');
+    b.innerHTML = deckChoiceHTML(n, label, info, sub);
     b.addEventListener('click', () => { closeStatePicker(); loadNamedState(n); });
     list.appendChild(b);
   };
-  add(DEFAULT_NAME, 'New deck (blank)');
-  names.forEach(n => add(n, n));
-  document.getElementById('state-modal').classList.add('open');
+  add(DEFAULT_NAME, 'New deck (blank)', null, 'Start with an empty Deck, Table and Set Aside');
+  decks.forEach(d => add(d.name, d.name, d.info));
 }
 function closeStatePicker() { document.getElementById('state-modal').classList.remove('open'); }
 
@@ -3537,6 +3629,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
+<script src="mobile.js?v=1"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>
