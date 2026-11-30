@@ -87,6 +87,7 @@ a:hover { text-decoration: underline; }
 /* Changes box (unsaved changes + Save changes) */
 .changes-box { margin-top: 4px; max-height: none; overflow: visible; border-color: #d29922; }
 .changes-box.clean { border-color: var(--border); padding: 8px 12px; }
+.changes-box.off { display: none; }   /* nothing changed and no save just now */
 .changes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .changes-head h3 { margin: 0; }
 .changes-box.clean .changes-head h3 { color: #3fb950; font-size: 0.85em; }
@@ -342,6 +343,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     background: rgba(18, 26, 43, 0.97); border-top: 1px solid var(--border); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   #phone-nav button { flex: 1; background: transparent; border: 0; border-radius: 8px; padding: 12px 2px; font-size: 0.8em; color: var(--muted); position: relative; }
   #phone-nav button.on { color: var(--gold); background: var(--panel-2); }
+  body:not(.has-changes) #phone-nav button[data-go="changes"] { display: none; }
   #phone-nav b { position: absolute; top: 2px; right: 4px; background: #d29922; color: #000; border-radius: 9px; font-size: 0.85em; padding: 0 5px; }
   #phone-nav b:empty { display: none; }
   body.has-changes #phone-save { display: block; position: fixed; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 901;
@@ -371,7 +373,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     card functions box - REST..Clear Tags (500px wide)
     fine tuning box    - Sort: Cost/Power/Counter/Default + "Hide cards in"
     Archetypes box     - top right, beside the filter boxes
-    Changes box        - full width, above the three columns: unsaved changes + "Save changes" (#changes-box)
+    Changes box        - full width, above the three columns: unsaved changes + "Save changes" (#changes-box);
+                         hidden until something changes, and a few seconds after a save
     Set Aside box      - left column, top (#set-aside)
     Table box          - left column, under the Set Aside box (#table-panel)
     Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
@@ -482,7 +485,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 </div>
 
 <!-- Changes box: unsaved changes (collection + loaded state) and one "Save changes" button -->
-<div class="panel changes-box" id="changes-box">
+<div class="panel changes-box off" id="changes-box">
   <div class="changes-head">
     <h3 id="changes-title">Unsaved changes</h3>
     <button id="save-all-btn" class="save-all" onclick="saveAllChanges()">Save changes</button>
@@ -1417,6 +1420,16 @@ function stateChanges() {
 }
 
 let changesQueued = false, savingAll = false;
+// The Changes box is hidden while nothing has changed. After a successful save it shows
+// "✓ Everything is saved" for a few seconds, then hides again.
+const SAVED_FLASH_MS = 6000;
+let savedFlashUntil = 0, savedFlashTimer = null;
+function flashSaved() {
+  savedFlashUntil = Date.now() + SAVED_FLASH_MS;
+  clearTimeout(savedFlashTimer);
+  savedFlashTimer = setTimeout(renderChanges, SAVED_FLASH_MS + 50);
+  scheduleChanges();
+}
 function scheduleChanges() {
   if (changesQueued) return;
   changesQueued = true;
@@ -1433,6 +1446,7 @@ function renderChanges() {
   document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})` : '✓ Everything is saved';
   document.getElementById('save-all-btn').disabled = !n;
   box.classList.toggle('clean', !n);
+  box.classList.toggle('off', !n && Date.now() >= savedFlashUntil);
   if (document.body && document.body.classList) document.body.classList.toggle('has-changes', n > 0);   // phones: floating Save
   const badge = document.getElementById('nav-changes-n');
   if (badge) badge.textContent = n || '';
@@ -1471,6 +1485,7 @@ async function saveAllChanges() {
     }
     if (collectionDirty() && !(await saveCollection({ password, quiet: true }))) return;
     render(); refreshTypesList();
+    flashSaved();
   } catch (e) {
     alert("Save error: " + e.message);
   } finally {
@@ -2650,7 +2665,7 @@ function phoneNavActive() {
   navQueued = false;
   if (!mq('(max-width: 700px)')) return;
   let cur = null;   // the last section whose top has reached the top area of the screen
-  NAV_TARGETS.forEach(([k, id]) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 140) cur = k; });
+  NAV_TARGETS.forEach(([k, id]) => { const el = document.getElementById(id); if (el && el.getClientRects().length && el.getBoundingClientRect().top < 140) cur = k; });
   document.querySelectorAll('#phone-nav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
 }
 window.addEventListener('scroll', () => { if (!navQueued) { navQueued = true; requestAnimationFrame(phoneNavActive); } }, { passive: true });
@@ -2889,6 +2904,7 @@ async function saveCollection(opts = {}) {
       ? `Collection saved. It also includes ${pulled} change${pulled > 1 ? 's' : ''} someone else saved since this page loaded.`
       : "Collection saved.") +
       (staleWriter ? "\n\nNote: an outdated copy of this page (an old open tab?) had saved the collection. Its changes to owned cards were ignored. Please reload any other open tabs of this site." : ''));
+    flashSaved();
     return true;
   } catch (e) {
     alert("Save error: " + e.message);
@@ -3131,6 +3147,7 @@ async function saveState() {
       renderStateName();
       markStateSaved();
       const note = await recordAllocations(password, currentStateName);
+      flashSaved();
       alert("Saved as " + data.name + note);
     }
     else alert("Save failed: " + (data.error || res.status));

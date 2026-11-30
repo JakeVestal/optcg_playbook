@@ -608,6 +608,10 @@ bookmarklet**. Every rule below protects that path.
 - **The Changes box** (`#changes-box`) is a full-width box above the three columns. It lists
   everything unsaved, as a **diff against the last load or save** rather than a running history,
   so an undone edit disappears from it.
+  - **Only visible when it matters:** hidden (class `off`, also set in the HTML so it never flashes
+    on load) while nothing has changed. After a successful save (`flashSaved()`, called by Save
+    changes, Save State and Save Collection) it shows "✓ Everything is saved" for
+    `SAVED_FLASH_MS` (6 s), then hides again. On phones the Changes tab hides with it.
   - **Collection** (vs `collectionBase`): owned +/− per card and version; "Arrived" / "Back to In
     the mail" / "Removed"; unsaved TCGplayer imports; deck allocation updates.
   - **State "name"** (vs `stateBase`): Deck +/− per card and copies taken from the collection;
@@ -644,7 +648,8 @@ screens with a mouse keep the desktop layout unchanged.
     of 40 (`PHONE_PAGE`, "Show 40 more"); a new search, filter or sort starts again from the first
     page, while adding to the deck keeps your place.
   - **Bottom tab bar** (`#phone-nav`, `phoneGo()`): Cards · Collection · Table · Deck · Changes. The
-    tab for the section on screen is highlighted, and Changes shows the unsaved count. A floating
+    tab for the section on screen is highlighted. Changes only shows while something is unsaved,
+    with the count. A floating
     **Save changes (N)** (`#phone-save`) appears whenever something is unsaved and calls
     `saveAllChanges()`.
   - **Collection:** the table rows restyle into stacked entries (td classes `c-img`, `c-name`, `c-mv`,
