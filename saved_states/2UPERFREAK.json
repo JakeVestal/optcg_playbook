@@ -120,6 +120,10 @@
     {
       "id": "EB02-035",
       "qty": 1
+    },
+    {
+      "id": "OP16-078",
+      "qty": 1
     }
   ],
   "activeBlocks": [
@@ -134,8 +138,6 @@
     "Purple"
   ],
   "activeCats": [
-    "CHARACTER",
-    "EVENT",
     "STAGE"
   ],
   "activeTags": [],
@@ -145,5 +147,5 @@
   "hideIn": [],
   "includeExceptions": true,
   "sortKey": "",
-  "search": "sanji"
+  "search": ""
 }
