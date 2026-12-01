@@ -351,19 +351,36 @@ Everything else is a static file that the nightly job refreshes.
   defaults from `default.json` (`applyDeckFilters()`), except that a deck with a Leader sets the
   Color filter to the Leader's color(s). Changing a filter never shows up in the Changes box. The
   archetype selection is cleared too.
-- **Password memory** (`getPassword()`): the Worker password is asked for once per tab and kept
-  **only in page memory**. Never put it in localStorage, sessionStorage or cookies: that storage is
-  shared by every `*.github.io` page of the account. It's forgotten when:
-  - the tab is reloaded or closed;
-  - 30 minutes pass without a save or load (`PASSWORD_IDLE_MS`);
+- **Password memory, a soft "login"** (`getPassword()`): the Worker password is kept **only in
+  page memory**. Never put it in localStorage, sessionStorage or cookies: that storage is shared by
+  every `*.github.io` page of the account. It's asked in the **password box** (`#pw-modal`,
+  `askPasswordBox()`): a real password field, so it shows dots and a password manager (the
+  iPhone's Passwords app with Face ID) can save and fill it. A hidden "OPTCG saving" username field
+  gives the saved entry a name. The form never submits: `preventDefault()` runs first, and
+  `method="post"` keeps the password out of any URL even if it did. The field is emptied when the
+  box closes. Asked twice at once (a change and Save), there's one box and both get the answer.
+- **When it's asked:** at the first change, and at the first new change after a logout (the Change
+  Log count goes up and no password is remembered: `askPasswordForEdits()` from `renderChanges()`),
+  so nobody makes changes they can't save. The box checks it with `{action: "check"}`: the Worker
+  answers 401 for a wrong password before it looks at the action, and anything else means right.
+  After Cancel or a wrong password (`passwordDeclined`), further changes don't ask; Save changes
+  does, and undoing everything resets that. Only saving needs the password; loading never does.
+- **Soft "logout"**, when it's forgotten:
+  - the tab is reloaded or closed, the browser quits, or the phone app is swiped away (or closed by
+    iOS in the background);
+  - **30 minutes without using the page** (`PASSWORD_IDLE_MS`): any tap, click, key or scroll wheel
+    counts as use (`noteActivity()`, capture-phase listeners on `window`). It goes by the clock
+    (`lastActivityAt`) and is checked (`checkPasswordIdle()`) on the next use before that use
+    counts, when the page comes back into view (`visibilitychange`), at every Change Log render,
+    and by one timer (`armPasswordTimer()`, which waits again for the rest of the 30 minutes if the
+    page was used meanwhile). The clock matters because a phone pauses timers while the app is in
+    the background. The next password box says "You were logged out after 30 minutes without
+    using the page." (`loggedOutIdle`);
   - the Worker answers 401;
-  - the user clicks **🔒 Lock**, which shows next to Save changes while a password is remembered.
+  - the user clicks **🔒 Lock** (`lockPassword()`), which shows next to Save changes (and on the
+    phone's Changes screen) while a password is remembered.
 
-  Only saving needs the password; loading never does. It's first asked the moment the Change Log
-  leaves its intro (the first change, `askPasswordForEdits()`), so nobody makes changes they can't
-  save; a wrong one is reported and forgotten (Save changes asks again), Cancel just keeps working.
-  That check sends `{action: "check"}`: the Worker answers 401 for a wrong password before it looks
-  at the action, and anything else means the password is right.
+  Unsaved changes are never touched by a logout; only the next save needs the password again.
 - **Loaded-deck chip:** the Deck and Table headers show "Deck: <name>" (`currentStateName`), or
   "New deck (not saved yet)" when no saved deck is loaded and the Deck, Table or Set Aside has
   cards.
@@ -483,6 +500,10 @@ bookmarklet**. Every rule below protects that path.
    (CSP `'self'`), escapes everything with `esc()`, and puts only validated card ids, product ids,
    purchase keys and deck names inside `onclick`. The only thing it stores is the Desktop / Mobile
    choice (`localStorage` key `optcg-view`), a harmless preference.
+9. **The save password stays in page memory** (§5 Password memory): never in localStorage,
+   sessionStorage, cookies or a URL. The password box's form must keep `preventDefault()` first and
+   `method="post"`. Saving it in a password manager is the user's choice and lives in that manager,
+   not in the site.
 
 ## 10. Scraper monitoring (every parser that depends on someone else's page structure)
 
@@ -805,6 +826,11 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
     Set aside, Alt arts. Below: shopping lists, Alt arts in the deck, Copy for OPTCGSim.
   - **Changes** `#/changes`: the Change Log's three sections stacked; tap a line to undo it; Undo
     all; 🔒 Lock while a password is remembered.
+- **Password**: the desktop's soft login (§5 Password memory), unchanged on phones. The password box
+  sits near the top so the keyboard doesn't cover it, and Face ID can fill it once it's saved in
+  the Passwords app. In the home-screen app, leaving (home screen, lock, another app) only pauses
+  the page, so the password usually survives a short trip away; after 30 minutes away the first tap
+  back logs out. iOS may also close the app in the background at any time, which logs out too.
 - **Save bar**: thin, at the bottom, only while something is unsaved ("N unsaved changes ›" opens
   Changes, and a small Save), then "✓ Saved: …" for a few seconds.
 - **Rendering**: `mobileRender()` re-renders the current screen at the end of every

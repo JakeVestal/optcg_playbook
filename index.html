@@ -346,6 +346,15 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   border-top: env(safe-area-inset-top, 0px) solid var(--panel); }   /* keeps pop-up titles out from under the status bar */
 .modal.open { display: flex; }
 .modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+/* the save password box: near the top, so the phone keyboard doesn't cover it */
+#pw-modal { z-index: 1100; align-items: flex-start; padding-top: 12vh !important; }
+.pw-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: 380px; width: 92%; box-sizing: border-box; }
+.pw-box h3 { margin: 0; color: var(--gold); font-size: 1em; }
+.pw-box .meta { margin: 6px 0 0; }
+.pw-box input[type="password"] { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 0; padding: 8px 12px; border-radius: 20px;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 16px; }
+.pw-user { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pw-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* ---------- Phones (max 700px wide) and touch screens. Wider screens keep the layout above. */
 .site-switch { display: none; }
@@ -575,7 +584,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="changes-btns">
       <button id="load-deck-btn" class="secondary" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors." style="display:none;">Load Deck</button>
       <button id="undo-all-btn" class="secondary" onclick="undoAll()" title="Undo every change listed here: everything goes back to how it is on GitHub (asks first)" style="display:none;">Undo all</button>
-      <button class="secondary lock-btn" onclick="forgetPassword()" title="Forget the saving password in this tab now, so the next save asks for it again. It's also forgotten after 30 minutes without saving, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
+      <button class="secondary lock-btn" onclick="lockPassword()" title="Log out now: forget the saving password in this tab, so the next change or save asks for it again. It's also forgotten after 30 minutes without using the page, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
       <button id="save-all-btn" class="save-all" onclick="saveAllChanges()" style="display:none;">Save changes</button>
     </div>
   </div>
@@ -742,6 +751,22 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <button class="secondary" onclick="saveChoice(null)">Cancel</button>
     </div>
   </div>
+</div>
+
+<!-- The save password (a soft "login"; see getPassword()). A real password field: dots while typing,
+     and the phone's or browser's password manager can save and fill it. The page itself never stores
+     it. The form never goes anywhere: preventDefault() runs first, and method="post" keeps the
+     password out of any URL even if it somehow did. -->
+<div class="modal" id="pw-modal" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+  <form class="pw-box" method="post" action="#" autocomplete="on" onsubmit="event.preventDefault(); pwBoxDone(true);">
+    <h3 id="pw-title">Password</h3>
+    <p class="meta" id="pw-why" style="display:none;"></p>
+    <input class="pw-user" type="text" name="username" autocomplete="username" value="OPTCG saving" tabindex="-1" aria-hidden="true">
+    <input id="pw-input" type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"
+      aria-labelledby="pw-title" onkeydown="if (event.key === 'Escape') pwBoxDone(false);">
+    <p class="meta">Kept only while this page is open. Forgotten after 30 minutes without using the page, when the page is closed, or with 🔒 Lock.</p>
+    <div class="pw-btns"><button type="button" class="secondary" onclick="pwBoxDone(false)">Cancel</button><button type="submit" class="active">OK</button></div>
+  </form>
 </div>
 
 <!-- Check in an order: how many of each card arrived; the rest is logged as Missing -->
@@ -1760,26 +1785,29 @@ function renderChanges() {
   if (badge) badge.textContent = n || '';
   const phoneSave = document.getElementById('phone-save');
   if (phoneSave && !savingAll) phoneSave.textContent = newDeck ? `Save + create deck (${n})` : `Save changes (${n})`;
-  // the first change (the Change Log leaving its intro) asks for the save password right away
-  if (n > 0 && lastChangeCount === 0 && !savingAll) setTimeout(askPasswordForEdits, 0);
+  // the save password (a soft "login"): asked at the first change, and again at the first new change
+  // after a logout. After Cancel or a wrong one, Save changes asks; undoing everything resets that.
+  if (!n) passwordDeclined = false;
+  checkPasswordIdle();
+  if (n > lastChangeCount && !savingAll && !rememberedPassword && !passwordDeclined) setTimeout(askPasswordForEdits, 0);
   lastChangeCount = n;
   if (typeof mobileRender === 'function') mobileRender();   // the mobile site's screens (mobile.js)
 }
-// Asked when the Change Log first shows a change, so nobody makes changes they can't save. After
-// that the usual rules (getPassword()): kept in this page's memory only, forgotten after 30 minutes
-// without saving, when the tab is reloaded or closed, on a wrong password, or with Lock. Cancel =
-// keep working; Save changes asks again.
+// Asked when the Change Log shows a new change and no password is remembered (the first change, or
+// the first one after a logout), so nobody makes changes they can't save. The rules for keeping it
+// are in getPassword(). Cancel = keep working; Save changes asks again.
 let lastChangeCount = 0, askingPassword = false;
 async function askPasswordForEdits() {
-  if (askingPassword || rememberedPassword) return;
+  if (askingPassword || rememberedPassword || passwordDeclined || savingAll) return;
   askingPassword = true;
   try {
-    const pw = getPassword('Password (needed to save your changes):');
-    if (!pw) return;
+    const pw = await getPassword();
+    if (!pw) { passwordDeclined = true; return; }
     // The Worker checks the password before anything else: 401 = wrong, any other answer = right.
     const { res } = await workerCall({ action: 'check', password: pw });
     if (res.status === 401) {
       forgetPassword();
+      passwordDeclined = true;
       alert("That password isn't right. You can keep making changes; Save changes will ask for it again.");
     }
   } catch (e) {
@@ -2338,30 +2366,91 @@ function closeModal() { document.getElementById('modal').classList.remove('open'
 
 const WORKER = "https://optcg-state.46jwnf9v56.workers.dev";
 
-// ---------- Password memory: asked once per tab, kept ONLY in this page's memory (never in
-// localStorage/sessionStorage/cookies: that storage is shared by every *.github.io page of the
-// account). It's forgotten when the tab is reloaded or closed, after 30 minutes without a save or
-// load, when the Worker rejects it, or when "Lock" is clicked.
+// ---------- Password memory, a soft "login": asked at the first change (askPasswordForEdits()) and
+// kept ONLY in this page's memory (never in localStorage/sessionStorage/cookies: that storage is
+// shared by every *.github.io page of the account). It's forgotten, a soft "logout", when:
+//   - the tab is reloaded or closed, the browser quits, or the phone app is swiped away (or closed
+//     by iOS in the background);
+//   - 30 minutes pass without using the page: no tap, click, key or scroll wheel (PASSWORD_IDLE_MS).
+//     This goes by the clock and is checked on the next use, when the page comes back into view,
+//     and by a timer, because a phone pauses timers while the app is in the background;
+//   - the Worker rejects it, or 🔒 Lock is clicked (lockPassword()).
+// After a logout the next change asks again.
 const PASSWORD_IDLE_MS = 30 * 60 * 1000;
-let rememberedPassword = '', passwordUsedAt = 0, passwordTimer = null;
-function getPassword(question = "Password:") {
-  if (rememberedPassword && Date.now() - passwordUsedAt > PASSWORD_IDLE_MS) forgetPassword();
+let rememberedPassword = '', lastActivityAt = Date.now(), passwordTimer = null;
+let passwordDeclined = false;   // Cancel or a wrong password at a change: don't ask at every change, Save asks
+let loggedOutIdle = false;      // the next password box says why it's asking again
+function checkPasswordIdle() {
+  if (!rememberedPassword || Date.now() - lastActivityAt < PASSWORD_IDLE_MS) return;
+  forgetPassword();
+  passwordDeclined = false;
+  loggedOutIdle = true;
+  if (typeof mobileRender === 'function') mobileRender();
+}
+// any use of the page: first see whether the last use was too long ago, then count this one
+function noteActivity() { checkPasswordIdle(); lastActivityAt = Date.now(); }
+['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, noteActivity, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPasswordIdle(); });
+// one timer at a time: when it fires it logs out, or waits for the rest of the 30 minutes since the last use
+function armPasswordTimer() {
+  clearTimeout(passwordTimer);
+  if (!rememberedPassword) return;
+  passwordTimer = setTimeout(() => { checkPasswordIdle(); armPasswordTimer(); },
+    Math.max(1000, lastActivityAt + PASSWORD_IDLE_MS - Date.now()));
+}
+async function getPassword(question = 'Password (needed to save your changes):') {
+  checkPasswordIdle();
   if (!rememberedPassword) {
-    const pw = prompt(question);
+    const pw = await askPasswordBox(question);
     if (!pw) return '';
     rememberedPassword = pw;
+    passwordDeclined = false;
+    loggedOutIdle = false;
   }
-  passwordUsedAt = Date.now();
-  clearTimeout(passwordTimer);
-  passwordTimer = setTimeout(forgetPassword, PASSWORD_IDLE_MS);
+  lastActivityAt = Date.now();
+  armPasswordTimer();
   renderLock();
   return rememberedPassword;
 }
 function forgetPassword() {
   rememberedPassword = '';
-  passwordUsedAt = 0;
   clearTimeout(passwordTimer);
   renderLock();
+}
+// 🔒 Lock: log out now; the next change asks again
+function lockPassword() {
+  forgetPassword();
+  passwordDeclined = false;
+  loggedOutIdle = false;
+  if (typeof mobileRender === 'function') mobileRender();
+}
+// The password box (#pw-modal). Resolves with what was typed, or '' for Cancel. Asked twice at
+// once (a change and Save): one box, both get the answer. The field is emptied when it closes.
+let pwBoxWait = null;
+function askPasswordBox(question) {
+  if (pwBoxWait) return pwBoxWait.promise;
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  pwBoxWait = { promise, resolve };
+  document.getElementById('pw-title').textContent = question;
+  const why = document.getElementById('pw-why');
+  why.textContent = loggedOutIdle ? 'You were logged out after 30 minutes without using the page.' : '';
+  why.style.display = loggedOutIdle ? '' : 'none';
+  const input = document.getElementById('pw-input');
+  input.value = '';
+  document.getElementById('pw-modal').classList.add('open');
+  try { input.focus(); } catch (e) { /* the phone shows the keyboard when the field is tapped */ }
+  return promise;
+}
+function pwBoxDone(ok) {
+  const input = document.getElementById('pw-input');
+  if (ok && !input.value) { try { input.focus(); } catch (e) {} return; }   // OK with nothing typed: keep asking
+  const pw = ok ? input.value : '';
+  input.value = '';
+  document.getElementById('pw-modal').classList.remove('open');
+  const w = pwBoxWait;
+  pwBoxWait = null;
+  if (w) w.resolve(pw);
 }
 function renderLock() {
   document.querySelectorAll('.lock-btn').forEach(b => { b.style.display = rememberedPassword ? '' : 'none'; });
@@ -3589,7 +3678,7 @@ async function saveAllChanges() {
     target = mode === 'new' ? askNewDeckName() : fromName;
     if (!target) return;
   }
-  const password = getPassword();
+  const password = await getPassword();
   if (!password) return;
   // the change lines being saved: if a file turns out to be taken, these say exactly what was lost
   const lines = { org: orgChanges(), col: collectionChanges(), rec: receivingChanges() };
@@ -3851,7 +3940,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=2"></script>
+<script src="mobile.js?v=3"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

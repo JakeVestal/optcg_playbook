@@ -464,7 +464,7 @@ function mSetAsideRows() {
 // ---------- Changes: the Change Log; tap a line to undo it
 function mChangesHTML() {
   const n = changeItems.length;
-  const lock = rememberedPassword ? `<button onclick="forgetPassword(); mobileRender()">🔒 Lock (forget the password)</button>` : '';
+  const lock = rememberedPassword ? `<button onclick="lockPassword()">🔒 Lock (log out: forget the password)</button>` : '';
   if (!n) {
     const saved = Date.now() < savedFlashUntil;
     return `<p class="m-note">${saved ? `✓ Saved${savedWhat.length ? ': ' + esc(savedWhat.join(' · ')) : ''}` : 'Nothing unsaved. Changes you make show up here until you save them.'}</p>` +
