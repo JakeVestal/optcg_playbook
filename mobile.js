@@ -376,9 +376,11 @@ function mDeckHTML() {
   const lead = deck.find(d => isLeader(cardById(d.id))), lc = lead && cardById(lead.id);
   const main = mMainCount(), w = deckWarnings();
   let h = `<div class="m-deckhead">${lc ? mPic(baseId(lc.id), null, 'm-pic') : ''}<div class="m-ver-txt">` +
-    `<div class="m-deckname">${fresh ? 'New deck <span class="meta">(not saved yet)</span>' : esc(currentStateName)}</div>` +
+    `<div class="m-deckname">${fresh ? 'New deck <span class="meta">(not saved yet)</span>' : esc(pendingRename || currentStateName) +
+      (pendingRename ? ` <span class="meta">(renamed from "${esc(currentStateName)}", not saved yet)</span>` : '')}</div>` +
     `<div class="meta">${lc ? `${esc(lc.name)} · ${esc(mColors(lc))} · ` : 'No Leader · '}${main}/50</div></div>` +
-    `<button class="m-small" onclick="mShowDeckPicker()">Change</button></div>`;
+    `<div class="m-deckbtns">${fresh ? '' : `<button class="m-small" onclick="renameDeck()">Rename</button>`}` +
+    `<button class="m-small" onclick="mShowDeckPicker()">Change</button></div></div>`;
   if (deck.length) {
     h += w.length
       ? `<button class="m-warnline" onclick="mToggle('w')" aria-expanded="${mOpen.has('w')}">⚠ ${mPlural(w.length, 'warning')} ${mOpen.has('w') ? '▴' : '▾'}</button>` +
@@ -442,11 +444,13 @@ function mTableRows() {
   if (!table.length) return '<p class="m-note">Nothing on the Table (the cards you\'re considering).</p>';
   return table.map(d => {
     const num = baseId(d.id), c = mCard(num);
-    return mRow('t:' + d.id + '|' + (d.pid || ''), { title: d.pid ? versionName(num, d.pid) : (c ? c.name : d.id),
+    return mRow('t:' + d.id + '|' + (d.pid || ''), { qty: d.pid ? undefined : d.qty, title: d.pid ? versionName(num, d.pid) : (c ? c.name : d.id),
       sub: `${esc(num)}${d.pid ? ' · <span class="m-mine">alt-art upgrade</span>' : c ? ` · ${esc(mColors(c))} · ${esc(mCat(c))}` : ''}`,
       right: tcgData ? money(priceOf(num, d.pid)) : '' }, () =>
       `<div class="m-ver">${mPic(num, d.pid, 'm-pic m-pic-big')}<div class="m-ver-txt"><div class="meta">${mHaveText(num)}</div>` +
-      `<div class="m-acts">${d.pid ? '' : `<button class="m-primary" onclick="addToDeck('${esc(d.id)}')">+ Deck</button>`}` +
+      (d.pid ? '' : `<div class="m-step"><span class="meta">Copies</span><button onclick="tableAdj('${esc(d.id)}', -1)" aria-label="One fewer"${d.qty <= 1 ? ' disabled' : ''}>−</button>` +
+        `<b>${d.qty}</b><button onclick="tableAdj('${esc(d.id)}', 1)" aria-label="One more">+</button></div>`) +
+      `<div class="m-acts">${d.pid ? '' : `<button class="m-primary" onclick="tableToDeck('${esc(d.id)}')">+ Deck (all ${d.qty})</button>`}` +
       `<button onclick="removeFromTable('${esc(d.id)}', ${d.pid || 'null'})">Remove</button></div></div></div>`);
   }).join('');
 }
@@ -479,7 +483,7 @@ function mChangesHTML() {
       (count ? `<ul class="m-changes">${items.join('')}</ul>` : '<p class="m-note">No changes</p>');
   };
   return '<p class="m-note">Tap a line to undo it. Nothing is saved until you tap Save.</p>' +
-    sec('Card Organization', isDefaultName(currentStateName) ? 'new deck' : currentStateName, changeCounts[0]) +
+    sec('Card Organization', isDefaultName(currentStateName) ? 'new deck' : pendingRename || currentStateName, changeCounts[0]) +
     sec('Collection', '', changeCounts[1]) + sec('Receiving', '', changeCounts[2]) +
     `<div class="m-acts"><button onclick="undoAll()">Undo all</button>${lock}</div>`;
 }

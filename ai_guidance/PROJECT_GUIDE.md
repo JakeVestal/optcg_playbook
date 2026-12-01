@@ -117,8 +117,11 @@ Everything else is a static file that the nightly job refreshes.
   - **card functions box**: the tag buttons REST … Clear Tags (500px wide, fluid height).
   - **fine tuning box**: Sort (Cost / Power / Counter / Default) and "Hide cards in".
   - **Archetypes box**: top right, beside the filter boxes; its height matches them and it scrolls.
-  - **Main Card List**: `#main-card-list`, the card tiles under the search bar, in a 1450px-tall
-    scrolling box (the search bar is outside it).
+  - **Card List box**: `#cardlist-box`, a compact panel holding the search bar and the **Main Card
+    List** (`#main-card-list`, the card tiles, in a 750px scrolling box). Its header ("▾ Card List ·
+    N cards match the filters", `toggleCardList()`) folds it up so the Collection box and the value
+    graph move up beside the Deck. Not remembered: every page load starts with it open.
+  - **Loaded deck banner**: `#deck-banner`, under the Change Log (§14).
   - **Deck box**: `#deck-panel`, in the right-hand column.
 
 - **Load:** fetch `data/cards.csv` and parse it client-side (RFC 4180 parser `parseCSV`; all values are HTML-escaped with `esc()` before rendering). Variants are collapsed
@@ -173,8 +176,12 @@ Everything else is a static file that the nightly job refreshes.
     are folded in.
   - **Each tile shows:** the cleanest printing's image (standard, then a plain reprint, then a style
     printing, then a special edition); the cheapest market price among all printings of that
-    picture ("cheapest" when there are several); and a quiet "+N other printings" line, with the
-    full list (names, sets, prices) on mouse-over.
+    picture ("cheapest" when there are several); how many of that picture we have, over all its
+    printings: "Own 2 · In the mail 1 · Missing 1" (green), or "None owned or ordered"
+    (`ownedByVersion()`, `mailByVersion()`; pictures known only from the official list have no
+    TCGplayer products, so no counts); and a quiet "+N other printings" line, with the full list
+    (names, sets, prices) on mouse-over. Owned copies with the version not specified are noted
+    under the tiles.
   - **Labels:** "Standard"; the style of the picture ("Alternate Art", "Manga", "Parallel", "SP"…);
     "Commemorative" when the picture only exists as special editions. `COMMEMORATIVE` and `STYLE`
     in index.html are display-only name patterns: grouping itself is by image.
@@ -192,7 +199,8 @@ Everything else is a static file that the nightly job refreshes.
   - `−` minimizes the card text.
   - `×` sets the card aside, moving it to the "Set Aside" panel. Clicking it there restores it.
   - `+Deck` adds one copy to the deck.
-  - `+Table` puts the card on the Table, the list of cards you're considering.
+  - `+Table` puts the card on the Table, the list of cards you're considering, with 4 copies (1 for
+    a Leader); on the Table already, one more copy.
   - `+Own` records owned copies **per version**. A card with several TCGplayer products (alt arts,
     Manga and so on) opens the version picker in "own" mode, which shows a −/+ count per version and
     has no cap; Save records the difference. A card with a single version adds one copy directly.
@@ -203,8 +211,13 @@ Everything else is a static file that the nightly job refreshes.
   - exactly 50 main-deck cards;
   - no more than 4 copies per card number, counting alt arts together;
   - every card shares at least one color with the Leader.
-- **Table panel:** cards you're considering, `[{id, qty: 1, pid?}]`. Entries with a `pid` are alt-art
-  upgrades and show "(upgrade)". Each entry has +Deck (plain entries only) and remove.
+- **Table panel:** cards you're considering, `[{id, qty, pid?}]`, under the title "Table", the
+  subtitle "(cards you're considering for this deck)" and a count line ("3 different cards · 12
+  copies · 1 alt-art upgrade"). Plain entries keep a number of copies like the Deck (`TABLE_MAX` 99):
+  a card goes on with 4 (1 for a Leader, `tableDefault()`), a card moved from the Deck keeps its deck
+  copies, and each row has − / + (`tableAdj()`, never below 1), +Deck (`tableToDeck()`: the card
+  moves to the deck with **all** its Table copies) and ×. Entries with a `pid` are alt-art upgrades:
+  "(upgrade)", always 1 (notes about which art to buy), with only ×.
 - **Collection panel:** the **one shared household collection**, tracked per card **and version**
   (the version is the TCGplayer product id, `pid`).
   - **Storage:** two files (split from one on 2026-11-30, so each column of the Changes box has its
@@ -314,15 +327,20 @@ Everything else is a static file that the nightly job refreshes.
     real order and prices, and a manual mark plus an import would count the same cards twice.
 - **Shopping list** (two buttons: "Deck", or "Deck + Table"):
   - **What it lists:** the wanted cards minus the owned **and in-the-mail** ones, counted per card number. A Table
-    card counts as 4 wanted, or 1 for a Leader. `P-` promo cards are left out of Mass Entry.
+    card counts as its Table copies. `P-` promo cards are left out of Mass Entry.
   - **The text block:** it starts in name format (`4 Franky [OP18] 034`). After alt arts are
     chosen it switches to TCGplayer product codes (`{qty}-{productId}`, e.g. `1-712892`).
   - **"Select alt arts":** a step-by-step picker, one card at a time, covering only cards that
     have more than one TCGplayer product. Each version shows its image, set and market price, with
-    a −/+ counter capped at the needed total. Copies left unchosen go to the standard version, which
-    is a version whose name doesn't flag it as special art, cheapest first. Closing the picker
-    discards the choices; only "Done" changes the list. If no card on the list has alt arts, the
-    page says so.
+    a −/+ counter. **What you see is what you order:** a card starts with its needed copies on the
+    standard version (a version whose name doesn't flag it as special art, cheapest first), or the
+    picks from last time. + on an alt art while the needed copies are all picked takes one from the
+    standard version first (one click swaps an art). More or fewer than needed is allowed (up to
+    `PICK_MAX` 99 per card), with a note: "⚠ You're ordering 4 more cards than "2UPERFREAK" needs"
+    (`shopWho()`: the deck's name, plus "(Deck + Table)"; "needs" = beyond what's owned or coming).
+    "Done" orders exactly what's picked, 0 included; the shopping list then lists the differences
+    ("More or fewer than needed: OP18-063 +4"). Closing the picker discards the choices. If no card
+    on the list has alt arts, the page says so.
   - **Grid:** a tile per version to order, showing image, quantity and unit price, plus the total
     market price for the order.
   - **Buttons:** "Send to TCGplayer" (Mass Entry prefilled through the `c=` parameter with `||`
@@ -346,7 +364,11 @@ Everything else is a static file that the nightly job refreshes.
   count. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
   its Deck / Table / Set Aside replace the page's. If the loaded deck has unsaved Card Organization
   changes, it asks first; Collection and Receiving changes are kept. A deck file holds only
-  `{deck, table, setAside}`: older keys (filters, search, sortKey, owned) are ignored.
+  `{version: 2, deck, table, setAside}`: older keys (filters, search, sortKey, owned) are ignored.
+  **`version` 2** (2026-12-01, `ORG_VERSION`) means the Table copies are real. Older files saved
+  every Table card as 1 copy while the shopping list counted it as a playset, so `cleanOrg()` loads
+  their Table cards as 4 (1 for a Leader); both the loaded base and the page go through it, so
+  nothing shows as changed, and the next save writes version 2.
 - **Filters are never saved.** On page load and on every Load Deck, the filters reset to the
   defaults from `default.json` (`applyDeckFilters()`), except that a deck with a Leader sets the
   Color filter to the Leader's color(s). Changing a filter never shows up in the Changes box. The
@@ -483,6 +505,8 @@ bookmarklet**. Every rule below protects that path.
      anyway; writing (`commit`, and the legacy actions) needs it;
    - it writes only `saved_states/<name>.json` (names `[A-Za-z0-9_-]{1,64}`), never `default`, and
      each write only if GitHub still has the version the page started from;
+   - it removes only a deck file (a rename: never `default`, `collection` or `receiving`), only at
+     the exact version the page loaded, and only after the new name was written in the same call;
    - it accepts requests only from the site's origin, and requests of at most 512 KB;
    - it never returns GitHub error details to the browser.
 
@@ -544,10 +568,14 @@ bookmarklet**. Every rule below protects that path.
 ## 11. Layout, market value and the value graph
 
 - **Layout** (the box names are listed in the comment at the top of `index.html`'s body):
+  - under the Change Log: the **loaded deck banner** (§14);
   - left column: **Set Aside**, then **Table**;
-  - middle: search, **Main Card List** (750px scroll), **Collection box** (full width; its table
-    scrolls at 500px), then the **Market value** graph;
+  - middle: the **Card List box** (search + Main Card List, 750px scroll; collapsible), the
+    **Collection box** (full width; its table scrolls at 500px), then the **Market value** graph;
   - right column: **Deck**, then **In the mail**.
+  - **Column widths** (`.sidebar`): left `clamp(280px, 30vw, 420px)`, right `clamp(260px, 28vw,
+    390px)`, the middle takes the rest: 420 / 390px from about a 1400px-wide window (50% wider than
+    the old 280 / 260), narrower below that so the card list keeps room; one column under 1100px.
 - **Deck box buttons:** a compact group above the deck list (Copy OPTCGSim, View Alt Art,
   Shopping list: Deck). Load Deck and every save live in the Change Log (§14).
   - "Shopping list: Deck" appears only when the deck has cards that aren't owned or in the mail.
@@ -674,7 +702,7 @@ page loaded it, in which case the first save wins.
 
   | File | Changes box column | Holds |
   |---|---|---|
-  | `<deck>.json` | Card Organization | `{deck, table, setAside}` of one saved deck |
+  | `<deck>.json` | Card Organization | `{version: 2, deck, table, setAside}` of one saved deck (§5 Load Deck) |
   | `collection.json` | Collection | owned cards (manual changes) |
   | `receiving.json` | Receiving | TCGplayer orders: purchase lines + imported order keys |
   | `default.json` | none | the default filters; never written by the page |
@@ -691,10 +719,20 @@ page loaded it, in which case the first save wins.
   up after 15 s (45 s for a save, `workerCall()`), so a hung Worker can't freeze the page.
 - **Card Organization rule** (`takeOut()`): a card (card number) is in at most one of Deck, Table
   and Set Aside. Adding it to one removes it from the others: +Table on a deck card moves **all**
-  its copies to the Table; +Deck on a Table card moves it to the Deck as one copy (more with
-  +Deck); × (set aside) removes it from the Deck and the Table. Alt-art **upgrades** (Table
+  its copies to the Table (as many Table copies as the deck had); +Deck on a Table row moves it to
+  the Deck with all its Table copies (`tableToDeck()`; +Deck on the card itself adds one copy);
+  × (set aside) removes it from the Deck and the Table. Alt-art **upgrades** (Table
   entries with a `pid`) are exempt: they're notes about which art to buy and stay next to the deck
   copies; only Set Aside removes them. Plain removals work as before.
+- **Loaded deck banner** (`#deck-banner`, `renderDeckBanner()`, under the Change Log): "LOADED
+  DECK", the name (gold), the Leader's picture, "Leader: OP18-021 Franky · Green/Purple · 50/50
+  cards", and **Rename…** and **Load Deck**. A new deck shows "New deck (not saved yet: Save changes
+  asks for its name)" and no Rename. **Rename…** (`renameDeck()`, `askDeckName()`): letters,
+  numbers, `_` and `-` (spaces become `_`), not reserved, not another deck's name, and not the
+  same name in other capitals (deck names are compared without capitals, and the Worker refuses two
+  names differing only in capitals in one call). Like every change it's a Change Log line until
+  Save changes; the banner and the "Deck: …" chips show the new name with "(renamed)". Loading a
+  deck or Undo all drops it. Rename needs a saved deck with a known sha.
 - **The Change Log** (`#changes-box`, full width above the three columns) is always visible, in
   one of three looks (`renderChanges()`):
   - **Intro** (class `intro`, nothing unsaved): "Change Log", what's loaded, and what you can do
@@ -708,8 +746,9 @@ page loaded it, in which case the first save wins.
   stored):
   - **Card Organization · <deck name or "new deck">** (`orgChanges()`, vs `orgBase`): per card
     number, if it was in exactly one place and is now in exactly one other, one purple line
-    "<card> (Nx) moved from Deck to Table"; otherwise Deck +/− (with "(n from the collection)"),
-    Table +/−, Set Aside +/−, and upgrade lines.
+    "<card> (Nx) moved from Deck to Table" ("(2x → 4x)" when the copies changed on the way);
+    otherwise Deck +/− (with "(n from the collection)"), Table +N / −N (copies), Set Aside +/−,
+    and upgrade lines. A rename adds 'Deck renamed: "old" → "new"' (undo keeps the old name).
   - **Collection** (`collectionChanges()`): owned +/− per card and version.
   - **Receiving** (`receivingChanges()`): one "Imported from TCGplayer" line per order, Arrived,
     Back to In the mail, Removed, and for orders that came short: Checked in (some copies missing),
@@ -735,6 +774,14 @@ page loaded it, in which case the first save wins.
   - **Card Organization changed, a saved deck loaded:** a pop-up (`askSaveMode()`) offers
     **Update "<deck>"**, **Save as a new deck** (asks for a name; see §12 for its allocations) or
     Cancel.
+  - **Deck renamed** (`pendingRename`): no pop-up. The commit writes the deck under the new name
+    (`base: null`) and asks the Worker to remove the old file (`{name, delete: true, base,
+    ifSaved: <new name>}`), which it does only if the new file was written and the old one is still
+    the version loaded here. New name taken meanwhile: nothing changes, the rename stays to retry.
+    Old file changed meanwhile: the deck is saved under the new name and the old one is kept with
+    the other person's changes (both exist; the message says so). A Worker from before 2026-12-01
+    refuses the call ("bad files"): nothing is saved and the message says to update the Worker or
+    undo the rename line.
   - Then one Worker `commit` sends every changed file with the sha it started from (`null` for a
     new deck). GitHub refuses a write when the file's sha changed, so **each file saves only if
     nobody else saved it in the meantime**. Files are independent: Ana's new deck saves even if
@@ -749,7 +796,8 @@ page loaded it, in which case the first save wins.
   a pop-up says the list might be wrong: save your deck changes, reload, and check allocations
   before ordering.
 - **Leaving the page** warns while any of the three columns has changes.
-- **The Worker** (`worker/optcg-state.js`): `read` / `versions` (no password), `commit` (password),
+- **The Worker** (`worker/optcg-state.js`): `read` / `versions` (no password), `commit` (password;
+  since 2026-12-01 it can also remove a renamed deck's old file, see Save changes above),
   plus the old one-file actions for tabs opened before 2026-11-30 (their collection / receiving /
   default saves are refused with "reload the page"). It is pasted into Cloudflare by hand.
 
@@ -821,9 +869,11 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
     The home screen's Receiving button shows the missing count.
   - **Deck** `#/deck`: mostly viewing and tweaking. With nothing loaded, "Pick a deck" (Leader
     picture, Leader, count; no "new deck": decks are built on the desktop site). Then the deck's
-    Leader, count, legality (warnings fold open), value split, and Deck / Table / Set Aside tabs.
-    Tapping a card: its picture, collection / mail counts, − / + copies, Use ours, Move to Table,
-    Set aside, Alt arts. Below: shopping lists, Alt arts in the deck, Copy for OPTCGSim.
+    Leader, count, legality (warnings fold open), value split, and Deck / Table / Set Aside tabs,
+    with Rename (§14) and Change next to the name. Tapping a card: its picture, collection / mail
+    counts, − / + copies, Use ours, Move to Table, Set aside, Alt arts. Table rows show their copies;
+    tapping one: − / + copies, + Deck (all its copies), Remove. Below: shopping lists, Alt arts in
+    the deck, Copy for OPTCGSim.
   - **Changes** `#/changes`: the Change Log's three sections stacked; tap a line to undo it; Undo
     all; 🔒 Lock while a password is remembered.
 - **Password**: the desktop's soft login (§5 Password memory), unchanged on phones. The password box
