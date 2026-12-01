@@ -6,7 +6,8 @@ One row per series per night:  date,series,value,cards
     purchases (saved_states/receiving.json), per card + version, never below 0. A recorded version is priced at its own TCGplayer
     market price; a copy without a version at the standard version's price.
   * one series per saved deck (saved_states/<name>.json, except default, collection and receiving)
-    that has cards in its Deck: every card at its standard version's price.
+    that has cards in its Deck: copies used from the collection (the deck entry's "alloc", by
+    version) at that version's price, the rest at the standard version's price.
 Same pricing as index.html (priceOf / stdPrice / defaultVersion). Re-running on the same day
 replaces that day's rows, so a manual run never creates duplicates. History is kept forever; the
 page shows the last 3 months by default.
@@ -69,16 +70,34 @@ def collection_value(col, recv, by_pid, std):
     return round(total, 2), cards
 
 
-def deck_value(deck, std):
+def version_price(cid, pid, by_pid, std):
+    # a recorded version at its own price (None if TCGplayer has no price for it); else the standard
+    if pid and pid in by_pid:
+        return by_pid[pid]
+    return std.get(base_id(cid))
+
+
+def deck_value(deck, std, by_pid):
     total, cards = 0.0, 0
     for d in deck or []:
         cid, q = str((d or {}).get("id") or ""), qty((d or {}).get("qty"))
         if not CARD_ID.match(cid) or q <= 0:
             continue
         cards += q
+        left = q
+        alloc = (d or {}).get("alloc")
+        for v, n in (alloc.items() if isinstance(alloc, dict) else []):
+            n = min(qty(n), left)
+            if n <= 0:
+                continue
+            pid = int(v) if re.fullmatch(r"\d{1,12}", str(v)) else None
+            price = version_price(cid, pid, by_pid, std)
+            if price is not None:
+                total += price * n
+            left -= n
         price = std.get(base_id(cid))
-        if price is not None:
-            total += price * q
+        if price is not None and left > 0:
+            total += price * left
     return round(total, 2), cards
 
 
@@ -111,7 +130,7 @@ def main():
         except Exception as e:
             print(f"::warning title=Market value::skipped saved state {name}: {e}")
             continue
-        value, cards = deck_value(state.get("deck"), std)
+        value, cards = deck_value(state.get("deck"), std, by_pid)
         if cards:
             rows.append({"date": today, "series": name, "value": f"{value:.2f}", "cards": cards})
 

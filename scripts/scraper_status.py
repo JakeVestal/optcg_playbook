@@ -47,9 +47,8 @@ def report(name, ok, message="", broken=False, fix_hint=""):
         "since": prev.get("since", today) if prev.get("state") == state else today,
         "lastOk": today if ok else prev.get("lastOk", ""),
     }
-    # keep "lastOk" stable while healthy so the file (and the repo) only changes on transitions
-    if ok and prev.get("state") == "ok":
-        entry["lastOk"] = prev.get("lastOk", today)
+    # "lastOk" is today on every good run, so a failure message's "Last OK" is the real last success
+    # (the nightly job commits fresh prices every day anyway, so this adds no extra commits)
     scrapers[name] = entry
     STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATUS_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

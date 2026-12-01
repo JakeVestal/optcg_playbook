@@ -56,9 +56,9 @@ Everything else is a static file that the nightly job refreshes.
 | `tools/` (**git-ignored, local only**) | `tcgplayer-import.js` (the "OPTCG import" bookmarklet) and `build_bookmarklet.py` (it copies the bookmark to the clipboard). These are never committed or served; see §9. |
 | `saved_states/<name>.json` | Saved decks: Deck, Table and Set Aside (no filters), written through the Worker by "Save changes" (each file is its own commit to `main`). |
 | `scripts/scraper_status.py` | Shared health reporting for every scraper (`report()`, `ScraperBroken`). It writes `data/scraper-status.json` plus GitHub `::error` annotations and the run summary. |
-| `data/scraper-status.json` | Health of each scraper (`ok` / `failed` / `broken`, since, last OK). It changes only when a status changes. |
+| `data/scraper-status.json` | Health of each scraper (`ok` / `failed` / `broken`, since, last OK). "Last OK" is updated on every good run (since 2026-12-01), so a failure message shows the real last success. |
 | `scripts/update_cards.py` | Nightly updater: cards, then rules, then `rules.html`. |
-| `.github/workflows/update-cards.yml` | Runs the updater daily at 06:00 UTC (and on manual dispatch), then commits. |
+| `.github/workflows/update-cards.yml` | Runs the updater daily at 05:37 UTC (and on manual dispatch), then commits. Not on the hour: GitHub delays jobs scheduled at :00 (06:00 runs were starting 9–12 hours late). |
 | `scripts/apply-latest-patch.sh`, `patch-record.txt` | Local dev helper: applies `optcg-NNN-*.patch` files from `~/Downloads` and records them. |
 
 ## 3. Data: `data/cards.csv`
@@ -367,8 +367,8 @@ Everything else is a static file that the nightly job refreshes.
   deck, 1 for a Leader), minus copies of that version owned or in the mail. Upgrade copies also
   count toward the deck copies needed. When upgrades are on the list, every line uses product
   codes, with the standard version unless alt arts are picked.
-- **Load Deck** (in the Change Log: on its intro, and in its header while there are changes; the
-  "Deck: <name>" chips on the Deck and Table boxes open it too): a picker of the saved decks plus
+- **Load Deck** (in the loaded deck banner under the Change Log; the "Deck: <name>" chips on the
+  Deck and Table boxes open it too): a picker of the saved decks plus
   "New deck (blank)", each deck with its Leader's picture, the Leader and the card count
   (`savedDeckList()`, `deckSummary()`). No password: the deck files are public, and the list comes
   from the Worker's `versions` call so decks created since the page loaded show up too; decks that
@@ -376,7 +376,9 @@ Everything else is a static file that the nightly job refreshes.
   count. The chosen deck is read fresh from GitHub (`loadNamedState()`), and
   its Deck / Table / Set Aside replace the page's. If the loaded deck has unsaved Card Organization
   changes, it asks first; Collection and Receiving changes are kept. A deck file holds only
-  `{version: 2, deck, table, setAside}`: older keys (filters, search, sortKey, owned) are ignored.
+  `{version: 2, deck, table, setAside, renamedFrom?}`: older keys (filters, search, sortKey, owned)
+  are ignored. `renamedFrom` (optional): the deck's earlier names, added by Rename and kept by later
+  saves (not by "Save as a new deck"), so the value graph joins their history.
   **`version` 2** (2026-12-01, `ORG_VERSION`) means the Table copies are real. Older files saved
   every Table card as 1 copy while the shopping list counted it as a playset, so `cleanOrg()` loads
   their Table cards as 4 (1 for a Leader); both the loaded base and the page go through it, so
@@ -452,7 +454,7 @@ Everything else is a static file that the nightly job refreshes.
 
 ## 7. Nightly pipeline: invariants
 
-1. Runs daily at 06:00 UTC on GitHub Actions (Python 3.12 + poppler), with a 30-minute job
+1. Runs daily at 05:37 UTC on GitHub Actions (GitHub can still start it late) (Python 3.12 + poppler), with a 30-minute job
    timeout.
 2. Rebuilds `data/cards.csv`, refreshes the rules, regenerates `rules.html`, syncs TCGplayer
    prices, and commits only if something changed (`github-actions[bot]`). The push rebases first,
@@ -514,7 +516,10 @@ bookmarklet**. Every rule below protects that path.
    - it is password-protected (constant-time compare, a 1 s delay on a wrong password, no password
      in URLs);
    - reading (`read`, `versions`) needs no password, because the files are public in the repo
-     anyway; writing (`commit`, and the legacy actions) needs it;
+     anyway; writing (`commit`) needs it. The old one-file actions (save / load / exists / list)
+     were removed on 2026-12-01: they wrote without the "first save wins" check;
+   - when GitHub refuses its token (expired, revoked, missing permission) it says so in plain words
+     (`TOKEN_PROBLEM`), and the page shows that message (the Collection box status, save errors);
    - it writes only `saved_states/<name>.json` (names `[A-Za-z0-9_-]{1,64}`), never `default`, and
      each write only if GitHub still has the version the page started from;
    - it removes only a deck file (a rename or Delete deck; never `default`, `collection` or
@@ -535,8 +540,13 @@ bookmarklet**. Every rule below protects that path.
 7. **No secrets live in the repo.** The Worker's secrets live only in Cloudflare.
 8. **The mobile site** (`mobile.js`, §16) follows the same rules: it is served from this site
    (CSP `'self'`), escapes everything with `esc()`, and puts only validated card ids, product ids,
-   purchase keys and deck names inside `onclick`. The only thing it stores is the Desktop / Mobile
-   choice (`localStorage` key `optcg-view`), a harmless preference.
+   purchase keys and deck names inside `onclick`.
+   **localStorage holds exactly two things**, both harmless and per device: the Desktop / Mobile
+   choice (`optcg-view`) and the unsaved-changes draft (`optcg-draft`, §14: the working deck,
+   collection and orders, which are public in the repo anyway). Never the password. Other
+   `*.github.io` pages of the account can read and write that storage, so a draft is validated
+   like any saved file before it's restored (`cleanOrg`, `cleanManual`, `cleanPurchases`, …) and
+   only restored when the files it was made from are unchanged.
 9. **The save password stays in page memory** (§5 Password memory): never in localStorage,
    sessionStorage, cookies or a URL. The password box's form must keep `preventDefault()` first and
    `method="post"`. Saving it in a password manager is the user's choice and lives in that manager,
@@ -598,10 +608,13 @@ bookmarklet**. Every rule below protects that path.
   themselves through the bookmark's `#tcgimport`.
 - **Market value** (`priceOf()`, `stdPrice()`): a recorded version is priced at its own TCGplayer
   market price; a card without a version at the standard version (`defaultVersion()`). The
-  Collection box shows the collection's total; the Deck box shows the deck's (standard versions).
-- **The Deck box also breaks that value down** (`deckBreakdown()`, all at standard-version prices,
-  so the three add up to the total):
-  - **Owned (from collection):** allocated copies.
+  Collection box shows the collection's total. **A deck's value** (`deckValue()`, `entryValue()`):
+  copies of ours (allocated from the collection) at the versions we have, the rest at the standard
+  version (since 2026-12-01; before, everything at standard, so an owned alt art counted as the
+  cheap printing). The nightly deck lines use the same rule (`deck_value()`).
+- **The Deck box also breaks that value down** (`deckBreakdown()`; owned at their versions, the rest
+  at standard-version prices, so the parts add up to the total):
+  - **Owned (from collection):** allocated copies, at the versions we have.
   - **In the mail:** this deck's cards on their way, capped at what the deck still needs.
   - **Missing (following up):** only when some are logged as missing from an order.
   - **Still to buy ≈** value − owned − in the mail − missing: roughly what the shopping list would
@@ -622,9 +635,12 @@ bookmarklet**. Every rule below protects that path.
   `data/market_value.csv` (`date,series,value,cards`).
   - Series: `Collection` (collection.json + arrived purchases from receiving.json), plus one per
     saved deck with cards (not `default`, `collection` or `receiving`), using the same pricing as
-    the page.
+    the page (a deck's copies of ours at their versions, the rest standard).
   - Re-running on the same day replaces that day's rows. History is kept forever.
-  - A new saved deck simply starts a new series.
+  - A new saved deck simply starts a new series. **A renamed deck** keeps its line: its file lists
+    its earlier names (`renamedFrom`), and the graph joins their history to it (on the rename night
+    the current name's point wins). **A deleted deck** leaves the legend (only when the saved decks
+    are known, not on the site's-copy fallback); its rows stay in the CSV.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
@@ -759,7 +775,7 @@ page loaded it, in which case the first save wins.
 
   | File | Changes box column | Holds |
   |---|---|---|
-  | `<deck>.json` | Card Organization | `{version: 2, deck, table, setAside}` of one saved deck (§5 Load Deck) |
+  | `<deck>.json` | Card Organization | `{version: 2, deck, table, setAside, renamedFrom?}` of one saved deck (§5 Load Deck) |
   | `collection.json` | Collection | owned cards (manual changes) |
   | `receiving.json` | Receiving | TCGplayer orders: purchase lines + imported order keys |
   | `default.json` | none | the default filters; never written by the page |
@@ -883,9 +899,28 @@ page loaded it, in which case the first save wins.
   before ordering.
 - **Leaving the page** warns while any of the three columns has changes.
 - **The Worker** (`worker/optcg-state.js`): `read` / `versions` (no password), `commit` (password;
-  since 2026-12-01 it can also remove a renamed deck's old file, see Save changes above),
-  plus the old one-file actions for tabs opened before 2026-11-30 (their collection / receiving /
-  default saves are refused with "reload the page"). It is pasted into Cloudflare by hand.
+  since 2026-12-01 it can also remove a deck's file: rename and Delete deck, see Save changes
+  above). Nothing else (the old one-file actions were removed 2026-12-01). A refused GitHub token
+  comes back as a plain message saying to renew it. It is pasted into Cloudflare by hand.
+- **Unsaved-changes draft** (`draftNow()`, `offerDraft()`): unsaved changes live in page memory,
+  and a phone can close the home-screen app in the background with no "leave page?" warning. So
+  while anything is unsaved, a copy is kept in this browser's localStorage (`optcg-draft`, written
+  0.8 s after each change and at once when the page is hidden or closed): the working Deck / Table
+  / Set Aside with any rename, delete and reassignments, the collection, the orders, each with the
+  sha of the file it was made from, and the Change Log lines. Never the password. When the page
+  opens and finds a draft, it lists its lines and asks "Restore them?" (Cancel throws it away). A
+  part whose file was saved since (by this device before it closed, or by someone else) is not
+  restored, since that would undo the save, and a message lists what was left out. A page only
+  removes a draft it wrote (when it's clean again: saved or undone), so a second open tab doesn't
+  wipe another tab's draft. (Two tabs with unsaved changes share one draft: the last to write wins.)
+- **Copies in use** (`usedCopyNote()`, `decksUsing()`, `allocWarnings()`): taking a copy out of
+  the collection when every copy of that version is used in a deck (− in the Collection box, ↩
+  back to the mail, lowering a count in the +Own picker) asks first, naming the decks ("every copy
+  you own is used in a deck (green-bonney ×1). Remove one anyway?"). A deck that uses more copies
+  of a version than the collection has left for it (this, a refund, Specify versions moving copies
+  off "version not specified", …) gets a red line in its Deck box warnings (and the phone's): "this
+  deck uses 2 of ours, but the collection has only 1 left for it. Un-allocate one here, or add the
+  missing copy back." 
 
 ## 15. Phones and touch screens
 

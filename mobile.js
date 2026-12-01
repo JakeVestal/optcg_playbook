@@ -374,7 +374,7 @@ function mDeckHTML() {
   if (mDeckPicker || mNoDeck()) return mDeckPickerHTML();
   const fresh = isDefaultName(currentStateName);
   const lead = deck.find(d => isLeader(cardById(d.id))), lc = lead && cardById(lead.id);
-  const main = mMainCount(), w = deckWarnings();
+  const main = mMainCount(), w = [...allocWarnings(), ...deckWarnings()];   // copies of ours that are gone, then the rules
   let h = `<div class="m-deckhead">${lc ? mPic(baseId(lc.id), null, 'm-pic') : ''}<div class="m-ver-txt">` +
     `<div class="m-deckname">${fresh ? 'New deck <span class="meta">(not saved yet)</span>' : esc(pendingRename || currentStateName) +
       (pendingRename ? ` <span class="meta">(renamed from "${esc(currentStateName)}", not saved yet)</span>` : '')}</div>` +

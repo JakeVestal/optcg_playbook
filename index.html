@@ -357,6 +357,9 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
 .warnings { margin: 6px 0; font-size: 0.78em; color: var(--gold); }
 .warnings div::before { content: "⚠ "; }
 .warnings.ok { color: #3fb950; }
+.warnings .legal { color: #3fb950; }
+.warnings .legal::before { content: "✓ "; }
+.warnings .alloc-warn { color: #ff8a8a; }
 .warnings.ok div::before { content: "✓ "; }
 .warnings.muted { color: var(--muted); }
 .warnings.muted div::before { content: ""; }
@@ -629,7 +632,6 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="changes-hint" class="meta changes-hint" style="display:none;"><span class="hint-mouse">Click a line to undo it.</span><span class="hint-touch">Tap a line to undo it.</span></div>
     </div>
     <div class="changes-btns">
-      <button id="load-deck-btn" class="secondary" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors." style="display:none;">Load Deck</button>
       <button id="undo-all-btn" class="secondary" onclick="undoAll()" title="Undo every change listed here: everything goes back to how it is on GitHub (asks first)" style="display:none;">Undo all</button>
       <button class="secondary lock-btn" onclick="lockPassword()" title="Log out now: forget the saving password in this tab, so the next change or save asks for it again. It's also forgotten after 30 minutes without using the page, or when the tab is closed or reloaded." style="display:none;">🔒 Lock</button>
       <button id="save-all-btn" class="save-all" onclick="saveAllChanges()" style="display:none;">Save changes</button>
@@ -1084,6 +1086,7 @@ async function load() {
   await loadSharedFiles();
   pageReady = true;
   applyOrg(DEFAULT_NAME, null);   // a new, blank deck with the default filters
+  offerDraft();                   // unsaved changes left by a page that closed first?
   const pendingImport = takeImportFromHash();
   // version names in the Collection / In the mail panels come from the TCGplayer data
   if (mobileSite()) valuePlotPending = true; else renderValuePlot();
@@ -1801,6 +1804,38 @@ function tableToDeck(id) {
   orgMoved();
 }
 
+// Copies of ours this deck uses that aren't there for it any more (sold with −, refunded, moved
+// back to the mail, or the versions specified differently): Available is below 0 for a version this
+// deck uses. Shown in the Deck box with the rules warnings; un-allocate fixes it.
+function allocWarnings() {
+  const w = [];
+  Object.entries(workingAlloc()).forEach(([k, n]) => {
+    const avail = availableFor(k);
+    if (avail >= 0 || n <= 0) return;
+    const { id, pid } = splitKey(k), short = Math.min(n, -avail), left = n - short;
+    w.push(`${id} ${versionName(id, pid)}${pid ? '' : ' (version not specified)'}: this deck uses ${n} of ours, but the collection has only ${left} left for it. ` +
+      `Un-allocate ${short === 1 ? 'one' : short} here, or add the missing cop${short === 1 ? 'y' : 'ies'} back.`);
+  });
+  return w;
+}
+// The decks using a version of ours ("green-bonney ×2"): this one (working) and every other saved one.
+function decksUsing(akey) {
+  const out = Object.entries(sharedFiles.decks).filter(([n]) => n !== currentStateName)
+    .map(([n, f]) => [n, deckAllocMap(f.state.deck)[akey] || 0]).filter(([, q]) => q).map(([n, q]) => `${n} ×${q}`);
+  const here = workingAlloc()[akey] || 0;
+  if (here) out.unshift(`${isDefaultName(currentStateName) ? 'this new deck' : currentStateName} ×${here}`);
+  reassigns.filter(x => allocKey(x.num, x.v) === akey).forEach(x => out.push(`${x.to} (reassigned)`));
+  return out;
+}
+// Before taking n copies of a version out of the collection: '' if that's fine, otherwise what to
+// ask ("… is used in a deck (green-bonney ×1). Remove it anyway? …").
+function usedCopyNote(id, pid, n, doing) {
+  const num = baseId(id), akey = allocKey(num, pid ? String(pid) : 'none');
+  if (availableFor(akey) - n >= 0) return '';
+  return `${num} ${versionName(num, pid)}${pid ? '' : ' (version not specified)'}: every copy you own is used in a deck (${decksUsing(akey).join(', ')}).\n\n` +
+    `${doing} anyway? That deck will then warn that it uses a copy you don't have, until you un-allocate it there.`;
+}
+
 // list = any deck list (the paste preview checks a pasted list before it's added)
 function deckWarnings(list = deck) {
   const w = [];
@@ -1847,18 +1882,19 @@ function renderDeck() {
       (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` +
         (isDefaultName(currentStateName) ? '' : `<button class="unalloc" onclick="event.stopPropagation(); reassignCard('${esc(d.id)}')" title="Move one of our copies to another saved deck: pick the deck; Save changes writes both decks. It stays here as a card to get.">reassign…</button>`) : '') + `</div>`;
   }).join('') || '<div style="color:var(--muted);">Empty</div>';
-  const w = deckWarnings();
+  const w = deckWarnings(), aw = allocWarnings();
   const el = document.getElementById('deck-warnings');
-  el.className = 'warnings' + (w.length ? '' : ' ok');
-  el.innerHTML = deck.length ? (w.length ? w.map(x => `<div>${esc(x)}</div>`).join('') : '<div>Tournament legal (1 Leader + 50, ≤4 each, colors match)</div>') : '';
+  el.className = 'warnings' + (w.length || aw.length ? '' : ' ok');
+  el.innerHTML = deck.length ? aw.map(x => `<div class="alloc-warn">${esc(x)}</div>`).join('') +
+    (w.length ? w.map(x => `<div>${esc(x)}</div>`).join('') : `<div class="${aw.length ? 'legal' : ''}">Tournament legal (1 Leader + 50, ≤4 each, colors match)</div>`) : '';
   const dv = deckValue(), bd = deckBreakdown();
   const cnt = n => `${n} card${n === 1 ? '' : 's'}`;
   document.getElementById('deck-value').innerHTML = deck.length && tcgData
-    ? `<div>Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · standard versions</div>` +
-      `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)}</div>` +
+    ? `<div title="Our copies at the versions we have, the rest at standard-version prices">Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''}</div>` +
+      `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)} <span class="meta">at the versions we have</span></div>` +
       `<div class="mv-sub">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}</div>` +
       (bd.nMiss ? `<div class="mv-sub mv-miss" title="Logged as missing from an order: not counted as still to buy until marked Refunded">Missing (following up): ${money(bd.miss)} · ${cnt(bd.nMiss)}</div>` : '') +
-      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, all at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
+      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
   updateShopButtons();
 }
 
@@ -1895,10 +1931,14 @@ const BLANK_ORG = { version: ORG_VERSION, deck: [], table: [], setAside: [] };
 let orgBase = { name: 'default', sha: null, state: { version: ORG_VERSION, deck: [], table: [], setAside: [] } };   // the loaded deck as on GitHub
 function cleanOrg(s) {
   s = s && typeof s === 'object' ? s : {};
+  // renamedFrom: the deck's earlier names (Rename), so the value graph joins their history to it
+  const renamedFrom = [...new Set((Array.isArray(s.renamedFrom) ? s.renamedFrom : []).filter(n => typeof n === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(n)))].slice(-10);
   return { version: ORG_VERSION, deck: cleanDeck(s.deck), table: cleanTable(s.table, !(Number(s.version) >= ORG_VERSION)),
-    setAside: [...new Set((Array.isArray(s.setAside) ? s.setAside : []).filter(id => typeof id === 'string' && VALID_ID.test(id)))] };
+    setAside: [...new Set((Array.isArray(s.setAside) ? s.setAside : []).filter(id => typeof id === 'string' && VALID_ID.test(id)))],
+    ...(renamedFrom.length ? { renamedFrom } : {}) };
 }
-const currentOrg = () => ({ version: ORG_VERSION, deck, table, setAside: [...setAside] });
+const currentOrg = () => ({ version: ORG_VERSION, deck, table, setAside: [...setAside],
+  ...(orgBase.state.renamedFrom ? { renamedFrom: orgBase.state.renamedFrom } : {}) });
 const sortObj = o => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => a.localeCompare(b)));
 function orgSnapshot(o) {   // order-independent, for "is anything different?"
   const c = cleanOrg(o);
@@ -2183,7 +2223,7 @@ function renderChanges() {
   // for a few seconds after a save
   const saved = !n && Date.now() < savedFlashUntil, intro = !n && !saved;
   const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
-  show('undo-all-btn', n > 0); show('changes-hint', n > 0); show('save-all-btn', n > 0 || savingAll); show('load-deck-btn', !intro);
+  show('undo-all-btn', n > 0); show('changes-hint', n > 0); show('save-all-btn', n > 0 || savingAll);
   const introDeck = document.getElementById('intro-deck');
   if (introDeck) introDeck.textContent = fresh ? 'Loaded: a new, empty deck (not saved yet).' : `Loaded: the deck "${currentStateName}".`;
   document.getElementById('changes-title').textContent = n ? `Unsaved changes (${n})`
@@ -2209,6 +2249,7 @@ function renderChanges() {
   if (n > lastChangeCount && !savingAll && !rememberedPassword && !passwordDeclined) setTimeout(askPasswordForEdits, 0);
   lastChangeCount = n;
   renderDeckBanner();   // the Leader or the deck size may have changed
+  draftSoon();          // keep this device's draft of unsaved changes current
   if (typeof mobileRender === 'function') mobileRender();   // the mobile site's screens (mobile.js)
 }
 // Asked when the Change Log shows a new change and no password is remembered (the first change, or
@@ -2252,9 +2293,28 @@ function collectionValue() {
   });
   return { total, unpriced };
 }
-// Market value of the deck split into: copies we own (allocated from the collection), copies of
-// this deck's cards that are in the mail (capped at what the deck still needs), and the rest
-// (still to buy). All at standard-version prices, so "still to buy" = value − owned − in the mail.
+// What one deck entry's copies are worth: our copies (alloc) at the versions we have, the rest at
+// the standard version. -> { ours, oursN, rest, restN, unpriced }. scripts/market_value.py prices
+// the graph's deck lines the same way (deck_value).
+function entryValue(d) {
+  const num = baseId(d.id), r = { ours: 0, oursN: 0, rest: 0, restN: 0, unpriced: 0 };
+  let left = d.qty;
+  Object.entries(d.alloc || {}).forEach(([v, n]) => {
+    n = Math.min(n, left);
+    if (n <= 0) return;
+    const p = priceOf(num, v === 'none' ? null : Number(v));
+    if (p == null) r.unpriced += n; else r.ours += p * n;
+    r.oursN += n; left -= n;
+  });
+  const p = stdPrice(num);
+  if (p == null) r.unpriced += left; else r.rest += p * left;
+  r.restN = left;
+  return r;
+}
+// Market value of the deck split into: copies we own (allocated from the collection, at their
+// versions), copies of this deck's cards that are in the mail (capped at what the deck still
+// needs), and the rest (still to buy), those at standard-version prices. The parts add up to the
+// deck's value (deckValue()).
 function deckBreakdown() {
   const mail = {}, usedMail = {};
   inTheMail().forEach(p => { const b = baseId(p.id); mail[b] = (mail[b] || 0) + p.qty; });
@@ -2262,7 +2322,7 @@ function deckBreakdown() {
   missingLines().forEach(p => { const b = baseId(p.id); miss[b] = (miss[b] || 0) + p.qty; });
   const r = { own: 0, mail: 0, miss: 0, buy: 0, nOwn: 0, nMail: 0, nMiss: 0, nBuy: 0 };
   deck.forEach(d => {
-    const b = baseId(d.id), price = stdPrice(b) || 0;
+    const b = baseId(d.id), price = stdPrice(b) || 0, ev = entryValue(d);
     const owned = Math.min(sumAlloc(d), d.qty);
     const inMail = Math.min(d.qty - owned, Math.max(0, (mail[b] || 0) - (usedMail[b] || 0)));
     usedMail[b] = (usedMail[b] || 0) + inMail;
@@ -2270,13 +2330,13 @@ function deckBreakdown() {
     usedMiss[b] = (usedMiss[b] || 0) + missing;
     const toBuy = d.qty - owned - inMail - missing;
     r.nOwn += owned; r.nMail += inMail; r.nMiss += missing; r.nBuy += toBuy;
-    r.own += owned * price; r.mail += inMail * price; r.miss += missing * price; r.buy += toBuy * price;
+    r.own += ev.ours; r.mail += inMail * price; r.miss += missing * price; r.buy += toBuy * price;
   });
   return r;
 }
 function deckValue() {
   let total = 0, unpriced = 0;
-  deck.forEach(d => { const p = stdPrice(baseId(d.id)); if (p == null) unpriced += d.qty; else total += p * d.qty; });
+  deck.forEach(d => { const ev = entryValue(d); total += ev.ours + ev.rest; unpriced += ev.unpriced; });
   return { total, unpriced };
 }
 
@@ -2694,6 +2754,9 @@ function pickNext() {
   if (pick.mode === 'own') {
     // Save: record the difference between what was owned and what the user set.
     const num = pick.queue[0].id, draft = pick.draft[num], cur = pick.current;
+    const notes = Object.keys(cur).map(k => { const less = (cur[k] || 0) - (draft[k] || 0);
+      return less > 0 ? usedCopyNote(num, k === 'none' ? null : Number(k), less, 'Remove ' + (less === 1 ? 'it' : 'them')) : ''; }).filter(Boolean);
+    if (notes.length && !confirm(notes.join('\n\n'))) return;
     new Set([...Object.keys(cur), ...Object.keys(draft)]).forEach(k => {
       const delta = (draft[k] || 0) - (cur[k] || 0);
       if (!delta) return;
@@ -3111,6 +3174,7 @@ function adjustUnspecified(num, delta) {
 function ownedStep(key, delta) {
   const { id, pid } = splitKey(key);
   if (delta < 0 && !(ownedMap()[key] > 0)) return;
+  if (delta < 0) { const note = usedCopyNote(id, pid, -delta, 'Remove one'); if (note && !confirm(note)) return; }
   adjustOwned(id, pid, delta);
   collectionChanged([id]);
 }
@@ -3144,7 +3208,8 @@ function moveBackToMail(key) {
     .sort((a, b) => (b.changedAt || '').localeCompare(a.changedAt || '') || b.date.localeCompare(a.date));
   if (!lines.length) return;
   const p = lines[0];
-  if (!confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} (ordered ${fmtDate(p.date) || 'earlier'}) back to ${p.missingAt ? 'Missing' : 'In the mail'}?`)) return;
+  const used = usedCopyNote(p.id, p.pid, p.qty, 'Move it back');
+  if (!confirm(`Move ${p.qty}x ${p.id} ${versionName(p.id, p.pid)} (ordered ${fmtDate(p.date) || 'earlier'}) back to ${p.missingAt ? 'Missing' : 'In the mail'}?` + (used ? '\n\n' + used : ''))) return;
   p.arrived = false;
   p.changedAt = new Date().toISOString();
   collectionChanged([p.id]);
@@ -3441,7 +3506,9 @@ function renderOwned() {
   }
   const dirty = collectionDirty() || receivingDirty();
   const at = [sharedFiles.collection.state.updatedAt, sharedFiles.receiving.state.updatedAt].filter(Boolean).sort().pop();
-  const down = serviceDown ? `<div>Couldn't reach the save service, so this is the site's copy (it can be a minute behind a save).</div>` : '';
+  // a refused GitHub token won't fix itself: say what to do (the Worker's message)
+  const down = serviceDown ? (/token/i.test(serviceDown) ? `<div>Saving is off until the save service's GitHub token is renewed: ${esc(serviceDown)} This is the site's copy.</div>`
+    : `<div>Couldn't reach the save service, so this is the site's copy (it can be a minute behind a save).</div>`) : '';
   st.className = 'warnings' + (dirty || down ? '' : at ? ' ok' : ' muted');
   st.innerHTML = down + (dirty
     ? '<div>Unsaved changes: click Save changes at the top</div>'
@@ -3803,20 +3870,31 @@ async function renderValuePlot() {
   const [head, ...data] = rows;
   const col = n => (head || []).indexOf(n);
   const iD = col('date'), iS = col('series'), iV = col('value');
-  const series = new Map();
+  // A renamed deck's earlier names (renamedFrom in its file) join its line; decks that no longer
+  // exist are left out (only when the saved decks are known: not on the site's-copy fallback).
+  const known = !serviceDown && Object.keys(sharedFiles.decks).length > 0;
+  const alias = {};
+  Object.entries(sharedFiles.decks).forEach(([n, f]) => (f.state.renamedFrom || []).forEach(o => { if (!sharedFiles.decks[o]) alias[o] = n; }));
+  const points = new Map();   // name -> date -> { v, own: the row is under the deck's current name }
   if (iD >= 0 && iS >= 0 && iV >= 0) data.forEach(r => {
-    const d = r[iD], name = r[iS], v = Number(r[iV]);
-    if (!ISO_DATE.test(d || '') || !/^[A-Za-z0-9_ -]{1,64}$/.test(name || '') || !Number.isFinite(v)) return;
-    if (!series.has(name)) series.set(name, { x: [], y: [] });
-    series.get(name).x.push(d); series.get(name).y.push(v);
+    const d = r[iD], raw = r[iS], v = Number(r[iV]);
+    if (!ISO_DATE.test(d || '') || !/^[A-Za-z0-9_ -]{1,64}$/.test(raw || '') || !Number.isFinite(v)) return;
+    const name = alias[raw] || raw;
+    if (known && name !== 'Collection' && !sharedFiles.decks[name]) return;
+    if (!points.has(name)) points.set(name, new Map());
+    const m = points.get(name), own = name === raw;
+    if (!m.has(d) || (own && !m.get(d).own)) m.set(d, { v, own });   // the rename night: the current name wins
   });
+  const series = new Map();
+  points.forEach((m, name) => { const ds = [...m.keys()].sort(); series.set(name, { x: ds, y: ds.map(d => m.get(d).v) }); });
   if (!series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
   let Plotly;
   try { Plotly = await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
   // Collection, then the decks shown when the graph opens (PLOT_SHOWN), then the rest; those start
   // hidden (greyed in the legend: click one to show it, double-click to show only that one).
   const leaderOf = n => { const f = sharedFiles.decks[n]; const l = f && f.state.deck.find(d => isLeader(cardById(d.id))); return l ? baseId(l.id) : ''; };
-  const shownAt = n => PLOT_SHOWN.findIndex(s => s.toLowerCase() === n.toLowerCase() || (VALID_ID.test(s) && leaderOf(n) === s));
+  const namesOf = n => [n, ...((sharedFiles.decks[n] && sharedFiles.decks[n].state.renamedFrom) || [])].map(x => x.toLowerCase());
+  const shownAt = n => PLOT_SHOWN.findIndex(s => namesOf(n).includes(s.toLowerCase()) || (VALID_ID.test(s) && leaderOf(n) === s));
   const rank = n => (shownAt(n) < 0 ? PLOT_SHOWN.length : shownAt(n));
   const names = [...series.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // the legend: its own strip under the date axis, in columns, small type, so it never covers the
@@ -3969,6 +4047,72 @@ async function reloadCollection() {
 window.addEventListener('beforeunload', e => {
   if (orgDirty() || collectionDirty() || receivingDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
+
+// ---------- Unsaved-changes draft (this device only). Unsaved changes live in page memory, and a
+// phone can close the home-screen app in the background with no "leave page?" warning, so while
+// anything is unsaved a copy is kept in this browser's localStorage ('optcg-draft'): the working
+// Deck / Table / Set Aside (with rename, delete and reassignments), collection and orders, each with
+// the version (sha) of the file it was made from, plus the Change Log lines. Never the password.
+// The next time the page opens it offers the draft back. A part whose file was saved since (from
+// here before closing, or by someone else) is not restored, since restoring it would undo that
+// save, and the message says so. A clean page removes its own draft.
+const DRAFT_KEY = 'optcg-draft';
+let draftMine = false, draftTimer = null;   // draftMine: this page wrote the draft (only then may it clear it)
+function draftNow() {
+  clearTimeout(draftTimer); draftTimer = null;
+  if (!pageReady || savingAll) return;   // after a save, renderChanges runs again
+  const org = orgDirty(), col = !collectionLoadError && collectionDirty(), rec = !collectionLoadError && receivingDirty();
+  try {
+    if (!org && !col && !rec) { if (draftMine) { localStorage.removeItem(DRAFT_KEY); draftMine = false; } return; }
+    const d = { v: 1, savedAt: new Date().toISOString(), lines: changeItems.map(i => i.text).slice(0, 200) };
+    if (org) d.org = { name: currentStateName, base: orgBase.sha, deck, table, setAside: [...setAside], pendingRename, pendingDelete, reassigns };
+    if (col) d.col = { base: sharedFiles.collection.sha, owned };
+    if (rec) d.rec = { base: sharedFiles.receiving.sha, purchases, orders: importedOrders };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    draftMine = true;
+  } catch (e) { /* storage blocked or full: no draft this time */ }
+}
+function draftSoon() { if (!draftTimer) draftTimer = setTimeout(draftNow, 800); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') draftNow(); });   // the phone app going to the background
+window.addEventListener('pagehide', draftNow);
+// At page load: a draft left by a page that closed with unsaved changes? Offer it back.
+function offerDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { return; }
+  if (!d || d.v !== 1 || !(d.org || d.col || d.rec)) return;
+  const lines = (Array.isArray(d.lines) ? d.lines : []).filter(t => typeof t === 'string').map(t => t.slice(0, 160));
+  const when = ISO_DATE.test(String(d.savedAt).slice(0, 10)) ? new Date(d.savedAt).toLocaleString() : 'earlier';
+  const list = lines.slice(0, 8).map(t => '  • ' + t).join('\n') + (lines.length > 8 ? `\n  … and ${lines.length - 8} more` : '');
+  const drop = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} };
+  if (!confirm(`This device has ${lines.length || 'some'} unsaved change${lines.length === 1 ? '' : 's'} from ${when} that never got saved (the page closed first):\n\n${list}\n\nRestore them? (Cancel throws them away.)`)) { drop(); return; }
+  const skipped = [];
+  if (d.org && typeof d.org.name === 'string' && DECK_NAME.test(d.org.name)) {
+    const fresh = isDefaultName(d.org.name), f = fresh ? null : sharedFiles.decks[d.org.name];
+    if (!fresh && !f) skipped.push(`the deck "${d.org.name}" (it doesn't exist any more)`);
+    else if ((f ? f.sha : null) !== (d.org.base || null)) skipped.push(`the deck "${d.org.name}" (saved since)`);
+    else {
+      applyOrg(d.org.name, f);
+      const st = cleanOrg({ version: ORG_VERSION, deck: d.org.deck, table: d.org.table, setAside: d.org.setAside });
+      deck = st.deck; table = st.table; setAside = new Set(st.setAside);
+      pendingRename = !fresh && typeof d.org.pendingRename === 'string' && DECK_NAME.test(d.org.pendingRename) && !isReservedName(d.org.pendingRename) ? d.org.pendingRename : null;
+      pendingDelete = !fresh && d.org.pendingDelete === true;
+      reassigns = fresh ? [] : (Array.isArray(d.org.reassigns) ? d.org.reassigns : []).filter(x => x && VALID_ID.test(x.num || '') &&
+        (x.v === 'none' || /^\d{1,12}$/.test(String(x.v))) && typeof x.to === 'string' && sharedFiles.decks[x.to] && x.to !== d.org.name).map(x => ({ num: x.num, v: String(x.v), to: x.to }));
+    }
+  }
+  if ((d.col || d.rec) && collectionLoadError) skipped.push('the collection and orders (they didn\'t load)');
+  else {
+    if (d.col) { if (d.col.base === sharedFiles.collection.sha) owned = cleanManual(d.col.owned); else skipped.push('the collection (saved since)'); }
+    if (d.rec) {
+      if (d.rec.base === sharedFiles.receiving.sha) { purchases = cleanPurchases(d.rec.purchases); importedOrders = cleanOrders(d.rec.orders); }
+      else skipped.push('orders (saved since)');
+    }
+  }
+  render(); refreshTypesList();
+  draftMine = true;   // this page has it now (and replaces or clears it)
+  if (skipped.length) alert(`Restored what could be. Not restored: ${skipped.join(', ')}. Restoring those would undo a save made after the draft. ` +
+    'The lines that were in the draft are listed above; redo any that are still needed.');
+}
 
 // ---------- Import TCGplayer orders
 // The "OPTCG import" bookmark runs on TCGplayer's Order History page, reads every page of it, and
@@ -4304,6 +4448,9 @@ async function saveAllChanges() {
       orgState.deck = withFreeAllocs(orgState.deck);
       trimmed = before - orgState.deck.reduce((s, d) => s + sumAlloc(d), 0);
     }
+    // a renamed deck remembers its old names (the value graph joins their history); a new deck has none
+    if (mode === 'rename') orgState.renamedFrom = [...new Set([...(orgBase.state.renamedFrom || []), fromName])].filter(n => n !== target).slice(-10);
+    if (mode === 'new') delete orgState.renamedFrom;
     commit.push({ name: target, state: orgState, base: mode === 'new' || mode === 'rename' ? null : orgBase.sha });
     // the old file goes only if the new one was saved, and only if it's still the version loaded here
     if (mode === 'rename') commit.push({ name: fromName, delete: true, base: orgBase.sha, ifSaved: target });
@@ -4608,7 +4755,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=6"></script>
+<script src="mobile.js?v=7"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>
