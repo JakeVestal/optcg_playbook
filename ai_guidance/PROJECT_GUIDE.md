@@ -658,6 +658,14 @@ bookmarklet**. Every rule below protects that path.
 - **"use mine ×N" on a Deck row:** shown (with a green highlight) when the row has card-list copies
   and the collection has free copies of that card number. It converts one copy per click through the
   same accounting, and asks which version if several are free.
+- **"un-allocate" on a Deck row** (`unallocate()`; "Un-allocate one" on the touch card sheet and the
+  phone's deck card): the reverse. Shown on every row with copies from the collection. One owned
+  copy per click stops being used in this deck: the card stays in the deck as a card-list copy (a
+  card to get), and the Change Log shows "Deck: 1 fewer of <card> from the collection". With copies
+  of several versions in the row it asks which (version, how many here, market price), so an
+  expensive alt art can be freed and a standard copy kept. **Moving a card from Deck A to Deck B:**
+  load A, un-allocate, Save changes (only then does the copy count as free for other decks, since
+  other decks' allocations come from their saved files), load B, "use mine".
 - **Persistence:** only in each deck's own file (`alloc` on its deck entries). Saving a deck never
   touches the collection file. Other decks' allocations (`savedDecksAlloc()`, for Available and the
   columns) come from the deck files as loaded from GitHub or last saved here. (Until 2026-11-30

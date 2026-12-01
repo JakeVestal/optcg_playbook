@@ -363,6 +363,8 @@ button.secondary { background: #2a3650; }
 .leader-row { color: var(--gold); font-weight: 600; }
 .side-item.can-use { background: rgba(63,185,80,0.10); border-left: 3px solid #3fb950; padding-left: 6px; }
 .use-mine { padding: 0 7px; font-size: 0.85em; border-radius: 8px; border-color: #3fb950; color: #3fb950; margin-left: 4px; }
+.unalloc { padding: 0 7px; font-size: 0.85em; border-radius: 8px; margin-left: 4px; color: var(--muted); background: transparent; }
+.unalloc:hover { color: var(--text); border-color: var(--muted); }
 .state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap;
   background: transparent; font-family: inherit; line-height: 1.5; vertical-align: middle; cursor: pointer; }
 .state-chip:hover { background: #1e2a42; }
@@ -414,7 +416,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 }
 @media (pointer: coarse) {
   /* bigger tap targets */
-  .card-actions button, .list-row button, .btn-row button, .coll-table td.acts button, .mail-head button, .use-mine {
+  .card-actions button, .list-row button, .btn-row button, .coll-table td.acts button, .mail-head button, .use-mine, .unalloc {
     min-height: 36px; padding: 4px 12px; font-size: 0.82em; }
   .side-item { padding: 9px 2px; }
   .list-row { padding: 6px 0; }
@@ -1523,6 +1525,30 @@ function useFromCollection(deckId) {
   document.getElementById('choose-modal').classList.add('open');
 }
 function closeChooser() { document.getElementById('choose-modal').classList.remove('open'); }
+// "un-allocate" on a Deck row: the reverse of "use mine". One of our copies stops being used in this
+// deck; the card stays in the deck as a card-list copy (a card to get), and once this deck is saved
+// that copy is free for another deck ("use mine" there). Copies of several versions here: asks which.
+function unallocate(deckId) {
+  const e = deck.find(d => d.id === deckId);
+  if (!e || !sumAlloc(e)) return;
+  const num = baseId(e.id), vs = Object.keys(e.alloc).filter(v => e.alloc[v] > 0);
+  const release = v => {
+    e.alloc[v]--; if (!e.alloc[v]) delete e.alloc[v];
+    renderDeck(); afterListChange(num); renderOwned();
+  };
+  if (vs.length === 1) { release(vs[0]); return; }
+  const list = document.getElementById('choose-list');
+  list.replaceChildren();
+  document.getElementById('choose-title').textContent = `Which ${num} should stop being used in this deck?`;
+  vs.forEach(v => {
+    const pid = v === 'none' ? null : Number(v), price = tcgData ? priceOf(num, pid) : null;
+    const b = document.createElement('button');
+    b.textContent = `${versionName(num, pid)}${pid ? '' : ' (version not specified)'} · ${e.alloc[v]} here${price != null ? ' · ' + money(price) : ''}`;
+    b.addEventListener('click', () => { closeChooser(); release(v); });
+    list.appendChild(b);
+  });
+  document.getElementById('choose-modal').classList.add('open');
+}
 
 // The Table keeps a number of copies per card, like the Deck: what the Deck + Table shopping list
 // counts. A card goes on with a playset (4, or 1 for a Leader); − / + on its row change that.
@@ -1626,7 +1652,8 @@ function renderDeck() {
     const c = cardById(d.id);
     const lead = isLeader(c);
     return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}` +
-      (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') + `</div>`;
+      (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') +
+      (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` : '') + `</div>`;
   }).join('') || '<div style="color:var(--muted);">Empty</div>';
   const w = deckWarnings();
   const el = document.getElementById('deck-warnings');
@@ -3461,7 +3488,7 @@ function renderCardSheet() {
   const card = cardById(mainIdByBase[num]) || cardById(id);
   const price = tcgData ? priceOf(num, pid) : null;
   const btn = (act, label) => `<button onclick="sheetAct('${act}')">${label}</button>`;
-  const acts = ctx === 'deck' ? [btn('deck-', '− 1'), btn('deck+', '+ 1')]
+  const acts = ctx === 'deck' ? [btn('deck-', '− 1'), btn('deck+', '+ 1')].concat(sumAlloc(deck.find(d => d.id === id) || {}) ? btn('deck-unalloc', 'Un-allocate one') : [])
     : ctx === 'setaside' ? [btn('restore', 'Back to the card list')]
     : ctx === 'table' ? (pid ? [] : [btn('table-', '− 1'), btn('table+', '+ 1'), btn('table-deck', '+Deck')]).concat(btn('table-x', 'Remove from Table')) : [];
   const onTable = ctx === 'table' && !pid ? (table.find(d => d.id === id && !d.pid) || {}).qty || 0 : 0;
@@ -3483,6 +3510,11 @@ function sheetAct(a) {
   if (!id) return;
   if (a === 'deck-') removeFromDeck(id);
   else if (a === 'deck+') addToDeck(id);
+  else if (a === 'deck-unalloc') {   // several versions: the chooser asks, over the sheet
+    const e = deck.find(d => d.id === id);
+    if (e && Object.keys(e.alloc || {}).filter(v => e.alloc[v] > 0).length > 1) { closeCardSheet(); unallocate(id); return; }
+    unallocate(id);
+  }
   else if (a === 'table-') tableAdj(id, -1);
   else if (a === 'table+') tableAdj(id, 1);
   else if (a === 'table-deck') { closeCardSheet(); tableToDeck(id); return; }   // moves it off the Table, all its copies
@@ -4284,7 +4316,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=4"></script>
+<script src="mobile.js?v=5"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

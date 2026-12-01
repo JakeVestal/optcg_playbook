@@ -437,6 +437,7 @@ function mDeckCardDetail(d) {
     `<div class="m-step"><span class="meta">Copies</span><button onclick="removeFromDeck('${esc(id)}')" aria-label="One fewer">−</button><b>${d.qty}</b>` +
     `<button onclick="addToDeck('${esc(id)}')" aria-label="One more">+</button></div></div></div>` +
     `<div class="m-acts">` + (mine ? `<button class="m-primary" onclick="useFromCollection('${esc(id)}')">Use ours ×${mine}</button>` : '') +
+    (ours ? `<button onclick="unallocate('${esc(id)}')">Un-allocate one</button>` : '') +
     `<button onclick="addToTable('${esc(id)}')">Move to Table</button><button onclick="setAsideCard('${esc(id)}')">Set aside</button>` +
     (arts ? `<button onclick="viewCardArts('${esc(id)}')">Alt arts ×${arts}</button>` : '') + `</div>`;
 }
