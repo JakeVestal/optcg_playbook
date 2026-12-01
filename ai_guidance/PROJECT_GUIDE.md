@@ -517,8 +517,9 @@ bookmarklet**. Every rule below protects that path.
      anyway; writing (`commit`, and the legacy actions) needs it;
    - it writes only `saved_states/<name>.json` (names `[A-Za-z0-9_-]{1,64}`), never `default`, and
      each write only if GitHub still has the version the page started from;
-   - it removes only a deck file (a rename: never `default`, `collection` or `receiving`), only at
-     the exact version the page loaded, and only after the new name was written in the same call;
+   - it removes only a deck file (a rename or Delete deck; never `default`, `collection` or
+     `receiving`), only at the exact version the page loaded, and for a rename only after the new
+     name was written in the same call (`ifSaved`);
    - it accepts requests only from the site's origin, and requests of at most 512 KB;
    - it never returns GitHub error details to the browser.
 
@@ -672,9 +673,23 @@ bookmarklet**. Every rule below protects that path.
   copy per click stops being used in this deck: the card stays in the deck as a card-list copy (a
   card to get), and the Change Log shows "Deck: 1 fewer of <card> from the collection". With copies
   of several versions in the row it asks which (version, how many here, market price), so an
-  expensive alt art can be freed and a standard copy kept. **Moving a card from Deck A to Deck B:**
-  load A, un-allocate, Save changes (only then does the copy count as free for other decks, since
-  other decks' allocations come from their saved files), load B, "use mine".
+  expensive alt art can be freed and a standard copy kept. (By hand, moving a card from Deck A to
+  Deck B is: load A, un-allocate, Save changes, load B, "use mine"; "reassign…" does it in one step.)
+- **"reassign…" on a Deck row** (`reassignCard()`, saved decks only; "Reassign…" on the touch card
+  sheet and the phone's deck card): moves one of our copies from the loaded deck to another saved
+  deck. Asks which version if the row uses several, then which deck (`pickReassignTarget()`):
+  "Decks with this card" first, those that still need it first ("needs 2 (cards to get there)"),
+  then "Other decks (adds a copy there)". The copy is released here at once (it stays as a card to
+  get) and recorded in `reassigns` ([{num, v, to}], one per copy); `otherDecksAlloc()` counts it as
+  used, so it can't be "used mine" again here meanwhile. **One Change Log line** per card, version
+  and deck: 'Reassigned 1x <card> from "A" to "B"' (the card's other lines compare as if the copy
+  were still here); its undo makes the copy ours here again (`undoReassign()`), and undoing the
+  card's own lines (`restoreOrgCard()`) drops its reassignments too. **Save changes** never asks
+  "update or new deck?" (the copy must leave A's file), writes A as usual, and only if A was
+  written, writes each B (`withReassigned()`: one of B's card-list copies of the card becomes ours,
+  or a copy is added), up to 5 files per Worker call. B changed by someone else meanwhile: B isn't
+  written, and the message says the copy is free now (load B, use mine). Loading another deck or
+  Undo all drops pending reassignments.
 - **Persistence:** only in each deck's own file (`alloc` on its deck entries). Saving a deck never
   touches the collection file. Other decks' allocations (`savedDecksAlloc()`, for Available and the
   columns) come from the deck files as loaded from GitHub or last saved here. (Until 2026-11-30
@@ -786,6 +801,16 @@ page loaded it, in which case the first save wins.
   names differing only in capitals in one call). Like every change it's a Change Log line until
   Save changes; the banner and the "Deck: …" chips show the new name with "(renamed)". Loading a
   deck or Undo all drops it. Rename needs a saved deck with a known sha.
+- **Delete deck…** (the banner's red button, saved decks only; `askDeleteDeck()`, `#delete-modal`):
+  asks first ('Deleting "<deck>". Are you sure?' No / Yes, delete it). Yes sets `pendingDelete`: the
+  Change Log's Card Organization column shows 'Delete deck "<deck>"' (and, if its cards have other
+  unsaved changes, '…and the unsaved changes to its cards, dropped with it'); the banner says
+  "(deleted when you click Save changes)" with **Keep it** in place of Rename / Delete. Clicking the
+  line (or Keep it) keeps the deck. **Save changes** sends `{name, delete: true, base}` (no write;
+  the Worker removes the file only at that exact version): done → the deck's file is gone and a new
+  blank deck is loaded ("✓ Saved: deleted deck "<deck>""); someone saved it meanwhile → not
+  deleted, the page shows their version. Pending reassignments still go to their decks. Rename is
+  refused while a delete is pending. Its value-graph history stays (as a hidden line).
 - **The Change Log** (`#changes-box`, full width above the three columns) is always visible, in
   one of three looks (`renderChanges()`):
   - **Intro** (class `intro`, nothing unsaved): "Change Log", what's loaded, and what you can do
@@ -801,9 +826,17 @@ page loaded it, in which case the first save wins.
     number, if it was in exactly one place and is now in exactly one other, one purple line
     "<card> (Nx) moved from Deck to Table" ("(2x → 4x)" when the copies changed on the way);
     otherwise Deck +/− (with "(n from the collection)"), Table +N / −N (copies), Set Aside +/−,
-    and upgrade lines. A rename adds 'Deck renamed: "old" → "new"' (undo keeps the old name).
+    and upgrade lines. A rename adds 'Deck renamed: "old" → "new"' (undo keeps the old name);
+    reassignments add 'Reassigned 1x … from "A" to "B"'; a delete shows only 'Delete deck "…"'.
+    **Nothing unsaved without a line:** if a card's saved details differ but none of those lines
+    describe it, it still gets one: "Deck: <card>: our copies are now 1 Alternate Art (were 1
+    standard)" when the versions of ours changed with the same count, or "<card>: another
+    printing of the card (same copies)" when only its id did. (Checked 2026-12-01 for every
+    operation on the page: each one shows a line, and undoing its lines leaves nothing unsaved.)
   - **Collection** (`collectionChanges()`): owned +/− per card and version.
-  - **Receiving** (`receivingChanges()`): one "Imported from TCGplayer" line per order, Arrived,
+  - **Receiving** (`receivingChanges()`; first `settleReceiving()`: a line that's back exactly as
+    saved except its `changedAt`, e.g. Arrived then ↩, gets its saved `changedAt` back, so it's not
+    "unsaved"): one "Imported from TCGplayer" line per order, Arrived,
     Back to In the mail, Removed, and for orders that came short: Checked in (some copies missing),
     Missing, Arrived after all, Refunded (was missing), and one note line per order.
 

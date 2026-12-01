@@ -216,6 +216,9 @@ button.secondary { background: #2a3650; }
 .deck-banner .db-label { font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .deck-banner .db-name { font-size: 1.15em; font-weight: 700; color: var(--gold); overflow-wrap: anywhere; }
 .deck-banner .db-name .meta { font-size: 0.7em; font-weight: 400; }
+.deck-banner .db-del { font-size: 0.7em; font-weight: 600; color: var(--accent); }
+button.danger { background: transparent; border-color: var(--accent); color: #ff6b74; }
+button.danger:hover { background: rgba(230,57,70,0.15); }
 .deck-banner .db-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .panel-sub { margin: -4px 0 4px; font-size: 0.75em; color: var(--muted); }
 .table-count { margin: 0 0 6px; font-size: 0.85em; color: var(--text); }
@@ -636,7 +639,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <div class="changes-intro" id="changes-intro">
     <div class="meta" id="intro-deck"></div>
     <ul>
-      <li><button class="active" onclick="loadState()" title="Open a saved deck (its Deck, Table and Set Aside), or start a new blank one. The filters reset to the defaults, with the Leader's colors.">Load Deck</button> <strong>Edit a saved deck:</strong> load it, then change its Deck, Table or Set Aside.</li>
+      <li><strong>Edit a saved deck:</strong> Load Deck in the banner below, then change its Deck, Table or Set Aside.</li>
       <li><strong>Start a new deck:</strong> add cards to the Deck, the Table or Set Aside (+Deck, +Table and × on any card).</li>
       <li><strong>Update the collection:</strong> +Own on a card, or + / − in the Collection box.</li>
       <li><strong>Update receiving:</strong> refresh In the mail by importing your TCGplayer orders (the OPTCG import bookmark), or click Arrived when cards come in (Some missing… when an order came short).</li>
@@ -849,6 +852,18 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 </div>
 
+<!-- Delete deck: asks first (askDeleteDeck / deleteChoice) -->
+<div class="modal" id="delete-modal" onclick="deleteChoice(false)" style="overflow-y:auto; align-items:flex-start; padding-top:80px;">
+  <div style="background:var(--panel); border:1px solid var(--accent); border-radius:12px; padding:16px; max-width:440px; width:92%;" onclick="event.stopPropagation()">
+    <h3 style="margin:0; color:#ff6b74;" id="delete-title"></h3>
+    <p class="meta" id="delete-text" style="margin:8px 0 0;"></p>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="secondary" onclick="deleteChoice(false)">No</button>
+      <button class="danger" id="delete-yes" onclick="deleteChoice(true)">Yes, delete it</button>
+    </div>
+  </div>
+</div>
+
 <!-- Check in an order: how many of each card arrived; the rest is logged as Missing -->
 <div class="modal" id="checkin-modal" onclick="closeCheckIn()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:640px; width:92%;" onclick="event.stopPropagation()">
@@ -990,6 +1005,12 @@ let currentStateName = 'default';
 // Rename (renameDeck()): the loaded deck's new name until Save changes, which saves the deck under
 // it and removes the old file. A Change Log line like every other change. null = not renamed.
 let pendingRename = null;
+// Delete deck (the banner's Delete deck…): true until Save changes, which removes the deck's file.
+let pendingDelete = false;
+// Reassign (a Deck row's reassign…): copies of ours moving from the loaded deck to another saved
+// deck, one entry per copy: [{ num, v (version: pid or 'none'), to (deck name) }]. The loaded deck
+// already shows them as released; the other deck gets them when Save changes writes it.
+let reassigns = [];
 function renderStateName() {
   const fresh = isDefaultName(currentStateName);
   const label = fresh ? (deck.length || table.length || setAside.size ? 'New deck (not saved yet)' : '')
@@ -1007,14 +1028,18 @@ function renderDeckBanner() {
   const fresh = isDefaultName(currentStateName);
   const lead = deck.find(d => isLeader(cardById(d.id))), lc = lead && cardById(lead.id);
   const main = deck.filter(d => !isLeader(cardById(d.id))).reduce((s, d) => s + d.qty, 0);
-  const note = pendingRename ? ` <span class="meta">(renamed from "${esc(currentStateName)}": saved with Save changes)</span>`
+  const note = pendingDelete ? ' <span class="db-del">(deleted when you click Save changes)</span>'
+    : pendingRename ? ` <span class="meta">(renamed from "${esc(currentStateName)}": saved with Save changes)</span>`
     : fresh ? ' <span class="meta">(not saved yet: Save changes asks for its name)</span>' : '';
   el.innerHTML = (lc ? `<img class="db-pic" src="${proxyImg(lc.id)}" alt="${esc(lc.name)}" data-hover-id="${esc(lc.id)}" ` +
       `onerror="this.onerror=null;this.src='${officialImg(lc.id)}'" onclick="openModal(this.src)">` : '') +
     `<div class="db-text"><div class="db-label">Loaded deck</div>` +
     `<div class="db-name">${esc(fresh ? 'New deck' : pendingRename || currentStateName)}${note}</div>` +
     `<div class="meta">${lc ? `Leader: ${esc(lc.id)} ${esc(lc.name)}${lc.colors ? ' · ' + esc(lc.colors.split('|').filter(Boolean).join('/')) : ''}` : 'No Leader yet'} · ${main}/50 cards</div></div>` +
-    `<div class="db-btns">` + (fresh ? '' : `<button class="secondary" onclick="renameDeck()" title="Give this deck a new name. Like every change it shows in the Change Log and is saved with Save changes.">Rename…</button>`) +
+    `<div class="db-btns">` + (fresh ? '' : pendingDelete
+      ? `<button class="secondary" onclick="pendingDelete = false; renderStateName(); scheduleChanges();" title="Don't delete this deck (the same as clicking its line in the Change Log)">Keep it</button>`
+      : `<button class="secondary" onclick="renameDeck()" title="Give this deck a new name. Like every change it shows in the Change Log and is saved with Save changes.">Rename…</button>` +
+        `<button class="danger" onclick="askDeleteDeck()" title="Delete this deck. Asks first; then it's a Change Log line, and the deck is removed when you click Save changes.">Delete deck…</button>`) +
     `<button class="secondary" onclick="loadState()" title="Open another saved deck, or start a new blank one">Load Deck</button></div>`;
 }
 // The mobile site (mobile.js) is on when <html> has the class m-on (decided in <head>).
@@ -1444,7 +1469,11 @@ function savedDecksAlloc(except = null) {
   return m;
 }
 // the loaded deck is counted from the working deck instead
-const otherDecksAlloc = () => savedDecksAlloc(currentStateName);
+const otherDecksAlloc = () => {
+  const m = savedDecksAlloc(currentStateName);
+  reassigns.forEach(x => { const k = allocKey(x.num, x.v); m[k] = (m[k] || 0) + 1; });   // on their way to another deck
+  return m;
+};
 function availableFor(akey) {
   return (ownedByAllocKey()[akey] || 0) - (otherDecksAlloc()[akey] || 0) - (workingAlloc()[akey] || 0);
 }
@@ -1532,6 +1561,104 @@ function closeChooser() {
   document.getElementById('choose-modal').classList.remove('open');
   if (useAll) finishUseAll();   // Cancel during "Use mine for all": keep what's done, stop there
 }
+// "reassign…" on a Deck row (saved decks): move one of our copies from this deck to another saved
+// deck in one step. Asks which version (if the row uses several), then which deck: decks that still
+// need the card first ("needs 2": card-list copies there), then decks with it, then the rest ("adds a
+// copy"). One Change Log line; Save changes writes this deck, then the other one, where one of its
+// card-list copies of the card becomes ours (or a copy is added). The other deck is written only if
+// this one saved, so a copy is never ours in two decks.
+function reassignCard(deckId) {
+  const e = deck.find(d => d.id === deckId);
+  if (!e || !sumAlloc(e) || savingAll || isDefaultName(currentStateName)) return;
+  const num = baseId(e.id), vs = Object.keys(e.alloc).filter(v => e.alloc[v] > 0);
+  if (vs.length === 1) { pickReassignTarget(deckId, vs[0]); return; }
+  const list = document.getElementById('choose-list');
+  list.replaceChildren();
+  document.getElementById('choose-title').textContent = `Reassign which ${num}?`;
+  vs.forEach(v => {
+    const pid = v === 'none' ? null : Number(v), price = tcgData ? priceOf(num, pid) : null;
+    const b = document.createElement('button');
+    b.textContent = `${versionName(num, pid)}${pid ? '' : ' (version not specified)'} · ${e.alloc[v]} here${price != null ? ' · ' + money(price) : ''}`;
+    b.addEventListener('click', () => pickReassignTarget(deckId, v));
+    list.appendChild(b);
+  });
+  document.getElementById('choose-modal').classList.add('open');
+}
+function pickReassignTarget(deckId, v) {
+  const e = deck.find(d => d.id === deckId);
+  if (!e || !(e.alloc && e.alloc[v] > 0)) { closeChooser(); return; }
+  const num = baseId(e.id), pid = v === 'none' ? null : Number(v);
+  const decks = Object.keys(sharedFiles.decks).filter(n => n !== currentStateName).map(n => {
+    const list = sharedFiles.decks[n].state.deck.filter(d => baseId(d.id) === num);
+    const qty = list.reduce((s, d) => s + d.qty, 0), ours = list.reduce((s, d) => s + sumAlloc(d), 0);
+    const coming = reassigns.filter(x => x.num === num && x.to === n).length;
+    return { n, qty, need: qty - ours - coming };
+  }).sort((a, b) => (b.need > 0) - (a.need > 0) || (b.qty > 0) - (a.qty > 0) || a.n.localeCompare(b.n));
+  const list = document.getElementById('choose-list');
+  list.replaceChildren();
+  document.getElementById('choose-title').textContent =
+    `Reassign 1x ${num} ${versionName(num, pid)}${pid ? '' : ' (version not specified)'} to which deck? (It stays in "${currentStateName}" as a card to get.)`;
+  let group = '';
+  decks.forEach(d => {
+    const g = d.qty ? 'Decks with this card' : 'Other decks (adds a copy there)';
+    if (g !== group) { group = g; const h = document.createElement('div'); h.className = 'meta'; h.textContent = g; list.appendChild(h); }
+    const b = document.createElement('button');
+    b.textContent = `${d.n} · ${d.need > 0 ? `needs ${d.need} (card${d.need === 1 ? '' : 's'} to get there)` : d.qty ? `has ${d.qty}, all ours: adds a copy` : 'adds a copy'}`;
+    b.addEventListener('click', () => {
+      closeChooser();
+      const cur = deck.find(x => x.id === deckId);
+      if (!cur || !(cur.alloc && cur.alloc[v] > 0)) return;
+      cur.alloc[v]--; if (!cur.alloc[v]) delete cur.alloc[v];   // released here, like un-allocate
+      reassigns.push({ num, v, to: d.n });
+      renderDeck(); afterListChange(num); renderOwned();
+    });
+    list.appendChild(b);
+  });
+  if (!decks.length) { const h = document.createElement('div'); h.className = 'meta'; h.textContent = 'There are no other saved decks.'; list.appendChild(h); }
+  document.getElementById('choose-modal').classList.add('open');
+}
+// the Reassigned line's undo: those copies are ours here again
+function undoReassign(num, v, to) {
+  const n = reassigns.filter(x => x.num === num && x.v === v && x.to === to).length;
+  reassigns = reassigns.filter(x => !(x.num === num && x.v === v && x.to === to));
+  let e = deck.find(d => baseId(d.id) === num);
+  if (!e) { e = { id: mainIdByBase[num] || num, qty: 0 }; deck.push(e); }
+  e.alloc = e.alloc || {};
+  for (let i = 0; i < n; i++) { if (sumAlloc(e) >= e.qty) e.qty++; e.alloc[v] = (e.alloc[v] || 0) + 1; }
+}
+// The other deck's file with reassigned copies added: one of its card-list copies of the card
+// becomes ours, or a copy is added.
+function withReassigned(state, moves) {
+  const st = cleanOrg(state);
+  moves.forEach(({ num, v }) => {
+    let e = st.deck.find(d => baseId(d.id) === num);
+    if (!e) { e = { id: mainIdByBase[num] || num, qty: 0 }; st.deck.push(e); }
+    e.alloc = e.alloc || {};
+    if (sumAlloc(e) >= e.qty) e.qty++;
+    e.alloc[v] = (e.alloc[v] || 0) + 1;
+  });
+  return cleanOrg(st);
+}
+
+// ---------- Delete deck (the banner's Delete deck…): asks first, then it's a Change Log line; Save
+// changes removes the file (only if nobody saved the deck in the meantime). Undo keeps the deck.
+function askDeleteDeck() {
+  if (savingAll || isDefaultName(currentStateName) || pendingDelete) return;
+  const dirty = orgSnapshot(currentOrg()) !== orgSnapshot(orgBase.state);
+  document.getElementById('delete-title').textContent = `Deleting "${currentStateName}". Are you sure?`;
+  document.getElementById('delete-text').textContent = 'The deck is removed from GitHub when you click Save changes. Until then it\'s a line in the Change Log, and clicking that line keeps the deck.' +
+    (dirty ? ' Unsaved changes to its cards are dropped with it.' : '');
+  document.getElementById('delete-modal').classList.add('open');
+}
+function deleteChoice(yes) {
+  document.getElementById('delete-modal').classList.remove('open');
+  if (!yes) return;
+  pendingDelete = true;
+  pendingRename = null;
+  renderStateName();
+  scheduleChanges();
+}
+
 // "Use mine for all ×N" (Deck box): every row's "use mine" at once, as many copies as each can
 // take. A card whose free copies are all one version is filled straight away; for a card with free
 // copies of several versions the chooser asks, one copy at a time, like "use mine" does (with Skip
@@ -1717,7 +1844,8 @@ function renderDeck() {
     const lead = isLeader(c);
     return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}` +
       (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') +
-      (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` : '') + `</div>`;
+      (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` +
+        (isDefaultName(currentStateName) ? '' : `<button class="unalloc" onclick="event.stopPropagation(); reassignCard('${esc(d.id)}')" title="Move one of our copies to another saved deck: pick the deck; Save changes writes both decks. It stays here as a card to get.">reassign…</button>`) : '') + `</div>`;
   }).join('') || '<div style="color:var(--muted);">Empty</div>';
   const w = deckWarnings();
   const el = document.getElementById('deck-warnings');
@@ -1780,7 +1908,7 @@ function orgSnapshot(o) {   // order-independent, for "is anything different?"
     setAside: c.setAside.sort()
   });
 }
-const orgDirty = () => !!pendingRename || orgSnapshot(currentOrg()) !== orgSnapshot(orgBase.state);
+const orgDirty = () => !!pendingRename || pendingDelete || reassigns.length > 0 || orgSnapshot(currentOrg()) !== orgSnapshot(orgBase.state);
 
 function nameOf(id, pid) { return `${baseId(id)} ${pid ? versionName(id, pid) : ((cardById(mainIdByBase[baseId(id)]) || cardById(id) || {}).name || '')}`; }
 function signed(n) { return n > 0 ? `+${n}` : `${n}`; }
@@ -1789,8 +1917,37 @@ const LOC_NAMES = { deck: 'Deck', table: 'Table', setAside: 'Set Aside' };
 function orgChanges() {
   const b = cleanOrg(orgBase.state), m = cleanOrg(currentOrg()), out = [];
   const savedName = isDefaultName(currentStateName) ? 'the blank new deck (nowhere)' : `"${currentStateName}" on GitHub`;
+  // reassigned copies: one line per card, version and deck; the card lines below compare as if they
+  // were still here, so a reassignment is never also a "fewer from the collection" line
+  const groups = new Map();
+  reassigns.forEach(x => { const k = `${x.num}|${x.v}|${x.to}`; groups.set(k, { ...x, n: (groups.get(k) || { n: 0 }).n + 1 }); });
+  const reLines = [...groups.values()].map(x => ({ cls: 'move',
+    text: `Reassigned ${x.n}x ${nameOf(x.num, x.v === 'none' ? null : Number(x.v))}${x.v === 'none' ? ' (version not specified)' : ''} from "${currentStateName}" to "${x.to}"`,
+    undo: () => undoReassign(x.num, x.v, x.to), tip: `keeps ${x.n === 1 ? 'this copy' : 'these copies'} in "${currentStateName}"` }));
+  reassigns.forEach(x => { const e = m.deck.find(d => baseId(d.id) === x.num); if (e) { e.alloc = e.alloc || {}; e.alloc[x.v] = (e.alloc[x.v] || 0) + 1; } });
+  if (pendingDelete) {
+    // the deck goes; any other unsaved changes to its cards go with it
+    const dropped = orgSnapshot(m) !== orgSnapshot(b);
+    return [{ cls: 'del', text: `Delete deck "${currentStateName}"`, undo: () => { pendingDelete = false; }, tip: `keeps "${currentStateName}"` },
+      ...(dropped ? [{ cls: '', text: `…and the unsaved changes to its cards, dropped with it`, tip: 'puts its Deck, Table and Set Aside back as saved',
+        undo: () => { const s0 = cleanOrg(orgBase.state); deck = s0.deck; table = s0.table; setAside = new Set(s0.setAside); reassigns = []; } }] : []),
+      ...reLines];
+  }
   if (pendingRename) out.push({ cls: 'move', text: `Deck renamed: "${currentStateName}" → "${pendingRename}"`,
     undo: () => { pendingRename = null; }, tip: `keeps the name "${currentStateName}"` });
+  out.push(...reLines);
+  // per card, everything that's saved for it; a difference that none of the lines below describe
+  // (which version of ours is used, another printing's id) still gets a line
+  const sig = (o, num) => JSON.stringify([
+    o.deck.filter(d => baseId(d.id) === num).map(d => [d.id, d.qty, sortObj(d.alloc || {})]).sort((x, y) => x[0].localeCompare(y[0])),
+    o.table.filter(d => !d.pid && baseId(d.id) === num).map(d => [d.id, d.qty]).sort((x, y) => x[0].localeCompare(y[0])),
+    o.setAside.filter(x => baseId(x) === num).sort()]);
+  const versionsOf = (o, num) => {
+    const v = {};
+    o.deck.filter(d => baseId(d.id) === num).forEach(d => Object.entries(d.alloc || {}).forEach(([k, n]) => { if (n > 0) v[k] = (v[k] || 0) + n; }));
+    return sortObj(v);
+  };
+  const versionsText = (num, v) => Object.entries(v).map(([k, n]) => `${n} ${k === 'none' ? 'version not specified' : versionName(num, Number(k))}`).join(' + ') || 'none';
   // card number -> where it is: { deck: copies, alloc: copies from the collection, table: copies, setAside }
   const where = o => {
     const w = {};
@@ -1806,6 +1963,7 @@ function orgChanges() {
   new Set([...Object.keys(B), ...Object.keys(M)]).forEach(num => {
     const be = B[num], me = M[num], bl = locs(be), ml = locs(me), name = nameOf(num, null);
     const undo = () => restoreOrgCard(num), tip = `puts ${num} back where it is in ${savedName}`;
+    const before = out.length;
     if (bl.length === 1 && ml.length === 1 && bl[0] !== ml[0]) {   // one place before, another now
       const q0 = copiesAt(bl[0], be), q1 = copiesAt(ml[0], me), q = q1 || q0;
       const qty = q0 && q1 && q0 !== q1 ? ` (${q0}x → ${q1}x)` : q > 1 ? ` (${q}x)` : '';
@@ -1823,6 +1981,12 @@ function orgChanges() {
     if (mt !== bt) out.push({ cls: mt > bt ? 'add' : 'del', text: `Table ${signed(mt - bt)} ${name}`, undo, tip });
     const had = !!(be && be.setAside), has = !!(me && me.setAside);
     if (had !== has) out.push({ cls: has ? 'add' : 'del', text: `${LOC_NAMES.setAside} ${has ? '+' : '−'} ${name}`, undo, tip });
+    if (out.length === before && sig(b, num) !== sig(m, num)) {
+      const bv = versionsOf(b, num), mv = versionsOf(m, num);
+      out.push({ cls: '', undo, tip, text: JSON.stringify(bv) !== JSON.stringify(mv)
+        ? `Deck: ${name}: our copies are now ${versionsText(num, mv)} (were ${versionsText(num, bv)})`
+        : `${name}: another printing of the card (same copies)` });
+    }
   });
   const ukey = d => baseId(d.id) + '|' + d.pid;   // alt-art upgrades on the Table
   const bu = new Set(b.table.filter(d => d.pid).map(ukey)), mu = new Set(m.table.filter(d => d.pid).map(ukey));
@@ -1831,6 +1995,19 @@ function orgChanges() {
   m.table.filter(d => d.pid && !bu.has(ukey(d))).forEach(d => out.push(up(d, false)));
   b.table.filter(d => d.pid && !mu.has(ukey(d))).forEach(d => out.push(up(d, true)));
   return out;
+}
+
+// An order line that's back exactly as saved apart from when its status last changed (Arrived, then
+// back to the mail) is as saved: it gets its saved changedAt back, so "unsaved" and the Change Log agree.
+function settleReceiving() {
+  if (collectionLoadError) return;
+  const saved = new Map(cleanPurchases(sharedFiles.receiving.state.purchases).map(p => [p.key, p]));
+  purchases.forEach(p => {
+    const sv = saved.get(p.key);
+    if (!sv || (p.changedAt || '') === sv.changedAt) return;
+    const c = cleanPurchases([p])[0];
+    if (c && JSON.stringify({ ...c, changedAt: '' }) === JSON.stringify({ ...sv, changedAt: '' })) p.changedAt = sv.changedAt;
+  });
 }
 
 function collectionChanges() {
@@ -1910,6 +2087,7 @@ function receivingChanges() {
 // comes back from Set Aside, which removed them).
 function restoreOrgCard(num) {
   const b = cleanOrg(orgBase.state);
+  reassigns = reassigns.filter(x => x.num !== num);
   const fromSetAside = [...setAside].some(x => baseId(x) === num);
   deck = deck.filter(d => baseId(d.id) !== num).concat(b.deck.filter(d => baseId(d.id) === num));
   table = table.filter(d => baseId(d.id) !== num || (d.pid && !fromSetAside))
@@ -1958,7 +2136,7 @@ function undoAll() {
   if (!n || savingAll || !confirm(`Undo all ${n} unsaved change${n > 1 ? 's' : ''}? Everything goes back to how it is on GitHub.`)) return;
   const b = cleanOrg(orgBase.state);
   deck = b.deck; table = b.table; setAside = new Set(b.setAside);
-  pendingRename = null;
+  pendingRename = null; pendingDelete = false; reassigns = [];
   if (!collectionLoadError) {
     owned = deepCopy(sharedFiles.collection.state.owned);
     purchases = deepCopy(sharedFiles.receiving.state.purchases);
@@ -1988,6 +2166,7 @@ function scheduleChanges() {
 function renderChanges() {
   const box = document.getElementById('changes-box');
   if (!box) return;
+  settleReceiving();
   const org = orgChanges(), col = collectionLoadError ? [] : collectionChanges(), rec = collectionLoadError ? [] : receivingChanges();
   const n = org.length + col.length + rec.length;
   const fresh = isDefaultName(currentStateName), newDeck = org.length > 0 && fresh;
@@ -3552,7 +3731,8 @@ function renderCardSheet() {
   const card = cardById(mainIdByBase[num]) || cardById(id);
   const price = tcgData ? priceOf(num, pid) : null;
   const btn = (act, label) => `<button onclick="sheetAct('${act}')">${label}</button>`;
-  const acts = ctx === 'deck' ? [btn('deck-', '− 1'), btn('deck+', '+ 1')].concat(sumAlloc(deck.find(d => d.id === id) || {}) ? btn('deck-unalloc', 'Un-allocate one') : [])
+  const acts = ctx === 'deck' ? [btn('deck-', '− 1'), btn('deck+', '+ 1')].concat(sumAlloc(deck.find(d => d.id === id) || {})
+      ? [btn('deck-unalloc', 'Un-allocate one')].concat(isDefaultName(currentStateName) ? [] : btn('deck-reassign', 'Reassign…')) : [])
     : ctx === 'setaside' ? [btn('restore', 'Back to the card list')]
     : ctx === 'table' ? (pid ? [] : [btn('table-', '− 1'), btn('table+', '+ 1'), btn('table-deck', '+Deck')]).concat(btn('table-x', 'Remove from Table')) : [];
   const onTable = ctx === 'table' && !pid ? (table.find(d => d.id === id && !d.pid) || {}).qty || 0 : 0;
@@ -3574,6 +3754,7 @@ function sheetAct(a) {
   if (!id) return;
   if (a === 'deck-') removeFromDeck(id);
   else if (a === 'deck+') addToDeck(id);
+  else if (a === 'deck-reassign') { closeCardSheet(); reassignCard(id); return; }
   else if (a === 'deck-unalloc') {   // several versions: the chooser asks, over the sheet
     const e = deck.find(d => d.id === id);
     if (e && Object.keys(e.alloc || {}).filter(v => e.alloc[v] > 0).length > 1) { closeCardSheet(); unallocate(id); return; }
@@ -3965,7 +4146,7 @@ function applyDeckFilters() {
 function applyOrg(name, file, { keepFilters = false } = {}) {
   const st = cleanOrg(file ? file.state : BLANK_ORG);
   currentStateName = name;
-  pendingRename = null;
+  pendingRename = null; pendingDelete = false; reassigns = [];
   orgBase = { name, sha: file ? file.sha : null, state: deepCopy(st) };
   deck = st.deck; table = st.table; setAside = new Set(st.setAside);
   if (keepFilters) { render(); refreshTypesList(); } else applyDeckFilters();
@@ -4041,6 +4222,7 @@ function askDeckName(question, typed = '', self = null) {
 function renameDeck() {
   if (savingAll) return;
   if (isDefaultName(currentStateName)) { alert("This deck isn't saved yet: Save changes asks for its name."); return; }
+  if (pendingDelete) { alert('This deck is set to be deleted. Click "Keep it" first to rename it instead.'); return; }
   if (!orgBase.sha) { alert("This deck can't be renamed right now (it came from the site's copy, not GitHub). Reload the page and try again."); return; }
   const name = askDeckName(`New name for the deck "${currentStateName}" (letters, numbers, _ and -; spaces become _):`,
     pendingRename || currentStateName, currentStateName);
@@ -4095,12 +4277,16 @@ async function saveAllChanges() {
   const fromName = currentStateName;
   let target = null, mode = null;
   if (orgD) {
-    // renamed: save under the new name, no "update or new deck?" question
-    mode = pendingRename && !isDefaultName(fromName) ? 'rename' : isDefaultName(fromName) ? 'new' : await askSaveMode(fromName);
+    // deleted, renamed or copies reassigned: no "update or new deck?" question (a reassigned copy
+    // must leave this deck's file, so it's always an update)
+    const saved = !isDefaultName(fromName);
+    mode = saved && pendingDelete ? 'delete' : saved && pendingRename ? 'rename' : !saved ? 'new'
+      : reassigns.length ? 'update' : await askSaveMode(fromName);
     if (!mode) return;
     target = mode === 'rename' ? pendingRename : mode === 'new' ? askNewDeckName() : fromName;
     if (!target) return;
   }
+  const moves = reassigns.slice();   // reassigned copies, written to their decks after this one saves
   const password = await getPassword();
   if (!password) return;
   // the change lines being saved: if a file turns out to be taken, these say exactly what was lost
@@ -4108,7 +4294,10 @@ async function saveAllChanges() {
   const now = new Date().toISOString();
   const commit = [];
   let orgState = null, trimmed = 0;
-  if (orgD) {
+  if (orgD && mode === 'delete') {
+    // only if it's still the version loaded here (nobody saved it in the meantime)
+    commit.push({ name: fromName, delete: true, base: orgBase.sha });
+  } else if (orgD) {
     orgState = cleanOrg(currentOrg());
     if (mode === 'new' && !isDefaultName(fromName)) {
       const before = orgState.deck.reduce((s, d) => s + sumAlloc(d), 0);
@@ -4133,8 +4322,8 @@ async function saveAllChanges() {
       const err = (data && data.error) || '';
       alert(/unknown action/.test(err)
         ? "Nothing was saved: the save service (Cloudflare Worker) hasn't been updated for this version of the page yet."
-        : mode === 'rename' && /bad files/.test(err)
-          ? 'Nothing was saved: renaming a deck needs the updated save service (paste worker/optcg-state.js into the Cloudflare Worker). To save everything else now, undo the "Deck renamed" line first.'
+        : (mode === 'rename' || mode === 'delete') && /bad files/.test(err)
+          ? `Nothing was saved: ${mode === 'rename' ? 'renaming' : 'deleting'} a deck needs the updated save service (paste worker/optcg-state.js into the Cloudflare Worker). To save everything else now, undo the "${mode === 'rename' ? 'Deck renamed' : 'Delete deck'}" line first.`
           : 'Nothing was saved: ' + (err || `the save service answered ${res.status}`));
       return;
     }
@@ -4148,8 +4337,15 @@ async function saveAllChanges() {
 
   const by = {};
   results.forEach(r => { if (r && r.name) by[r.name] = r; });
-  const lost = [], problems = [], refresh = [];
-  if (orgD) {
+  const lost = [], problems = [], refresh = [], movedTo = [];
+  if (orgD && mode === 'delete') {
+    const r = by[fromName] || {};
+    if (r.ok) delete sharedFiles.decks[fromName];
+    else if (r.conflict) {
+      problems.push(`Someone else saved "${fromName}" while you were working, so it was not deleted. The page now shows their version; delete it again if you still want to.`);
+      refresh.push(fromName);
+    } else problems.push(`"${fromName}" was not deleted (${r.error || 'no answer'}). Try again.`);
+  } else if (orgD) {
     const r = by[target] || {};
     if (r.ok) {
       sharedFiles.decks[target] = { sha: r.sha, state: deepCopy(orgState) };
@@ -4186,6 +4382,37 @@ async function saveAllChanges() {
     else if (r.conflict) { lost.push([label, ls]); refresh.push(name); }
     else problems.push(`${label} was not saved (${r.error || 'no answer'}). Your changes are still here; try again.`);
   });
+  // reassigned copies go to their decks only once this deck's file was written (or deleted), so a
+  // copy is never ours in two decks. Up to 5 files per call (the Worker's limit).
+  const orgOk = orgD && (by[mode === 'delete' ? fromName : target] || {}).ok;
+  if (orgOk && moves.length) {
+    reassigns = [];
+    const byDeck = new Map();
+    moves.forEach(x => { if (!byDeck.has(x.to)) byDeck.set(x.to, []); byDeck.get(x.to).push(x); });
+    const files = [...byDeck].filter(([n]) => sharedFiles.decks[n]).map(([n, ms]) => ({ name: n, state: withReassigned(sharedFiles.decks[n].state, ms), base: sharedFiles.decks[n].sha, ms }));
+    const desc = ms => ms.map(x => `${x.num} ${versionName(x.num, x.v === 'none' ? null : Number(x.v))}`).join(', ');
+    [...byDeck.keys()].filter(n => !sharedFiles.decks[n]).forEach(n =>
+      problems.push(`"${n}" isn't a saved deck any more, so the reassigned ${desc(byDeck.get(n))} went nowhere: ${byDeck.get(n).length === 1 ? 'it is' : 'they are'} free now.`));
+    for (let i = 0; i < files.length; i += 5) {
+      const chunk = files.slice(i, i + 5);
+      let res2 = [];
+      try {
+        const { res, data } = await workerCall({ action: 'commit', password, files: chunk.map(({ name, state, base }) => ({ name, state, base })) });
+        res2 = res.ok && data && Array.isArray(data.results) ? data.results : [];
+      } catch (e) { /* reported below */ }
+      chunk.forEach(f => {
+        const r = res2.find(x => x && x.name === f.name) || {};
+        if (r.ok) { sharedFiles.decks[f.name] = { sha: r.sha, state: deepCopy(f.state) }; movedTo.push(f.name); }
+        else {
+          problems.push(`The reassigned ${desc(f.ms)} ${f.ms.length === 1 ? 'is' : 'are'} no longer used in "${mode === 'rename' ? target : fromName}", but ` +
+            (r.conflict ? `someone else saved "${f.name}" meanwhile, so ${f.ms.length === 1 ? "it wasn't" : "they weren't"} added there.`
+              : `"${f.name}" couldn't be saved (${r.error || 'no answer'}).`) + ` ${f.ms.length === 1 ? 'It is' : 'They are'} free now: load "${f.name}" and use mine.`);
+          if (r.conflict) refresh.push(f.name);
+        }
+      });
+    }
+  }
+  if (orgOk && mode === 'delete') applyOrg('default', null, { keepFilters: true });   // the deck is gone: a new blank deck
   if (refresh.length && !(await refreshFromGitHub(refresh)))
     problems.push("The latest version couldn't be loaded. Please reload the page before making more changes.");
   setSaving(false);
@@ -4199,7 +4426,8 @@ async function saveAllChanges() {
   }
   if (problems.length) alert(problems.join('\n\n'));
   if (!lost.length && !problems.length) flashSaved([
-    ...(orgD ? [mode === 'rename' ? `deck "${target}" (renamed from "${fromName}")` : `${mode === 'new' ? 'new deck' : 'deck'} "${target}"`] : []),
+    ...(orgD ? [mode === 'delete' ? `deleted deck "${fromName}"` : mode === 'rename' ? `deck "${target}" (renamed from "${fromName}")` : `${mode === 'new' ? 'new deck' : 'deck'} "${target}"`] : []),
+    ...movedTo.map(n => `deck "${n}" (reassigned card${moves.filter(x => x.to === n).length === 1 ? '' : 's'})`),
     ...(colD ? ['Collection'] : []), ...(recD ? ['Receiving'] : [])]);
   if (trimmed && by[target] && by[target].ok) {
     alert(`Saved as the new deck "${target}". ${trimmed} card${trimmed > 1 ? 's' : ''} from the collection ${trimmed > 1 ? 'are' : 'is'} still used by "${fromName}", ` +
