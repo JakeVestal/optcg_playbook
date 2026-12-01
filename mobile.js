@@ -398,7 +398,8 @@ function mDeckHTML() {
   h += `<div class="m-list">` + (mDeckTab === 'table' ? mTableRows() : mDeckTab === 'setAside' ? mSetAsideRows() : mDeckRows()) + `</div>`;
   const deckNeed = shoppingNeeds(false).reduce((s, x) => s + x.need, 0);
   const tableAdds = shoppingNeeds(true).reduce((s, x) => s + x.need, 0) > deckNeed || shoppingUpgrades().length > 0;
-  const acts = [deckNeed ? `<button onclick="openShoppingList(false)">Shopping list</button>` : '',
+  const acts = [useMineTotal() ? `<button class="m-primary" onclick="useMineAll()">Use ours for all ×${useMineTotal()}</button>` : '',
+    deckNeed ? `<button onclick="openShoppingList(false)">Shopping list</button>` : '',
     tableAdds ? `<button onclick="openShoppingList(true)">Shopping list: Deck + Table</button>` : '',
     deck.length ? `<button onclick="viewAltArts()">Alt arts in the deck</button>` : '',
     deck.length ? `<button onclick="copyDeck()">Copy for OPTCGSim</button>` : ''].filter(Boolean);

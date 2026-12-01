@@ -658,6 +658,15 @@ bookmarklet**. Every rule below protects that path.
 - **"use mine ×N" on a Deck row:** shown (with a green highlight) when the row has card-list copies
   and the collection has free copies of that card number. It converts one copy per click through the
   same accounting, and asks which version if several are free.
+- **"Use mine for all ×N"** (Deck box button, `useMineAll()`; "Use ours for all" on the phone's Deck
+  screen): every row's "use mine" at once, shown only while some row has one (N = their total,
+  `useMineTotal()`). A card whose free copies are all one version is filled straight away; for a
+  card with free copies of several versions the "use mine" chooser asks, one copy at a time ("<card>:
+  which version goes in the deck? (N more to place · M more cards after this)", each version with how
+  many are free and its price), until it's full or one version is left (then the rest fill
+  themselves). **Skip this card** leaves its copies as cards to get; Cancel stops there and keeps
+  what's done. Each copy is the same change as one "use mine" click (`addFromCollection(…, {quiet})`,
+  rendered once at the end).
 - **"un-allocate" on a Deck row** (`unallocate()`; "Un-allocate one" on the touch card sheet and the
   phone's deck card): the reverse. Shown on every row with copies from the collection. One owned
   copy per click stops being used in this deck: the card stays in the deck as a card-list copy (a

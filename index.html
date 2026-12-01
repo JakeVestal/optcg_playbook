@@ -363,6 +363,7 @@ button.secondary { background: #2a3650; }
 .leader-row { color: var(--gold); font-weight: 600; }
 .side-item.can-use { background: rgba(63,185,80,0.10); border-left: 3px solid #3fb950; padding-left: 6px; }
 .use-mine { padding: 0 7px; font-size: 0.85em; border-radius: 8px; border-color: #3fb950; color: #3fb950; margin-left: 4px; }
+.use-all { margin-left: 0; padding: 6px 12px; font-size: 0.85em; border-radius: 16px; background: rgba(63,185,80,0.10); }
 .unalloc { padding: 0 7px; font-size: 0.85em; border-radius: 8px; margin-left: 4px; color: var(--muted); background: transparent; }
 .unalloc:hover { color: var(--text); border-color: var(--muted); }
 .state-chip { font-size: 0.72em; font-weight: 600; color: #7eb8ff; border: 1px solid #7eb8ff; border-radius: 10px; padding: 0 8px; white-space: nowrap;
@@ -736,6 +737,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <button type="button" class="state-chip" id="deck-state" onclick="loadState()"></button></h3>
       <div class="btn-row">
         <button class="secondary" onclick="openPasteDeck()" title="Paste a deck list (like OPTCGSim's 4xOP15-083 lines) and add its cards to the deck">Paste deck list…</button>
+        <button class="use-mine use-all" id="use-all-btn" onclick="useMineAll()" style="display:none;" title="Every &quot;use mine&quot; in the deck at once: card-list copies become copies you own wherever free copies exist. Asks which version when several are free.">Use mine for all</button>
         <button class="secondary" id="deck-copy-btn" onclick="copyDeck()" style="display:none;" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
         <button class="secondary" id="deck-alts-btn" onclick="viewAltArts()" style="display:none;" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
         <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
@@ -1448,7 +1450,8 @@ function availableFor(akey) {
 }
 // "+Deck" on a Collection row: use one owned copy in the deck. If the deck already has copies of
 // that card from the card list, one of those becomes this owned copy (no 5th copy appears).
-function addFromCollection(rowKey) {
+// quiet: no re-render ("Use mine for all" renders once at the end)
+function addFromCollection(rowKey, { quiet = false } = {}) {
   const { id, pid } = splitKey(rowKey);
   const num = baseId(id), akey = verKey(num, pid), v = pid ? String(pid) : 'none';
   if (availableFor(akey) <= 0) { alert('Every copy of this card you own is already in a deck.'); return; }
@@ -1458,6 +1461,7 @@ function addFromCollection(rowKey) {
   e.alloc = e.alloc || {};
   if (sumAlloc(e) >= e.qty) e.qty++;   // no card-list copy to convert: add a new copy
   e.alloc[v] = (e.alloc[v] || 0) + 1;
+  if (quiet) return;
   if (moved) { orgMoved(); return; }
   renderDeck(); afterListChange(num); renderOwned();
 }
@@ -1524,7 +1528,65 @@ function useFromCollection(deckId) {
   });
   document.getElementById('choose-modal').classList.add('open');
 }
-function closeChooser() { document.getElementById('choose-modal').classList.remove('open'); }
+function closeChooser() {
+  document.getElementById('choose-modal').classList.remove('open');
+  if (useAll) finishUseAll();   // Cancel during "Use mine for all": keep what's done, stop there
+}
+// "Use mine for all ×N" (Deck box): every row's "use mine" at once, as many copies as each can
+// take. A card whose free copies are all one version is filled straight away; for a card with free
+// copies of several versions the chooser asks, one copy at a time, like "use mine" does (with Skip
+// this card; Cancel stops there and keeps what's done). Each copy is the same change as one click.
+let useAll = null;   // { ids: deck ids still to ask about, changed: Set of card numbers, asked }
+const useMineTotal = () => deck.reduce((s, d) => s + useMine(d), 0);
+function useMineAll() {
+  if (useAll || !useMineTotal()) return;
+  useAll = { ids: [], changed: new Set(), asked: 0 };
+  deck.forEach(d => {
+    const num = baseId(d.id);
+    while (useMine(d) > 0) {
+      const vs = freeVersions(num);
+      if (vs.length !== 1) { if (vs.length > 1) useAll.ids.push(d.id); break; }
+      addFromCollection(vs[0].rowKey, { quiet: true });
+      useAll.changed.add(num);
+    }
+  });
+  useAllNext();
+}
+function useAllNext() {
+  while (useAll.ids.length) {
+    const d = deck.find(x => x.id === useAll.ids[0]), num = d && baseId(d.id);
+    const vs = d ? freeVersions(num) : [];
+    if (!d || !useMine(d) || !vs.length) { useAll.ids.shift(); continue; }
+    if (vs.length === 1) { addFromCollection(vs[0].rowKey, { quiet: true }); useAll.changed.add(num); continue; }
+    const left = useMine(d), name = (cardById(d.id) || {}).name || '';
+    document.getElementById('choose-title').textContent =
+      `${num} ${name}: which version goes in the deck? (${left} more to place${useAll.ids.length > 1 ? ` · ${useAll.ids.length - 1} more card${useAll.ids.length > 2 ? 's' : ''} after this` : ''})`;
+    const list = document.getElementById('choose-list');
+    list.replaceChildren();
+    vs.forEach(v => {
+      const price = tcgData ? priceOf(num, v.pid) : null, b = document.createElement('button');
+      b.textContent = `${versionName(num, v.pid)}${v.pid ? '' : ' (version not specified)'} · ${v.avail} free${price != null ? ' · ' + money(price) : ''}`;
+      b.addEventListener('click', () => { addFromCollection(v.rowKey, { quiet: true }); useAll.changed.add(num); useAllNext(); });
+      list.appendChild(b);
+    });
+    const skip = document.createElement('button');
+    skip.className = 'secondary';
+    skip.textContent = `Skip this card (keep ${left === 1 ? 'it' : 'them'} as card${left === 1 ? '' : 's'} to get)`;
+    skip.addEventListener('click', () => { useAll.ids.shift(); useAllNext(); });
+    list.appendChild(skip);
+    useAll.asked++;
+    document.getElementById('choose-modal').classList.add('open');
+    return;
+  }
+  document.getElementById('choose-modal').classList.remove('open');
+  finishUseAll();
+}
+function finishUseAll() {
+  const { changed } = useAll;
+  useAll = null;
+  renderDeck(); renderOwned();
+  changed.forEach(afterListChange);
+}
 // "un-allocate" on a Deck row: the reverse of "use mine". One of our copies stops being used in this
 // deck; the card stays in the deck as a card-list copy (a card to get), and once this deck is saved
 // that copy is free for another deck ("use mine" there). Copies of several versions here: asks which.
@@ -1647,6 +1709,8 @@ function renderDeck() {
   document.getElementById('deck-count').textContent = main.reduce((s, d) => s + d.qty, 0);
   // Copy OPTCGSim and View Alt Art only once the deck has a card
   ['deck-copy-btn', 'deck-alts-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = deck.length ? '' : 'none'; });
+  const allMine = useMineTotal(), allBtn = document.getElementById('use-all-btn');   // "Use mine for all": only when a row has "use mine"
+  if (allBtn) { allBtn.style.display = allMine ? '' : 'none'; allBtn.textContent = `Use mine for all ×${allMine}`; }
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
@@ -4316,7 +4380,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=5"></script>
+<script src="mobile.js?v=6"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>
