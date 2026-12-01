@@ -3536,17 +3536,39 @@ async function renderValuePlot() {
   if (!series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
   let Plotly;
   try { Plotly = await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
-  const names = [...series.keys()].sort((a, b) => (b === 'Collection') - (a === 'Collection') || a.localeCompare(b));
-  const traces = names.map(n => ({ type: 'scatter', mode: 'lines+markers', name: n, x: series.get(n).x, y: series.get(n).y,
-    line: { width: n === 'Collection' ? 3 : 2 }, hovertemplate: '%{fullData.name}: $%{y:,.2f}<extra></extra>' }));
+  // Collection, then the decks shown when the graph opens (PLOT_SHOWN), then the rest; those start
+  // hidden (greyed in the legend: click one to show it, double-click to show only that one).
+  const leaderOf = n => { const f = sharedFiles.decks[n]; const l = f && f.state.deck.find(d => isLeader(cardById(d.id))); return l ? baseId(l.id) : ''; };
+  const shownAt = n => PLOT_SHOWN.findIndex(s => s.toLowerCase() === n.toLowerCase() || (VALID_ID.test(s) && leaderOf(n) === s));
+  const rank = n => (shownAt(n) < 0 ? PLOT_SHOWN.length : shownAt(n));
+  const names = [...series.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  // the legend: its own strip under the date axis, in columns, small type, so it never covers the
+  // graph; names longer than a column are shortened (keeping a trailing card number) and shown in
+  // full on hover
+  const W = el.clientWidth || 600, plotW = Math.max(200, W - 76);
+  const cols = Math.max(1, Math.min(4, Math.floor(plotW / 150))), rowsN = Math.ceil(names.length / cols);
+  const maxChars = Math.max(8, Math.floor((plotW / cols - 40) / 5.6));
+  const shortName = n => {
+    const t = n.replace(/_/g, ' ');
+    if (t.length <= maxChars) return t;
+    const id = (t.match(/ [A-Z]{1,5}\d{0,3}-\d{1,4}$/) || [''])[0];
+    return id && id.length + 4 < maxChars ? t.slice(0, maxChars - id.length - 1).trimEnd() + '…' + id : t.slice(0, maxChars - 1).trimEnd() + '…';
+  };
+  const traces = names.map(n => ({ type: 'scatter', mode: 'lines+markers', name: shortName(n), meta: n.replace(/_/g, ' '),
+    x: series.get(n).x, y: series.get(n).y, visible: rank(n) < PLOT_SHOWN.length ? true : 'legendonly',
+    line: { width: n === 'Collection' ? 3 : 2 }, marker: { size: 5 }, hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' }));
   const dates = names.flatMap(n => series.get(n).x).sort();
   const first = dates[0], last = dates[dates.length - 1];
   const start = new Date(last); start.setDate(start.getDate() - 90);
   const startIso = start.toISOString().slice(0, 10);
+  const legendH = rowsN * 19 + 10;   // Plotly's row height at 10px type, plus its padding
+  el.style.height = `${380 + legendH}px`;   // the graph keeps its size; the legend adds its own room
   const layout = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e8eef8', size: 12 },
-    margin: { l: 60, r: 16, t: 10, b: 40 }, hovermode: 'x unified', dragmode: 'pan',
-    legend: { orientation: 'h', y: -0.18 },
+    margin: { l: 60, r: 16, t: 10, b: 44 + legendH }, hovermode: 'x unified', dragmode: 'pan',   // 44: the date labels (2 lines)
+    legend: { orientation: 'h', xref: 'paper', x: 0, xanchor: 'left', yref: 'container', y: 0, yanchor: 'bottom',
+      entrywidth: 1 / cols, entrywidthmode: 'fraction', itemwidth: 30, tracegroupgap: 0, font: { size: 10 },
+      bgcolor: 'rgba(0,0,0,0)', itemdoubleclick: 'toggleothers', maxheight: legendH + 40 },   // no scrolling legend
     xaxis: { type: 'date', gridcolor: '#2a3650', range: first < startIso ? [startIso, last] : undefined },
     yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero' },
   };
@@ -3554,9 +3576,15 @@ async function renderValuePlot() {
   Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: true,
     modeBarButtonsToRemove: ['select2d', 'lasso2d'] });
   note.textContent = `Total market value each night (TCGplayer market prices). Collection = cards in the house; ` +
-    `each saved state's deck at standard-version prices. ${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
+    `each saved deck at standard-version prices. Click a name in the legend to show or hide it (greyed = hidden), double-click to show only that one. ` +
+    `${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
+// The graph's lines shown when it opens: "Collection", deck file names (any capitals), or a Leader's
+// card number (any deck led by it, whatever its name). Every other deck starts hidden and is one
+// click away in the legend.
+const PLOT_SHOWN = ['Collection', 'karoo', 'Green-Purple_Robin', 'green-bonney', 'Soul_King', '2UPERFREAK',
+  'OP12-020'];   // Green Zoro (Ana's), the Zoro playbook's Leader
 
 // ---------- Loading the saved files
 // Normally straight from GitHub through the Worker ("read": every file with its sha, no password).
@@ -3566,11 +3594,22 @@ async function renderValuePlot() {
 // If a file fails to load we must NOT treat it as empty: an empty "orders" list would make an import
 // offer every order again. collectionLoadError then pauses saving and importing until a reload works.
 let collectionLoadError = '';
+// Every file (no names): list them first ("versions", one GitHub request), then read them READ_BATCH
+// at a time, side by side. Each Worker call costs one GitHub request per file it reads, and
+// Cloudflare's free plan allows 50 per call, so one "read everything" call would break at about
+// 48 saved files; this way no call needs more than 20, however many decks are saved.
+const READ_BATCH = 20;   // also the Worker's MAX_READ_NAMES
 async function readFiles(names) {
-  const { res, data } = await workerCall(names ? { action: 'read', names } : { action: 'read' });
-  if (!res.ok || !data || !data.files || typeof data.files !== 'object')
-    throw new Error((data && data.error) || `the save service answered ${res.status}`);
-  return data.files;
+  const ask = async body => {
+    const { res, data } = await workerCall(body);
+    if (!res.ok || !data || !data.files || typeof data.files !== 'object')
+      throw new Error((data && data.error) || `the save service answered ${res.status}`);
+    return data.files;
+  };
+  if (!names) names = Object.keys(await ask({ action: 'versions' })).filter(n => DECK_NAME.test(n));
+  const batches = [];
+  for (let i = 0; i < names.length; i += READ_BATCH) batches.push(names.slice(i, i + READ_BATCH));
+  return Object.assign({}, ...(await Promise.all(batches.map(b => ask({ action: 'read', names: b })))));
 }
 async function gitBlobSha(buf) {   // the sha GitHub gives a file with exactly these bytes
   const head = new TextEncoder().encode(`blob ${buf.byteLength}\0`);

@@ -627,6 +627,19 @@ bookmarklet**. Every rule below protects that path.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
+- **Which lines show** (`PLOT_SHOWN`, next to `renderValuePlot()`): the graph opens with
+  Collection, karoo, Green-Purple_Robin, green-bonney, Soul_King, 2UPERFREAK and any deck led by
+  OP12-020 (Green Zoro, Ana's). An entry is a series name (any capitals) or a Leader's card number
+  (any deck it leads, whatever the name). Every other deck starts hidden (`visible: 'legendonly'`):
+  greyed in the legend, click to show it, double-click to show only that one. Not remembered: each
+  page load starts the same way. Many saved decks are typical lists for Leaders we expect to
+  play against (see "Tracked decks" in §14), so most start hidden.
+- **The legend:** its own strip under the date axis (`yref: 'container'`, the bottom margin grows
+  with it and the plot div grows by the same amount, so the graph area stays the same size), in
+  up to 4 columns of ~150px (`entrywidth` fraction), 10px type, never scrolling (`maxheight`).
+  Order: Collection, the shown decks, then the rest A–Z. Underscores show as spaces; a name longer
+  than its column is shortened, keeping a trailing card number ("Donquixote Ros… OP12-061"), and
+  the hover shows it in full (`meta`).
 
 ## 12. Deck allocations (cards used from the collection)
 
@@ -721,8 +734,19 @@ page loaded it, in which case the first save wins.
 
   The page keeps each as `{sha, state}` as last loaded or saved (`sharedFiles`, and `orgBase` for
   the loaded deck). The sha is GitHub's blob sha, the file's version.
-- **Loading the saved files** (`loadSharedFiles()`, at page load and on Reload): one Worker
-  `read` returns every file with its sha, straight from GitHub (no Pages delay). If the Worker
+- **Tracked decks:** many saved decks aren't decks we play but "typical" lists for Leaders we
+  expect to face (e.g. `Buggy_OP09-042`, `Saint_Gunko_OP18-060`, named "<Leader> <Leader's card
+  number>"). They're ordinary deck files with no copies from the collection, so they don't touch
+  Available or add Collection columns; they do show in Load Deck and as (hidden) graph lines.
+  Sixteen were added on 2026-12-01 from a JSON of `{"<name>": "<OPTCGSim list>"}`, read with the
+  page's own `parseDeckList()` / `deckWarnings()` / `cleanOrg()` and committed straight to the
+  repo (never overwriting an existing deck); the same can be done again for a new JSON.
+- **Loading the saved files** (`loadSharedFiles()`, at page load and on Reload): every file with
+  its sha, straight from GitHub (no Pages delay), through `readFiles()`: one Worker `versions`
+  call lists the files, then `read` calls of at most `READ_BATCH` (20) names each, side by side.
+  Each Worker call costs one GitHub request per file it reads, and Cloudflare's free plan allows
+  50 per call, so a single "read everything" call would break at about 48 saved files; batches
+  never need more than 20, however many decks are saved. If the Worker
   can't be reached, the page falls back to the site's copy of default / collection / receiving and
   works out each sha itself (`gitBlobSha()`), so saving stays safe: a stale copy only makes that
   file's save count as "someone else changed it". The Collection box then says it's showing the
