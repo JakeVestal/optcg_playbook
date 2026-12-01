@@ -222,6 +222,13 @@ button.secondary { background: #2a3650; }
 #table-list .list-row button:disabled { opacity: 0.35; cursor: default; }
 .pick-warn { margin-top: 4px; color: var(--gold); font-weight: 600; }
 .shop-dev { color: var(--gold); }
+/* Paste deck list */
+#paste-text { min-height: 200px; }
+.paste-preview { margin-top: 8px; font-size: 0.85em; }
+.paste-sum { font-weight: 600; margin-bottom: 4px; }
+.paste-list { max-height: 220px; overflow-y: auto; margin-top: 6px; color: var(--text); line-height: 1.5; }
+.paste-bad { margin-top: 6px; color: var(--accent); }
+.paste-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .art-have { font-size: 0.8em; color: var(--muted); margin-top: 2px; }
 .art-have.on { color: var(--green); font-weight: 600; }
 .sidebar > div, .top-layout > div { min-width: 0; }
@@ -726,8 +733,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div class="panel" id="deck-panel">
       <h3>Deck <span id="deck-count" style="color:var(--gold);">0</span>/50 <span style="font-size:0.75em;color:var(--muted);"><span class="hint-mouse">(click to remove)</span><span class="hint-touch">(tap a card for options)</span></span> <button type="button" class="state-chip" id="deck-state" onclick="loadState()"></button></h3>
       <div class="btn-row">
-        <button class="secondary" onclick="copyDeck()" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
-        <button class="secondary" onclick="viewAltArts()" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
+        <button class="secondary" onclick="openPasteDeck()" title="Paste a deck list (like OPTCGSim's 4xOP15-083 lines) and add its cards to the deck">Paste deck list…</button>
+        <button class="secondary" id="deck-copy-btn" onclick="copyDeck()" style="display:none;" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
+        <button class="secondary" id="deck-alts-btn" onclick="viewAltArts()" style="display:none;" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
         <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
       </div>
       <div id="deck-value" class="mv-line"></div>
@@ -817,6 +825,24 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <p class="meta">Kept only while this page is open. Forgotten after 30 minutes without using the page, when the page is closed, or with 🔒 Lock.</p>
     <div class="pw-btns"><button type="button" class="secondary" onclick="pwBoxDone(false)">Cancel</button><button type="submit" class="active">OK</button></div>
   </form>
+</div>
+
+<!-- Paste a deck list (Deck box): one card per line, previewed, then added to or replacing the deck -->
+<div class="modal" id="paste-modal" onclick="closePasteDeck()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:640px; width:92%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+      <h3 style="margin:0; color:var(--gold);">Paste a deck list</h3>
+      <button onclick="closePasteDeck()">Cancel</button>
+    </div>
+    <p class="meta" style="margin:0 0 8px;">One card per line, like OPTCGSim's export (<code>4xOP15-083</code>). Also fine: <code>4 OP15-083</code>, <code>4x OP15-083 Spoil</code>, <code>OP15-083 x4</code>. The Leader goes in like any other card.</p>
+    <textarea id="paste-text" class="shop" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Deck list"
+      placeholder="1xOP15-022&#10;4xOP15-083&#10;4xEB02-017&#10;…" oninput="renderPasteDeck()"></textarea>
+    <div id="paste-preview" class="paste-preview"></div>
+    <div class="paste-btns">
+      <button id="paste-add" onclick="applyPasteDeck('add')">Add to the deck</button>
+      <button id="paste-replace" class="active" onclick="applyPasteDeck('replace')">Replace the deck</button>
+    </div>
+  </div>
 </div>
 
 <!-- Check in an order: how many of each card arrived; the rest is logged as Missing -->
@@ -1560,11 +1586,12 @@ function tableToDeck(id) {
   orgMoved();
 }
 
-function deckWarnings() {
+// list = any deck list (the paste preview checks a pasted list before it's added)
+function deckWarnings(list = deck) {
   const w = [];
-  const leaders = deck.filter(d => isLeader(cardById(d.id)));
+  const leaders = list.filter(d => isLeader(cardById(d.id)));
   const leaderQty = leaders.reduce((s, d) => s + d.qty, 0);
-  const main = deck.filter(d => !isLeader(cardById(d.id)));
+  const main = list.filter(d => !isLeader(cardById(d.id)));
   const mainQty = main.reduce((s, d) => s + d.qty, 0);
   if (leaderQty === 0) w.push('No Leader: a deck needs exactly 1 Leader card.');
   else if (leaderQty > 1) w.push(`${leaderQty} Leader cards: a deck needs exactly 1.`);
@@ -1592,6 +1619,8 @@ function renderDeck() {
   scheduleChanges();   // keep the Changes box current
   const main = deck.filter(d => !isLeader(cardById(d.id)));
   document.getElementById('deck-count').textContent = main.reduce((s, d) => s + d.qty, 0);
+  // Copy OPTCGSim and View Alt Art only once the deck has a card
+  ['deck-copy-btn', 'deck-alts-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = deck.length ? '' : 'none'; });
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
@@ -2433,6 +2462,77 @@ function copyDeck() {
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
   const text = sorted.map(d => `${d.qty}x${d.id}`).join('\n');
   copyText(text, 'Copied ' + deck.reduce((s, d) => s + d.qty, 0) + ' cards (' + deck.length + ' unique)');
+}
+
+// ---------- Paste deck list (Deck box): the reverse of Copy OPTCGSim. One card per line:
+// "4xOP15-083", "4x OP15-083", "4 OP15-083 Spoil", "OP15-083 x4", or a bare "OP15-083" (1 copy).
+// Alt-art ids (OP15-083_p1) count as the card. Cards not in the card list, and lines that aren't a
+// card, are shown and left out. Nothing changes until Add / Replace; then it's ordinary Change Log
+// lines (Deck +4 …), so it can be undone like any other change.
+const DECK_LINE = /^(?:(\d{1,2})\s*[x×*]?\s*)?([A-Z]{1,4}\d{0,3}-\d{1,4}(?:_[PR]\d{1,2})?)(?![\w-])(?:\s*[x×*]\s*(\d{1,2})\b)?/i;
+function parseDeckList(text) {
+  const qty = new Map(), bad = [], unknown = [];
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line || /^(\/\/|#)/.test(line)) return;
+    const m = line.match(DECK_LINE);
+    const n = m ? Number(m[1] || m[3] || 1) : 0;
+    const id = m ? m[2].toUpperCase().replace(/_([PR])(\d+)$/, (_, a, d) => `_${a.toLowerCase()}${d}`) : '';
+    if (!m || !VALID_ID.test(id) || !(n > 0)) { bad.push(line.slice(0, 60)); return; }
+    const num = baseId(id), main = mainIdByBase[num] || (cardById(num) ? num : null);
+    if (!main) { if (!unknown.includes(num)) unknown.push(num); return; }
+    qty.set(main, (qty.get(main) || 0) + n);
+  });
+  const cards = [...qty].map(([id, q]) => ({ id, qty: q }))
+    .sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));   // Leader first
+  return { cards, bad, unknown };
+}
+function openPasteDeck() {
+  renderPasteDeck();
+  document.getElementById('paste-modal').classList.add('open');
+  try { document.getElementById('paste-text').focus(); } catch (e) {}
+}
+function closePasteDeck() { document.getElementById('paste-modal').classList.remove('open'); }   // the text stays for next time
+function renderPasteDeck() {
+  const { cards, bad, unknown } = parseDeckList(document.getElementById('paste-text').value);
+  const lead = cards.filter(d => isLeader(cardById(d.id)));
+  const main = cards.filter(d => !isLeader(cardById(d.id))).reduce((s, d) => s + d.qty, 0);
+  const where = num => table.some(d => baseId(d.id) === num && !d.pid) ? ' <span class="meta">(moves off the Table)</span>'
+    : [...setAside].some(x => baseId(x) === num) ? ' <span class="meta">(comes back from Set Aside)</span>' : '';
+  const w = cards.length ? deckWarnings(cards) : [];
+  document.getElementById('paste-preview').innerHTML = !cards.length && !bad.length && !unknown.length ? ''
+    : (cards.length ? `<div class="paste-sum">${lead.length ? `Leader: ${lead.map(d => esc(`${d.id} ${cardById(d.id).name}`)).join(', ')} · ` : 'No Leader · '}` +
+        `${main} card${main === 1 ? '' : 's'} (${cards.length - lead.length} different)</div>` +
+      // the rules check is for the list as a whole deck: what an empty deck or Replace gives
+      (deck.length ? '<div class="meta">As a whole deck (Replace):</div>' : '') +
+      (w.length ? `<div class="warnings">${w.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '<div class="warnings ok"><div>Tournament legal (1 Leader + 50, ≤4 each, colors match)</div></div>') +
+      `<div class="paste-list">${cards.map(d => `<div>${d.qty}x ${esc(d.id)} ${esc(cardById(d.id).name)}${isLeader(cardById(d.id)) ? ' <span class="meta">(Leader)</span>' : ''}${where(baseId(d.id))}</div>`).join('')}</div>` : '') +
+    (unknown.length ? `<div class="paste-bad">Not in the card list, left out: ${unknown.map(esc).join(', ')}</div>` : '') +
+    (bad.length ? `<div class="paste-bad">Not a card line, left out: ${bad.map(l => `"${esc(l)}"`).join(', ')}</div>` : '');
+  const add = document.getElementById('paste-add'), rep = document.getElementById('paste-replace');
+  add.disabled = rep.disabled = !cards.length;
+  // an empty deck: just "Add the cards"; otherwise both, Replace being the usual choice for a new list
+  rep.style.display = deck.length ? '' : 'none';
+  add.textContent = deck.length ? 'Add to the deck' : 'Add the cards to the deck';
+  add.className = deck.length ? 'secondary' : 'active';
+}
+function applyPasteDeck(mode) {
+  const { cards } = parseDeckList(document.getElementById('paste-text').value);
+  if (!cards.length) return;
+  if (mode === 'replace' && deck.length) {
+    const n = deck.reduce((s, d) => s + d.qty, 0);
+    if (!confirm(`Replace the ${n} card${n === 1 ? '' : 's'} in the deck with this list? (The Change Log can undo it until you save.)`)) return;
+    deck = [];
+  }
+  cards.forEach(({ id, qty }) => {
+    const num = baseId(id);
+    takeOut(num, { from: ['table', 'setAside'] });   // a card is in one place only (alt-art upgrades stay)
+    const e = deck.find(d => baseId(d.id) === num);
+    if (e) e.qty += qty; else deck.push({ id, qty });
+  });
+  document.getElementById('paste-text').value = '';
+  closePasteDeck();
+  orgMoved();
 }
 
 function refreshTypesList() {

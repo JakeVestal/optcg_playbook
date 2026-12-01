@@ -206,6 +206,18 @@ Everything else is a static file that the nightly job refreshes.
     has no cap; Save records the difference. A card with a single version adds one copy directly.
 - **Deck panel:** shows the main-deck count out of 50; the Leader is listed first and isn't
   counted. Clicking an entry removes one copy. "Copy OPTCGSim" copies `NxID` lines, Leader first.
+  Copy OPTCGSim and View Alt Art show only once the deck has a card (`renderDeck()`).
+- **Paste deck list…** (Deck panel, `#paste-modal`): the reverse of Copy OPTCGSim. One card per
+  line (`parseDeckList()`, `DECK_LINE`): `4xOP15-083`, `4x OP15-083`, `4 OP15-083 Spoil`,
+  `OP15-083 x4`, or a bare id (1 copy); alt-art ids (`_p1`) count as the card, repeats add up,
+  blank lines and `//` / `#` comments are skipped. The preview shows the Leader, the card count,
+  the rules check for the list as a whole deck (`deckWarnings(list)`), every card with its name,
+  what moves off the Table or out of Set Aside, and what's left out (ids not in the card list,
+  lines that aren't a card). An empty deck gets "Add the cards to the deck"; otherwise **Replace
+  the deck** (asks first) or **Add to the deck** (adds copies to what's there). Pasted cards come off
+  the Table and out of Set Aside like +Deck (alt-art upgrades stay). Nothing changes until then,
+  and afterwards it's ordinary "Deck +N" Change Log lines; a new deck then saves with Save changes
+  and a name. Desktop only.
 - **Tournament rules are warnings only and never block anything:**
   - exactly 1 Leader;
   - exactly 50 main-deck cards;
