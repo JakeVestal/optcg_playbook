@@ -362,8 +362,8 @@
       "qty": 3,
       "price": 0.15,
       "arrived": false,
-      "removed": false,
-      "changedAt": "2026-12-01T03:09:17.892Z",
+      "removed": true,
+      "changedAt": "2026-12-01T16:16:45.895Z",
       "missingAt": "2026-11-30",
       "note": "Messaged seller 30 Nov"
     },
@@ -432,8 +432,8 @@
       "qty": 2,
       "price": 0.18,
       "arrived": false,
-      "removed": false,
-      "changedAt": "2026-12-01T03:09:17.892Z",
+      "removed": true,
+      "changedAt": "2026-12-01T16:16:43.182Z",
       "missingAt": "2026-11-30",
       "from": "883f8f83a2072660:732989:3",
       "note": "Messaged seller 30 Nov"
@@ -1554,5 +1554,5 @@
     "fd62a0edadbce101",
     "fd7c8eff174738cc"
   ],
-  "updatedAt": "2026-12-01T16:16:20.384Z"
+  "updatedAt": "2026-12-01T16:16:50.465Z"
 }
