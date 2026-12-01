@@ -49,9 +49,9 @@
       "pid": 712892,
       "qty": 1,
       "price": 2,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:48.613Z"
     },
     {
       "key": "883f8f83a2072660:721836:2",
@@ -62,9 +62,9 @@
       "pid": 721836,
       "qty": 2,
       "price": 0.19,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:07:25.537Z"
     },
     {
       "key": "883f8f83a2072660:723309:0",
@@ -75,9 +75,9 @@
       "pid": 723309,
       "qty": 2,
       "price": 0.1,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:07:51.465Z"
     },
     {
       "key": "883f8f83a2072660:724626:6",
@@ -90,7 +90,9 @@
       "price": 0.15,
       "arrived": false,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:17.892Z",
+      "missingAt": "2026-11-30",
+      "note": "Messaged seller 30 Nov"
     },
     {
       "key": "883f8f83a2072660:725885:5",
@@ -101,9 +103,9 @@
       "pid": 725885,
       "qty": 2,
       "price": 0.11,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:17.892Z"
     },
     {
       "key": "883f8f83a2072660:729862:4",
@@ -112,11 +114,27 @@
       "est": "2026-12-10",
       "id": "OP18-075",
       "pid": 729862,
-      "qty": 4,
+      "qty": 3,
+      "price": 0.18,
+      "arrived": true,
+      "removed": false,
+      "changedAt": "2026-12-01T03:09:17.892Z"
+    },
+    {
+      "key": "883f8f83a2072660:729862:4-m",
+      "order": "883f8f83a2072660",
+      "date": "2026-11-24",
+      "est": "2026-12-10",
+      "id": "OP18-075",
+      "pid": 729862,
+      "qty": 1,
       "price": 0.18,
       "arrived": false,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:17.892Z",
+      "missingAt": "2026-11-30",
+      "from": "883f8f83a2072660:729862:4",
+      "note": "Messaged seller 30 Nov"
     },
     {
       "key": "883f8f83a2072660:732989:3",
@@ -125,11 +143,27 @@
       "est": "2026-12-10",
       "id": "OP18-072",
       "pid": 732989,
-      "qty": 4,
+      "qty": 2,
+      "price": 0.18,
+      "arrived": true,
+      "removed": false,
+      "changedAt": "2026-12-01T03:09:17.892Z"
+    },
+    {
+      "key": "883f8f83a2072660:732989:3-m",
+      "order": "883f8f83a2072660",
+      "date": "2026-11-24",
+      "est": "2026-12-10",
+      "id": "OP18-072",
+      "pid": 732989,
+      "qty": 2,
       "price": 0.18,
       "arrived": false,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:17.892Z",
+      "missingAt": "2026-11-30",
+      "from": "883f8f83a2072660:732989:3",
+      "note": "Messaged seller 30 Nov"
     },
     {
       "key": "883f8f83a2072660:732992:1",
@@ -140,9 +174,9 @@
       "pid": 732992,
       "qty": 4,
       "price": 0.15,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-01T03:09:17.892Z"
     },
     {
       "key": "b9a37e8411b0a9f8:597064:0",
@@ -1230,5 +1264,5 @@
     "fd62a0edadbce101",
     "fd7c8eff174738cc"
   ],
-  "updatedAt": "2026-11-30T19:55:45.594Z"
+  "updatedAt": "2026-12-01T03:10:25.273Z"
 }
