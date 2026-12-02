@@ -296,9 +296,9 @@
       "pid": 597064,
       "qty": 1,
       "price": 13.88,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-02T23:01:32.525Z"
     },
     {
       "key": "6c1c12f22ba8329c:712892:0",
@@ -460,9 +460,9 @@
       "pid": 597064,
       "qty": 1,
       "price": 15.97,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-02T23:01:24.056Z"
     },
     {
       "key": "e0b1dcc86d92615a:732725:0",
@@ -1554,5 +1554,5 @@
     "fd62a0edadbce101",
     "fd7c8eff174738cc"
   ],
-  "updatedAt": "2026-12-01T16:16:50.465Z"
+  "updatedAt": "2026-12-02T23:01:39.951Z"
 }
