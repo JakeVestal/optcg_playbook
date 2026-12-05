@@ -12,17 +12,39 @@ Same pricing as index.html (priceOf / stdPrice / defaultVersion). Re-running on 
 replaces that day's rows, so a manual run never creates duplicates. History is kept forever; the
 page shows the last 3 months by default.
 
-Also, per card -> data/card_prices.csv:  date,card,pid,price,owned
+The Market page (market.html) reads the files below. They are dated by the prices' own date
+(tcgplayer.json "updated", i.e. when tcgcsv.com last refreshed them), so a night without new prices
+just rewrites that date instead of adding a flat day.
+
+Per card + version -> data/card_prices.csv:  date,card,pid,price,owned
   One row per card + version we care about, with that night's TCGplayer market price, so price
-  history builds up as we go (tcgplayer.json only ever holds today's prices):
+  history builds up as we go (tcgplayer.json only ever holds today's prices). Two versions of the
+  same card (e.g. the standard art and a manga alt) are separate rows, each with its own price:
   * every version in the collection (owned = copies in the house); a copy without a version has an
     empty pid and is priced at the standard version, as above;
   * every version still coming (in the mail or missing, not refunded), owned 0 unless we also have it;
   * the standard version of every card in a saved deck's Deck, so a deck's cards are tracked even
     before we own them.
   price is empty when TCGplayer has no price that night. Same-day re-runs replace the day's rows.
+
+What we hold now -> data/holdings.json (rewritten each night): every tracked card's name and colors,
+every tracked version's name, set and art type (standard / alt art), the collection by version and
+each saved deck by version (copies from the collection at their versions, the rest at the standard
+version, as deck_value() prices them). The Market page values these against the price history.
+
+The whole market -> data/market_index.csv:  date,group,index,value,products,up,down,median_pct
+  A price-weighted index of every TCGplayer One Piece single (one copy of each version), chained
+  day to day over the versions priced on both days, starting at 100: groups All, Standard, Alt art
+  and each color (multicolor cards in Multicolor). value = the group's total market price today;
+  up / down = versions that rose / fell; median_pct = the median version's change (%).
+  data/market_snapshot.json keeps the last two days' prices for the chaining (same-day re-runs
+  chain from the day before again). data/market_movers.json: the day's biggest risers and fallers
+  among versions worth $1+ on both days.
+
+python3 scripts/market_value.py --backfill first replays every past tcgplayer.json in git history
+(with the saved states of that commit) into card_prices.csv and the market files, then runs as usual.
 """
-import csv, datetime, json, re, sys
+import csv, datetime, json, re, statistics, subprocess, sys
 from pathlib import Path
 from scraper_status import report
 
@@ -32,6 +54,15 @@ OUT = Path("data/market_value.csv")
 FIELDS = ["date", "series", "value", "cards"]
 CARD_OUT = Path("data/card_prices.csv")
 CARD_FIELDS = ["date", "card", "pid", "price", "owned"]
+HOLDINGS_OUT = Path("data/holdings.json")
+CARDS_CSV = Path("data/cards.csv")
+INDEX_OUT = Path("data/market_index.csv")
+INDEX_FIELDS = ["date", "group", "index", "value", "products", "up", "down", "median_pct"]
+SNAPSHOT = Path("data/market_snapshot.json")
+MOVERS_OUT = Path("data/market_movers.json")
+COLORS = ["Red", "Green", "Blue", "Purple", "Black", "Yellow"]
+INDEX_GROUPS = ["All", "Standard", "Alt art"] + COLORS + ["Multicolor"]
+MOVER_MIN = 1.00   # market movers: worth at least this on both days (pennies swing by huge percents)
 VARIANT_WORDS = re.compile(r"alternate art|manga|parallel|\bsp\b|gold|treasure|full art|serial|pre-?release|jolly roger|textured|foil", re.I)
 VARIANT_SUFFIX = re.compile(r"_[pr]\d+$")
 CARD_ID = re.compile(r"^[A-Z]{1,4}\d{0,3}-\d{1,4}(?:_[pr]\d{1,2})?$")
@@ -98,14 +129,15 @@ def version_price(cid, pid, by_pid, std):
     return std.get(base_id(cid))
 
 
-def card_rows(today, owned, recv, decks, by_pid, std, std_pid):
-    """Rows for data/card_prices.csv (see the top of this file)."""
+def card_rows(today, owned, recv, decks, by_pid, std, std_pid, extra=()):
+    """Rows for data/card_prices.csv (see the top of this file). extra: more (card, pid) to track
+    (the backfill tracks today's versions on past days too)."""
     have = {}   # (card number, pid or None) -> copies in the house
     for (cid, pid), q in owned.items():
         if q > 0:
             k = (base_id(cid), pid)
             have[k] = have.get(k, 0) + q
-    tracked = set(have)
+    tracked = set(have) | set(extra)
     for p in recv.get("purchases") or []:
         cid, pid = str(p.get("id") or ""), p.get("pid")
         if not p.get("arrived") and not p.get("removed") and CARD_ID.match(cid) and isinstance(pid, int):
@@ -137,15 +169,17 @@ def write_csv(path, fields, today, rows, sort_key):
     tmp.replace(path)
 
 
-def deck_value(deck, std, by_pid, arrived=None):
-    # arrived: {purchase line key: pid} for lines that arrived; a deck's claim on such a line ("mail")
-    # counts as one of our copies of that version, as the page settles it (settleClaims)
-    total, cards = 0.0, 0
+def deck_parts(deck, arrived=None):
+    """A deck's copies by how they're priced: [(card id, pid or None, copies, ours)]. ours = copies
+    from the collection (the entry's alloc, plus claims on arrived mail lines) at their versions
+    (pid None = version not specified); the rest are ours=False, priced at the standard version.
+    arrived: {purchase line key: pid} for lines that arrived; a deck's claim on such a line ("mail")
+    counts as one of our copies of that version, as the page settles it (settleClaims)."""
+    out = []
     for d in deck or []:
         cid, q = str((d or {}).get("id") or ""), qty((d or {}).get("qty"))
         if not CARD_ID.match(cid) or q <= 0:
             continue
-        cards += q
         left = q
         alloc = (d or {}).get("alloc")
         mail = (d or {}).get("mail")
@@ -156,67 +190,252 @@ def deck_value(deck, std, by_pid, arrived=None):
             n = min(qty(n), left)
             if n <= 0:
                 continue
-            pid = int(v) if re.fullmatch(r"\d{1,12}", str(v)) else None
-            price = version_price(cid, pid, by_pid, std)
-            if price is not None:
-                total += price * n
+            out.append((cid, int(v) if re.fullmatch(r"\d{1,12}", str(v)) else None, n, True))
             left -= n
-        price = std.get(base_id(cid))
-        if price is not None and left > 0:
-            total += price * left
+        if left > 0:
+            out.append((cid, None, left, False))
+    return out
+
+
+def deck_value(deck, std, by_pid, arrived=None):
+    total, cards = 0.0, 0
+    for cid, pid, n, ours in deck_parts(deck, arrived):
+        cards += n
+        price = version_price(cid, pid, by_pid, std) if ours else std.get(base_id(cid))
+        if price is not None:
+            total += price * n
     return round(total, 2), cards
 
 
-def main():
+# ---------- Prices, holdings and the market
+
+def price_tables(doc):
+    """tcgplayer.json -> (by_pid {pid: price}, std {card: price}, std_pid {card: pid},
+    meta {pid: (card, name, set)}, as-of date)."""
+    by_pid, std, std_pid, meta = {}, {}, {}, {}
+    for num, prods in doc["cards"].items():
+        pick = standard_version(prods)
+        std[num], std_pid[num] = (pick[3], pick[0]) if pick else (None, None)
+        for pid, name, abbr, price in prods:
+            by_pid[pid] = price
+            meta[pid] = (num, name, abbr)
+    asof = str(doc.get("updated") or "")[:10]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", asof):
+        asof = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    return by_pid, std, std_pid, meta, asof
+
+
+def card_info():
+    """data/cards.csv -> {card number: {"name", "colors", "category"}} (the base printing's)."""
+    info = {}
     try:
-        prices = json.loads(PRICES.read_text(encoding="utf-8"))["cards"]
+        with open(CARDS_CSV, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                cid = r.get("id") or ""
+                num = base_id(cid)
+                if num not in info or cid == num:
+                    info[num] = {"name": r.get("name") or "", "colors": r.get("colors") or "",
+                                 "category": (r.get("category") or "").upper()}
+    except OSError as e:
+        print(f"::warning title=Market value::could not read {CARDS_CSV}: {e}")
+    return info
+
+
+def arrived_lines(recv):
+    return {p["key"]: p.get("pid") for p in recv.get("purchases") or []
+            if p.get("arrived") and not p.get("removed") and p.get("key")}
+
+
+def holdings_doc(asof, owned, decks, crows, std_pid, meta, cinfo, arrived):
+    """data/holdings.json (see the top of this file). decks: {name: deck list}."""
+    have = {}
+    for (cid, pid), q in owned.items():
+        if q > 0:
+            k = (base_id(cid), pid)
+            have[k] = have.get(k, 0) + q
+    deck_out = {}
+    for name, deck in decks.items():
+        items = {}
+        for cid, pid, n, ours in deck_parts(deck, arrived):
+            num = base_id(cid)
+            k = (num, pid if ours else std_pid.get(num))
+            items[k] = items.get(k, 0) + n
+        if items:
+            lead = next((base_id(cid) for cid, _p, _n, _o in deck_parts(deck)
+                         if (cinfo.get(base_id(cid)) or {}).get("category") == "LEADER"), None)
+            deck_out[name] = {"leader": lead, "items": [[c, p, n] for (c, p), n in sorted(items.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0))]}
+    cards = sorted({r["card"] for r in crows})
+    pids = sorted({int(r["pid"]) for r in crows if r["pid"]})
+    return {
+        "date": asof,
+        "cards": {c: {"name": (cinfo.get(c) or {}).get("name", ""), "colors": (cinfo.get(c) or {}).get("colors", ""),
+                      "std": std_pid.get(c)} for c in cards},
+        "versions": {str(p): {"name": meta[p][1], "set": meta[p][2], "alt": bool(VARIANT_WORDS.search(meta[p][1] or ""))}
+                     for p in pids if p in meta},
+        "owned": [[c, p, n] for (c, p), n in sorted(have.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0))],
+        "decks": deck_out,
+    }
+
+
+def index_groups(name, colors):
+    gs = ["All", "Alt art" if VARIANT_WORDS.search(name or "") else "Standard"]
+    cs = [c for c in (colors or "").split("|") if c]
+    if len(cs) == 1 and cs[0] in COLORS:
+        gs.append(cs[0])
+    elif len(cs) > 1:
+        gs.append("Multicolor")
+    return gs
+
+
+def read_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def market_update(asof, by_pid, meta, cinfo):
+    """data/market_index.csv, market_snapshot.json and market_movers.json (see the top of this file)."""
+    cur = {str(p): v for p, v in by_pid.items() if v}
+    snap = read_json(SNAPSHOT, {}).get("days") or {}
+    prev_date = max((d for d in snap if d < asof), default=None)
+    prev = snap.get(prev_date) or {}
+    old = []
+    if INDEX_OUT.exists():
+        with open(INDEX_OUT, newline="", encoding="utf-8") as fh:
+            old = list(csv.DictReader(fh))
+    prev_idx = {r["group"]: float(r["index"]) for r in old if r.get("date") == prev_date and r.get("index")}
+    acc = {g: {"cur": 0.0, "prev": 0.0, "value": 0.0, "n": 0, "up": 0, "down": 0, "pcts": []} for g in INDEX_GROUPS}
+    movers = []
+    for p, v in cur.items():
+        num, name, abbr = meta[int(p)]
+        groups = index_groups(name, (cinfo.get(num) or {}).get("colors"))
+        before = prev.get(p)
+        for g in groups:
+            a = acc[g]
+            a["value"] += v
+            a["n"] += 1
+            if before:
+                a["cur"] += v
+                a["prev"] += before
+                a["up"] += v > before
+                a["down"] += v < before
+                a["pcts"].append((v / before - 1) * 100)
+        if before and v >= MOVER_MIN and before >= MOVER_MIN and v != before:
+            movers.append({"pid": int(p), "card": num, "name": name, "set": abbr, "price": v, "prev": before,
+                           "pct": round((v / before - 1) * 100, 2)})
+    rows = []
+    for g in INDEX_GROUPS:
+        a = acc[g]
+        if not a["n"]:
+            continue
+        chained = prev_date and a["prev"] > 0
+        idx = prev_idx.get(g, 100.0) * (a["cur"] / a["prev"]) if chained else 100.0
+        rows.append({"date": asof, "group": g, "index": f"{idx:.3f}", "value": f"{a['value']:.2f}", "products": a["n"],
+                     "up": a["up"] if chained else "", "down": a["down"] if chained else "",
+                     "median_pct": f"{statistics.median(a['pcts']):.3f}" if chained and a["pcts"] else ""})
+    write_csv(INDEX_OUT, INDEX_FIELDS, asof, rows, lambda r: (r["date"], INDEX_GROUPS.index(r["group"]) if r["group"] in INDEX_GROUPS else 99))
+    write_json(SNAPSHOT, {"days": {d: snap[d] for d in [prev_date] if d} | {asof: cur}})
+    movers.sort(key=lambda m: m["pct"])
+    write_json(MOVERS_OUT, {"date": asof, "prev": prev_date, "min": MOVER_MIN,
+                            "gainers": [m for m in reversed(movers) if m["pct"] > 0][:20],
+                            "losers": [m for m in movers if m["pct"] < 0][:20]})
+    return rows
+
+
+def is_deck_state(name):
+    return name.lower() not in ("default", "collection", "receiving") and bool(STATE_NAME.match(name))
+
+
+def price_day(doc, col, recv, deck_states, cinfo, extra=()):
+    """One day's per-card rows and market files from a tcgplayer.json and the saved states.
+    deck_states: {name: state}. -> (asof, tables, owned, card rows)"""
+    by_pid, std, std_pid, meta, asof = tables = price_tables(doc)
+    owned = owned_versions(col, recv)
+    crows = card_rows(asof, owned, recv, [st.get("deck") for st in deck_states.values()], by_pid, std, std_pid, extra)
+    write_csv(CARD_OUT, CARD_FIELDS, asof, crows, lambda r: (r["date"], r["card"], int(r["pid"] or 0)))
+    market_update(asof, by_pid, meta, cinfo)
+    return asof, tables, owned, crows
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def backfill(cinfo, extra):
+    """Replay every tcgplayer.json in git history, oldest first, with that commit's saved states
+    (owned counts as they were then), tracking today's versions (extra) on every day too."""
+    for commit in git("log", "--reverse", "--format=%H", "--", str(PRICES)).split():
+        try:
+            doc = json.loads(git("show", f"{commit}:{PRICES}"))
+        except (subprocess.CalledProcessError, ValueError) as e:
+            print(f"backfill: skipped {commit[:7]}: {e}")
+            continue
+        states = {}
+        for path in git("ls-tree", "--name-only", commit, f"{STATES}/").split():
+            name = Path(path).stem
+            if path.endswith(".json") and (is_deck_state(name) or name in ("collection", "receiving")):
+                try:
+                    states[name] = json.loads(git("show", f"{commit}:{path}"))
+                except (subprocess.CalledProcessError, ValueError):
+                    pass
+        col, recv = states.pop("collection", {}), states.pop("receiving", {})
+        asof, _t, _o, crows = price_day(doc, col, recv, states, cinfo, extra)
+        print(f"backfill: {commit[:7]} prices of {asof}: {len(crows)} cards/versions")
+
+
+def main():
+    cinfo = card_info()
+    try:
+        doc = json.loads(PRICES.read_text(encoding="utf-8"))
+        doc["cards"]
     except Exception as e:
         report("market_value", False, f"could not read {PRICES}: {e}")
         return 1
-    by_pid, std, std_pid = {}, {}, {}
-    for num, prods in prices.items():
-        pick = standard_version(prods)
-        std[num], std_pid[num] = (pick[3], pick[0]) if pick else (None, None)
-        for pid, _name, _abbr, price in prods:
-            by_pid[pid] = price
-
-    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-    rows, owned, recv, decks = [], {}, {}, []
     col_file, recv_file = STATES / "collection.json", STATES / "receiving.json"
-    if col_file.exists() or recv_file.exists():
-        col = json.loads(col_file.read_text(encoding="utf-8")) if col_file.exists() else {}
-        recv = json.loads(recv_file.read_text(encoding="utf-8")) if recv_file.exists() else {}
-        owned = owned_versions(col, recv)
-        value, cards = collection_value(owned, by_pid, std)
-        rows.append({"date": today, "series": "Collection", "value": f"{value:.2f}", "cards": cards})
-    arrived = {}
-    try:
-        recv_all = json.loads(recv_file.read_text(encoding="utf-8")) if recv_file.exists() else {}
-        for p in recv_all.get("purchases") or []:
-            if p.get("arrived") and not p.get("removed") and p.get("key"):
-                arrived[p["key"]] = p.get("pid")
-    except Exception as e:
-        print(f"::warning title=Market value::could not read receiving for deck claims: {e}")
+    col = read_json(col_file, {}) if col_file.exists() else {}
+    recv = read_json(recv_file, {}) if recv_file.exists() else {}
+    decks = {}
     for f in sorted(STATES.glob("*.json")):
-        name = f.stem
-        if name.lower() in ("default", "collection", "receiving") or not STATE_NAME.match(name):
+        if not is_deck_state(f.stem):
             continue
         try:
-            state = json.loads(f.read_text(encoding="utf-8"))
+            decks[f.stem] = json.loads(f.read_text(encoding="utf-8"))
         except Exception as e:
-            print(f"::warning title=Market value::skipped saved state {name}: {e}")
-            continue
-        decks.append(state.get("deck"))
+            print(f"::warning title=Market value::skipped saved state {f.stem}: {e}")
+    if "--backfill" in sys.argv[1:]:
+        by_pid, std, std_pid, _m, _a = price_tables(doc)
+        now = card_rows("", owned_versions(col, recv), recv, [st.get("deck") for st in decks.values()], by_pid, std, std_pid)
+        try:
+            backfill(cinfo, {(r["card"], int(r["pid"]) if r["pid"] else None) for r in now})
+        except (OSError, subprocess.CalledProcessError) as e:
+            print(f"::warning title=Market value::backfill failed: {e}")
+    asof, (by_pid, std, std_pid, meta, _a), owned, crows = price_day(doc, col, recv, decks, cinfo)
+    arrived = arrived_lines(recv)
+
+    # data/market_value.csv: dated by the run (the graph's history), as before
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    rows = []
+    if col_file.exists() or recv_file.exists():
+        value, cards = collection_value(owned, by_pid, std)
+        rows.append({"date": today, "series": "Collection", "value": f"{value:.2f}", "cards": cards})
+    for name, state in decks.items():
         value, cards = deck_value(state.get("deck"), std, by_pid, arrived)
         if cards:
             rows.append({"date": today, "series": name, "value": f"{value:.2f}", "cards": cards})
-
     write_csv(OUT, FIELDS, today, rows, lambda r: (r["date"], r["series"] != "Collection", r["series"]))
     for r in rows:
         print(f"{r['date']}  {r['series']:<20} ${r['value']:>10}  ({r['cards']} cards)")
-    crows = card_rows(today, owned, recv, decks, by_pid, std, std_pid)
-    write_csv(CARD_OUT, CARD_FIELDS, today, crows, lambda r: (r["date"], r["card"], int(r["pid"] or 0)))
-    print(f"{today}  card prices: {len(crows)} cards/versions -> {CARD_OUT}")
+
+    write_json(HOLDINGS_OUT, holdings_doc(asof, owned, {n: st.get("deck") for n, st in decks.items()},
+                                          crows, std_pid, meta, cinfo, arrived))
+    print(f"prices of {asof}: {len(crows)} cards/versions -> {CARD_OUT}, {HOLDINGS_OUT}, market index")
     report("market_value", True)
     return 0
 

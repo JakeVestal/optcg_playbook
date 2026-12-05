@@ -36,7 +36,8 @@ Everything else is a static file that the nightly job refreshes.
 | `manifest.json`, `icons/` | Home-screen web app: name, colors and icons (`apple-touch-icon.png` 180px, 192px, 512px). |
 | `playbooks/{bonney,zoro,brook,franky,karoo}.html` | The five Leader playbooks, one page each. |
 | `rotation.html` | Reference page: official rotation exceptions (cards from rotated-out blocks that are still legal), rendered from `data/block_exceptions.json`. |
-| `status-banner.js` | Loaded by `index.html`, `rotation.html` and `rules.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
+| `status-banner.js` | Loaded by `index.html`, `rotation.html`, `rules.html` and `market.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
+| `market.html` | The Market page (§11): gainers / losers, momentum and volatility for our cards, decks and the whole OPTCG market, from the nightly price files. Static: reads only `data/`. |
 | `rules.html` | **Generated** by `scripts/update_cards.py`. Do not hand-edit it; edit the generator. |
 | `data/tcgplayer.json` | TCGplayer products and market prices per card number, built nightly by `scripts/update_prices.py` from tcgcsv.com. |
 | `scripts/update_prices.py` | Nightly price sync: tcgcsv.com category 68 (One Piece), all groups, products + prices. |
@@ -46,8 +47,11 @@ Everything else is a static file that the nightly job refreshes.
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
 | `data/market_value.csv` | Nightly total market value of the collection and of each saved deck (feeds the graph). |
-| `data/card_prices.csv` | Nightly per-card price history: `date,card,pid,price,owned` for every version owned or still coming, plus the standard version of every saved-deck card. |
-| `scripts/market_value.py` | Nightly market value calculation. |
+| `data/card_prices.csv` | Nightly per-version price history: `date,card,pid,price,owned` for every version owned or still coming, plus the standard version of every saved-deck card. |
+| `data/holdings.json` | Nightly snapshot of what we hold now (collection and each saved deck, by version) with card / version names, colors and sets, for the Market page. |
+| `data/market_index.csv` | Nightly index of the whole OPTCG singles market (All, Standard, Alt art, each color, Multicolor). |
+| `data/market_snapshot.json`, `data/market_movers.json` | The last two days' prices of every TCGplayer version (to chain the index), and the day's biggest risers / fallers. |
+| `scripts/market_value.py` | Nightly market value calculation, per-version price history, holdings and the market index (`--backfill` replays the prices in git history). |
 | `scripts/art_fingerprints.py` | Nightly art grouping of TCGplayer printings by image (keypoint matching), see §13. |
 | `data/art_groups.json`, `data/art_pairs.json`, `data/art_fingerprints.json` | Art groups per card number, plus their caches (§13). |
 | `data/card-changes-log.txt` | Append-only log of added/removed/changed cards per nightly run (created on first change). |
@@ -659,13 +663,53 @@ bookmarklet**. Every rule below protects that path.
   `data-hover-pid`. Hovering shows the card image and market price (`hoverPreview()`).
 - **Value history:** `scripts/market_value.py` runs nightly after the price sync and appends to
   `data/market_value.csv` (`date,series,value,cards`).
-- **Per-card price history:** the same run writes `data/card_prices.csv` (`date,card,pid,price,owned`):
+- **Per-version price history:** the same run writes `data/card_prices.csv` (`date,card,pid,price,owned`):
   one row per version in the collection (`owned` = copies in the house; a copy without a version has
   an empty `pid`, priced at the standard version), per version still coming (in the mail or missing),
-  and for the standard version of every card in a saved deck's Deck. `price` is empty when TCGplayer
-  has none that night. Same-day re-runs replace the day's rows; history is kept forever (about 25 KB a
-  night). For each night, owned × price adds up to the Collection value in `market_value.csv`. The page
-  doesn't read it yet: it's collected for later.
+  and for the standard version of every card in a saved deck's Deck. Two versions of one card (standard
+  and an alt art) are separate rows with their own prices. `price` is empty when TCGplayer has none.
+  - **Dated by the prices' own date** (`tcgplayer.json` `updated`), not the run date, so a night
+    without new TCGplayer prices rewrites that date instead of adding a flat day. (`market_value.csv`
+    stays dated by the run.) Same-day re-runs replace the day's rows; history is kept forever
+    (about 25 KB a night: the Market page loads the whole file, so revisit after a year or two).
+  - For each date, owned × price adds up to the Collection value.
+- **Holdings** (`data/holdings.json`, rewritten nightly): the tracked cards' names, colors and standard
+  version; the tracked versions' names, sets and art type (`alt` = `VARIANT_WORDS`); `owned` as
+  `[card, pid|null, copies]`; and each saved deck's `items` (`deck_parts()`: copies from the
+  collection at their versions, the rest at the standard pid, the same split `deck_value()` prices)
+  with its Leader.
+- **Market index** (`data/market_index.csv`: `date,group,index,value,products,up,down,median_pct`):
+  every TCGplayer One Piece single, one copy each, price-weighted, chained day to day over versions
+  priced on both days, starting at 100. Groups: All, Standard, Alt art, each color, Multicolor (from
+  `data/cards.csv`). `market_snapshot.json` keeps the previous day's prices for the chaining (a
+  same-day re-run chains from the day before again); `market_movers.json` holds the day's top 20
+  risers and fallers among versions worth $1+ on both days.
+- **Backfill:** `python3 scripts/market_value.py --backfill` replays every `tcgplayer.json` in git
+  history (oldest first, with that commit's saved states for the owned counts), tracking today's
+  versions on every past day. Run locally (CI checks out one commit). It was run on 2026-12-05: history
+  starts 2026-11-27.
+- **Market page** (`market.html`, linked from the page header, the phone's home screen and
+  `rotation.html`): static, reads only those files. Holdings are valued as they are now against past
+  prices (price return: buying or selling doesn't move it; the value graph shows that).
+  - **Filter row** (sticky, scopes everything): window 1D / 7D / 30D / 90D / All (the start is the last
+    price day on or before then; a note says when history is shorter), Portfolio (Collection,
+    Everything we track at 1 copy each, or a saved deck) and Cards worth (any / $1+ / $5+ / $20+, for
+    the movers lists and the Cards table, so pennies don't top the % lists).
+  - **Tiles:** value now with the change in $ and %, vs the OPTCG market (points), up / down / unchanged
+    versions, momentum, volatility.
+  - **Chart:** the portfolio, the OPTCG market and the alt-art market indexed to 100 at the window's
+    start; one axis, legend, end labels unless they collide, crosshair tooltip (arrow keys work),
+    "Show as a table". Colors (dataviz palette, dark steps, validated on `#121a2b`): blue portfolio,
+    orange market, aqua alt-art market.
+  - **Top gainers / losers** (8 each, by %), **Sleeves** (group by Deck: each saved deck; or the
+    portfolio by Color, Set or Art), **Cards** (one row per version, sortable, searchable, first 300),
+    **The whole OPTCG market** (each index group plus the day's risers / fallers, ★ on ones we own),
+    and a "How these are worked out" box.
+  - **Metrics:** change = now vs the window's start; a basket's index is chained day to day over the
+    positions priced on both days (`basket()`), so it matches the $ / % change when every position has
+    prices throughout. Momentum = least-squares slope of ln(price) over the last 14 days, as % per week
+    (≥ 3 prices over ≥ 3 days). Volatility = standard deviation of daily log changes in the window
+    (gaps scaled by √days), % per day (≥ 3 prices). Changes are rounded before the ▲ / ▼ is chosen.
   - Series: `Collection` (collection.json + arrived purchases from receiving.json), plus one per
     saved deck with cards (not `default`, `collection` or `receiving`), using the same pricing as
     the page (a deck's copies of ours at their versions, the rest standard).

@@ -195,7 +195,7 @@ function mHomeHTML() {
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
       : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) + `</div>` +
     `<div class="m-links">` + (playbooks ? `<div>Playbooks: ${playbooks}</div>` : '') +
-    `<div><a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
+    `<div><a href="market.html" target="_blank" rel="noopener">Market</a> · <a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
     `<div class="m-foot"><a href="#" onclick="mLoadLatest(); return false;" title="Load the latest from GitHub">Refresh</a> · ` +
     `<a href="#" onclick="switchSite('desktop'); return false;">Desktop site</a></div>`;
 }
