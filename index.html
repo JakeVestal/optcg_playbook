@@ -274,8 +274,11 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
   font-weight: 700; margin-right: 3px; background: #2a3650;
 }
 .card-text { margin-top: 6px; font-size: 0.85em; line-height: 1.4; white-space: pre-wrap; }
-.card-actions { display: flex; gap: 4px; }
-.card-actions button { padding: 2px 8px; font-size: 0.75em; }
+/* Narrow boxes: the buttons drop under the title, and wrap onto more rows, instead of being cut off */
+.card-header { flex-wrap: wrap; row-gap: 6px; }
+.card-header > :first-child { flex: 1 1 auto; min-width: 0; }
+.card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; min-width: 0; }
+.card-actions button { padding: 2px 8px; font-size: 0.75em; white-space: nowrap; }
 
 .side-item {
   font-size: 0.8em; padding: 4px 0; border-bottom: 1px solid var(--border);
@@ -306,6 +309,10 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
 .mail-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.78em; color: var(--muted); margin: 2px 0; }
 .mail-head button { padding: 1px 8px; font-size: 0.95em; border-radius: 8px; }
 .mail-btns { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.mail-view { padding: 5px 6px; border-radius: 8px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-size: 0.85em; }
+.mail-sum { font-size: 0.78em; color: var(--muted); margin: 0 0 8px; }
+.mail-sum b { color: var(--gold); }
+.mail-sum .mv-miss { color: #f85149; }
 /* Missing: cards an order came without (follow up), the check-in pop-up, and the history */
 .miss-chip { font-size: 0.72em; font-weight: 700; color: #f85149; border: 1px solid #f85149; border-radius: 10px; padding: 0 7px; }
 .miss-chip:empty { display: none; }
@@ -384,6 +391,23 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
 .shop-tile .qty { position: absolute; top: 10px; left: 10px; background: var(--gold); color: #000; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
 .shop-tile .nm { font-weight: 600; margin-top: 4px; }
 .shop-total { margin-top: 12px; font-weight: 700; color: var(--gold); }
+/* View deck: card pictures with how each card's copies are covered */
+.dv-sum { margin-top: 10px; font-size: 0.85em; line-height: 1.5; }
+.dv-sum b { color: var(--gold); }
+.dv-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.75em; color: var(--muted); margin-top: 6px; }
+.dv-own { color: #3fb950; } .dv-mail { color: #c792ea; } .dv-miss { color: #f85149; } .dv-buy { color: #d29922; }
+.dv-legend span::first-letter { font-size: 1.1em; }
+.dv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.dv-tile.done { border-color: rgba(63, 185, 80, 0.6); }
+.dv-tile.leader { border-color: var(--gold); }
+.dv-bar { display: flex; gap: 2px; margin-top: 6px; }
+.dv-bar i { flex: 1; height: 6px; border-radius: 2px; }
+.dv-bar .own { background: #3fb950; } .dv-bar .mail { background: #c792ea; } .dv-bar .miss { background: #f85149; } .dv-bar .buy { background: #d29922; opacity: 0.55; }
+.dv-status { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 8px; font-weight: 600; }
+.dv-free { color: #3fb950; font-size: 0.95em; }
+.dv-price { margin-top: 4px; }
+.dv-tcg { display: inline-block; margin-top: 4px; color: #7eb8ff; text-decoration: none; }
+.dv-tcg:hover { text-decoration: underline; }
 .counter { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
 .counter span { min-width: 2ch; text-align: center; font-weight: 700; font-size: 1.15em; }
 .counter button:disabled { opacity: 0.35; cursor: default; }
@@ -447,7 +471,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   /* card tiles: action buttons under the title */
   .card { padding: 8px 10px; }
   .card-header { flex-direction: column; }
-  .card-actions { flex-wrap: wrap; }
+  .card-actions { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
   /* Collection: one stacked entry per version; a Sort menu replaces the column headers */
   .coll-sort { display: block; flex: 1 1 100%; padding: 8px; border-radius: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
   .coll-tools { flex-wrap: wrap; }
@@ -743,7 +767,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div class="btn-row">
         <button class="secondary" onclick="openPasteDeck()" title="Paste a deck list (like OPTCGSim's 4xOP15-083 lines) and add its cards to the deck">Paste deck list…</button>
         <button class="use-mine use-all" id="use-all-btn" onclick="useMineAll()" style="display:none;" title="Every &quot;use mine&quot; in the deck at once: card-list copies become copies you own wherever free copies exist. Asks which version when several are free.">Use mine for all</button>
+        <button class="use-mine use-all" id="claim-mail-btn" onclick="claimFromMailAll()" style="display:none;" title="Every card in this deck that's still to get and has a copy on its way (In the mail or Missing) that no deck has claimed: claim it for this deck. Other decks then count it as still to buy, and when it arrives it's ours in this deck automatically.">Claim from mail</button>
         <button class="secondary" id="deck-copy-btn" onclick="copyDeck()" style="display:none;" title="Copy the deck list in OPTCGSim's format (leader first), ready to paste into its deck builder">Copy OPTCGSim</button>
+        <button class="secondary" id="deck-view-btn" onclick="openDeckView()" style="display:none;" title="The deck as card pictures: how many of each are in the collection, in the mail or still to buy, with market prices and TCGplayer links">View deck</button>
         <button class="secondary" id="deck-alts-btn" onclick="viewAltArts()" style="display:none;" title="Every TCGplayer version of each card in the deck, with prices and what you own. Put the ones you want on the Table.">View Alt Art</button>
         <button class="secondary" id="shop-deck-btn" onclick="openShoppingList(false)" style="display:none;" title="Shopping list for the deck: the cards you don't own and haven't ordered yet, ready to send to TCGplayer">Shopping list: Deck</button>
       </div>
@@ -755,6 +781,13 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <!-- In the mail box -->
     <div class="panel" style="margin-top:12px;" id="mail-panel">
       <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span> <span id="miss-count" class="miss-chip"></span></h3>
+      <div class="coll-tools">
+        <input id="mail-search" class="coll-search" type="search" placeholder="Search in the mail (name, number, set, date)…" aria-label="Search the cards in the mail" oninput="renderIncoming()">
+        <select id="mail-view" class="mail-view" aria-label="Show the cards in the mail by order or by card" onchange="renderIncoming()" title="By card: every card still coming, added up across orders (In the mail + Missing)">
+          <option value="orders">By order</option>
+          <option value="cards">By card</option>
+        </select>
+      </div>
       <div id="mail-list"></div>
     </div>
 
@@ -919,6 +952,25 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <p class="shop-total" id="view-total"></p>
     <div class="shop-grid" id="view-grid"></div>
     <p class="meta" id="view-note" style="margin-top:10px;"></p>
+  </div>
+</div>
+
+<div class="modal" id="deck-view-modal" onclick="closeDeckView()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:1100px; width:94%;" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h3 style="margin:0; color:var(--gold);" id="dv-title">Deck</h3>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span class="meta">Sort:</span>
+        <button data-sort="type" onclick="setDeckViewSort('type')" title="Leader, then Characters, Events and Stages, by cost">Type &amp; cost</button>
+        <button data-sort="buy" onclick="setDeckViewSort('buy')" title="Cards still to buy first, then in the mail, then owned">To get first</button>
+        <button data-sort="price" onclick="setDeckViewSort('price')" title="Most expensive first">Price ↓</button>
+        <button onclick="closeDeckView()">Close</button>
+      </div>
+    </div>
+    <div class="dv-sum" id="dv-sum"></div>
+    <div class="dv-legend"><span class="dv-own">■ In the collection</span><span class="dv-mail">■ In the mail</span><span class="dv-miss">■ Missing (following up)</span><span class="dv-buy">■ Still to buy</span></div>
+    <div class="shop-grid dv-grid" id="dv-grid"></div>
+    <p class="meta" id="dv-note" style="margin-top:10px;"></p>
   </div>
 </div>
 
@@ -1491,7 +1543,7 @@ function addFromCollection(rowKey, { quiet = false } = {}) {
   let e = deck.find(d => baseId(d.id) === num);
   if (!e) { e = { id: mainIdByBase[num] || id, qty: 0 }; deck.push(e); }
   e.alloc = e.alloc || {};
-  if (sumAlloc(e) >= e.qty) e.qty++;   // no card-list copy to convert: add a new copy
+  if (filled(e) >= e.qty) e.qty++;   // no card-list copy to convert: add a new copy
   e.alloc[v] = (e.alloc[v] || 0) + 1;
   if (quiet) return;
   if (moved) { orgMoved(); return; }
@@ -1512,9 +1564,15 @@ function removeFromCollectionDeck(rowKey) {
 function removeFromDeck(id) {
   const e = deck.find(d => d.id === id);
   if (!e) return;
-  if (e.qty <= sumAlloc(e)) {
-    const v = Object.keys(e.alloc).filter(k => e.alloc[k] > 0).pop();
-    e.alloc[v]--; if (!e.alloc[v]) delete e.alloc[v];
+  if (e.qty <= filled(e)) {
+    if (sumClaims(e)) {   // claimed copies go before ours
+      const k = Object.keys(e.mail).pop();
+      e.mail[k]--; if (!e.mail[k]) delete e.mail[k];
+      if (!Object.keys(e.mail).length) delete e.mail;
+    } else {
+      const v = Object.keys(e.alloc).filter(k => e.alloc[k] > 0).pop();
+      e.alloc[v]--; if (!e.alloc[v]) delete e.alloc[v];
+    }
   }
   e.qty--;
   deck = deck.filter(d => d.qty > 0);
@@ -1529,8 +1587,111 @@ function cleanDeck(list) {
       n = Math.min(Math.floor(Number(n)), left);
       if (n > 0 && (v === 'none' || /^\d{1,12}$/.test(v))) { alloc[v] = n; left -= n; }
     });
-    return Object.keys(alloc).length ? { id, qty, alloc } : { id, qty };
-  }).filter(Boolean);
+    const mail = {};   // claimed from the mail: purchase line key -> copies (after alloc, within qty)
+    Object.entries(d.mail && typeof d.mail === 'object' ? d.mail : {}).forEach(([k, n]) => {
+      n = Math.min(Math.floor(Number(n)), left);
+      if (n > 0 && CLAIM_KEY.test(k)) { mail[k] = n; left -= n; }
+    });
+    return { id, qty, ...(Object.keys(alloc).length ? { alloc } : {}), ...(Object.keys(mail).length ? { mail } : {}) };
+  }).filter(Boolean).map(settleClaims);
+}
+
+// ---------- Claims on the mail ("Claim from mail" in the Deck box)
+// A deck entry may also have mail = { "<purchase line key>": n }: copies on their way (In the mail or
+// Missing) that this deck has reserved. They count within qty, after alloc. A claimed copy is
+// claimed by one deck only, so other decks see it as still to buy. Claims settle by themselves
+// (settleClaims, run whenever a deck is read and when purchases change):
+//   - line arrived → the copies become allocated copies of that version (alloc), no step needed;
+//     a line split by "Some missing…" passes what didn't come on to its "-m" line;
+//   - line removed (cancelled / refunded) → the claim is dropped: a card to get again;
+//   - line unknown (receiving couldn't be loaded) → kept as it is.
+const CLAIM_KEY = /^[A-Za-z0-9:_.-]{1,100}$/;
+const sumClaims = d => Object.values((d && d.mail) || {}).reduce((s, n) => s + n, 0);
+const filled = d => sumAlloc(d) + sumClaims(d);   // copies that aren't card-list copies (to get)
+function settleClaims(d) {
+  if (!d.mail || collectionLoadError || !purchases.length) return d;
+  const byKey = new Map(purchases.map(p => [p.key, p]));
+  const mail = {};
+  const add = (k, n) => { if (n > 0) mail[k] = (mail[k] || 0) + n; };
+  Object.entries(d.mail).forEach(([k, n]) => {
+    const p = byKey.get(k);
+    if (!p) { add(k, n); return; }
+    if (p.removed) return;
+    if (!p.arrived) { add(k, n); return; }
+    const take = Math.min(n, p.qty), v = p.pid ? String(p.pid) : 'none';
+    d.alloc = d.alloc || {};
+    d.alloc[v] = (d.alloc[v] || 0) + take;
+    const rest = purchases.find(x => x.from === k && !x.arrived && !x.removed);
+    if (rest && n > take) add(rest.key, Math.min(n - take, rest.qty));
+  });
+  if (Object.keys(mail).length) d.mail = mail; else delete d.mail;
+  return d;
+}
+// claims of every saved deck but one (the loaded deck counts from the working deck)
+function savedDecksClaims(except = null) {
+  const m = {};
+  Object.entries(sharedFiles.decks).forEach(([name, f]) => {
+    if (name === except) return;
+    f.state.deck.forEach(d => Object.entries(d.mail || {}).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; }));
+  });
+  return m;
+}
+function claimsOf(list) {
+  const m = {};
+  (list || []).forEach(d => Object.entries(d.mail || {}).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; }));
+  return m;
+}
+// copies on each line still on their way that no deck has claimed (the loaded deck from its working list)
+function freeMail() {
+  const other = savedDecksClaims(currentStateName), mine = claimsOf(deck), out = {};
+  stillComing().forEach(p => { out[p.key] = Math.max(0, p.qty - (other[p.key] || 0) - (mine[p.key] || 0)); });
+  return out;
+}
+// lines a card can be claimed from: in the mail before missing, earliest expected first
+const comingLinesFor = num => stillComing().filter(p => baseId(p.id) === num)
+  .sort((a, b) => !!a.missingAt - !!b.missingAt || (a.est || a.date || '').localeCompare(b.est || b.date || '') || a.key.localeCompare(b.key));
+function claimableFor(d, free = freeMail()) {
+  const left = d.qty - filled(d);
+  if (left <= 0) return 0;
+  return Math.min(left, comingLinesFor(baseId(d.id)).reduce((s, p) => s + (free[p.key] || 0), 0));
+}
+const claimMailTotal = () => { const free = freeMail(); return deck.reduce((s, d) => s + claimableFor(d, free), 0); };
+// "Claim from mail ×N": every card-list copy in the deck that has an unclaimed copy on its way
+// becomes a claimed copy. Whatever version is coming is taken (no questions); when it arrives it's
+// an allocated copy of that version.
+function claimFromMailAll() {
+  const free = freeMail(), changed = [];
+  deck.forEach(d => {
+    let left = d.qty - filled(d);
+    comingLinesFor(baseId(d.id)).forEach(p => {
+      const take = Math.min(left, free[p.key] || 0);
+      if (take <= 0) return;
+      d.mail = d.mail || {};
+      d.mail[p.key] = (d.mail[p.key] || 0) + take;
+      free[p.key] -= take; left -= take;
+      changed.push(baseId(d.id));
+    });
+  });
+  if (!changed.length) return;
+  collectionChanged(changed);   // Deck, In the mail (who claimed what) and the Change Log
+}
+// Purchases changed (arrived, back to the mail, removed): settle every deck's claims.
+function settleAllClaims() {
+  deck.forEach(settleClaims);
+  Object.values(sharedFiles.decks).forEach(f => f.state.deck.forEach(settleClaims));
+}
+// renderDeck: a deck row with fewer copies than it has ours + claimed lets claims go first
+function trimClaims() {
+  deck.forEach(d => {
+    let over = filled(d) - d.qty;
+    if (over <= 0 || !d.mail) return;
+    Object.keys(d.mail).reverse().forEach(k => {
+      const t = Math.min(over, d.mail[k]);
+      d.mail[k] -= t; over -= t;
+      if (!d.mail[k]) delete d.mail[k];
+    });
+    if (!Object.keys(d.mail).length) delete d.mail;
+  });
 }
 // Card-list copies in the deck that could be swapped for owned copies that aren't in any deck.
 function freeVersions(num) {
@@ -1538,7 +1699,7 @@ function freeVersions(num) {
     .map(r => ({ rowKey: r.k, pid: r.pid, avail: availableFor(verKey(num, r.pid)) })).filter(r => r.avail > 0);
 }
 function useMine(d) {
-  const unallocated = d.qty - sumAlloc(d);
+  const unallocated = d.qty - filled(d);   // card-list copies (claimed ones are on their way)
   if (unallocated <= 0) return 0;
   return Math.min(unallocated, freeVersions(baseId(d.id)).reduce((s, v) => s + v.avail, 0));
 }
@@ -1593,7 +1754,7 @@ function pickReassignTarget(deckId, v) {
   const num = baseId(e.id), pid = v === 'none' ? null : Number(v);
   const decks = Object.keys(sharedFiles.decks).filter(n => n !== currentStateName).map(n => {
     const list = sharedFiles.decks[n].state.deck.filter(d => baseId(d.id) === num);
-    const qty = list.reduce((s, d) => s + d.qty, 0), ours = list.reduce((s, d) => s + sumAlloc(d), 0);
+    const qty = list.reduce((s, d) => s + d.qty, 0), ours = list.reduce((s, d) => s + filled(d), 0);
     const coming = reassigns.filter(x => x.num === num && x.to === n).length;
     return { n, qty, need: qty - ours - coming };
   }).sort((a, b) => (b.need > 0) - (a.need > 0) || (b.qty > 0) - (a.qty > 0) || a.n.localeCompare(b.n));
@@ -1627,7 +1788,7 @@ function undoReassign(num, v, to) {
   let e = deck.find(d => baseId(d.id) === num);
   if (!e) { e = { id: mainIdByBase[num] || num, qty: 0 }; deck.push(e); }
   e.alloc = e.alloc || {};
-  for (let i = 0; i < n; i++) { if (sumAlloc(e) >= e.qty) e.qty++; e.alloc[v] = (e.alloc[v] || 0) + 1; }
+  for (let i = 0; i < n; i++) { if (filled(e) >= e.qty) e.qty++; e.alloc[v] = (e.alloc[v] || 0) + 1; }
 }
 // The other deck's file with reassigned copies added: one of its card-list copies of the card
 // becomes ours, or a copy is added.
@@ -1637,7 +1798,7 @@ function withReassigned(state, moves) {
     let e = st.deck.find(d => baseId(d.id) === num);
     if (!e) { e = { id: mainIdByBase[num] || num, qty: 0 }; st.deck.push(e); }
     e.alloc = e.alloc || {};
-    if (sumAlloc(e) >= e.qty) e.qty++;
+    if (filled(e) >= e.qty) e.qty++;
     e.alloc[v] = (e.alloc[v] || 0) + 1;
   });
   return cleanOrg(st);
@@ -1866,18 +2027,21 @@ function deckWarnings(list = deck) {
 
 
 function renderDeck() {
+  trimClaims();   // a row with fewer copies lets its claims on the mail go first
   scheduleChanges();   // keep the Changes box current
   const main = deck.filter(d => !isLeader(cardById(d.id)));
   document.getElementById('deck-count').textContent = main.reduce((s, d) => s + d.qty, 0);
-  // Copy OPTCGSim and View Alt Art only once the deck has a card
-  ['deck-copy-btn', 'deck-alts-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = deck.length ? '' : 'none'; });
+  // Copy OPTCGSim, View deck and View Alt Art only once the deck has a card
+  ['deck-copy-btn', 'deck-alts-btn', 'deck-view-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = deck.length ? '' : 'none'; });
   const allMine = useMineTotal(), allBtn = document.getElementById('use-all-btn');   // "Use mine for all": only when a row has "use mine"
   if (allBtn) { allBtn.style.display = allMine ? '' : 'none'; allBtn.textContent = `Use mine for all ×${allMine}`; }
+  const claimN = claimMailTotal(), claimBtn = document.getElementById('claim-mail-btn');   // "Claim from mail": only when something can be claimed
+  if (claimBtn) { claimBtn.style.display = claimN ? '' : 'none'; claimBtn.textContent = `Claim from mail ×${claimN}`; }
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
     const lead = isLeader(c);
-    return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}` +
+    return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}${sumClaims(d) ? ` <span class="meta">· ${sumClaims(d)} claimed from the mail</span>` : ''}` +
       (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') +
       (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` +
         (isDefaultName(currentStateName) ? '' : `<button class="unalloc" onclick="event.stopPropagation(); reassignCard('${esc(d.id)}')" title="Move one of our copies to another saved deck: pick the deck; Save changes writes both decks. It stays here as a card to get.">reassign…</button>`) : '') + `</div>`;
@@ -1892,7 +2056,7 @@ function renderDeck() {
   document.getElementById('deck-value').innerHTML = deck.length && tcgData
     ? `<div title="Our copies at the versions we have, the rest at standard-version prices">Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''}</div>` +
       `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)} <span class="meta">at the versions we have</span></div>` +
-      `<div class="mv-sub">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}</div>` +
+      `<div class="mv-sub" title="This deck's cards on their way: the ones it claimed, plus copies no deck has claimed yet (Claim from mail reserves those)">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}${bd.nClaimed ? ` <span class="meta">(${bd.nClaimed} claimed)</span>` : ''}</div>` +
       (bd.nMiss ? `<div class="mv-sub mv-miss" title="Logged as missing from an order: not counted as still to buy until marked Refunded">Missing (following up): ${money(bd.miss)} · ${cnt(bd.nMiss)}</div>` : '') +
       `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
   updateShopButtons();
@@ -1943,7 +2107,7 @@ const sortObj = o => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) 
 function orgSnapshot(o) {   // order-independent, for "is anything different?"
   const c = cleanOrg(o);
   return JSON.stringify({
-    deck: c.deck.map(d => (d.alloc ? { ...d, alloc: sortObj(d.alloc) } : d)).sort((a, b) => a.id.localeCompare(b.id)),
+    deck: c.deck.map(d => ({ ...d, ...(d.alloc ? { alloc: sortObj(d.alloc) } : {}), ...(d.mail ? { mail: sortObj(d.mail) } : {}) })).sort((a, b) => a.id.localeCompare(b.id)),
     table: c.table.sort((a, b) => (a.id + '|' + (a.pid || '')).localeCompare(b.id + '|' + (b.pid || ''))),
     setAside: c.setAside.sort()
   });
@@ -1991,8 +2155,8 @@ function orgChanges() {
   // card number -> where it is: { deck: copies, alloc: copies from the collection, table: copies, setAside }
   const where = o => {
     const w = {};
-    const at = num => (w[num] = w[num] || { deck: 0, alloc: 0, table: 0, setAside: false });
-    o.deck.forEach(d => { const e = at(baseId(d.id)); e.deck += d.qty; e.alloc += sumAlloc(d); });
+    const at = num => (w[num] = w[num] || { deck: 0, alloc: 0, mail: 0, table: 0, setAside: false });
+    o.deck.forEach(d => { const e = at(baseId(d.id)); e.deck += d.qty; e.alloc += sumAlloc(d); e.mail += sumClaims(d); });
     o.table.forEach(d => { if (!d.pid) at(baseId(d.id)).table += d.qty; });
     o.setAside.forEach(x => { at(baseId(x)).setAside = true; });
     return w;
@@ -2017,6 +2181,9 @@ function orgChanges() {
     } else if (ma !== ba) {
       out.push({ cls: '', text: `Deck: ${ma > ba ? ma - ba + ' more' : ba - ma + ' fewer'} of ${num} from the collection`, undo, tip });
     }
+    const bm = be ? be.mail : 0, mm = me ? me.mail : 0;   // claimed from the mail
+    if (mm > bm && md >= bd) out.push({ cls: 'add', text: `Deck: claimed ${mm - bm}x ${name} from the mail`, undo, tip });
+    else if (mm < bm && md >= bd) out.push({ cls: 'del', text: `Deck: ${bm - mm} fewer of ${num} claimed from the mail`, undo, tip });
     const bt = be ? be.table : 0, mt = me ? me.table : 0;
     if (mt !== bt) out.push({ cls: mt > bt ? 'add' : 'del', text: `Table ${signed(mt - bt)} ${name}`, undo, tip });
     const had = !!(be && be.setAside), has = !!(me && me.setAside);
@@ -2312,25 +2479,33 @@ function entryValue(d) {
   return r;
 }
 // Market value of the deck split into: copies we own (allocated from the collection, at their
-// versions), copies of this deck's cards that are in the mail (capped at what the deck still
-// needs), and the rest (still to buy), those at standard-version prices. The parts add up to the
+// versions), copies of this deck's cards on their way (the ones it claimed, then copies no deck has
+// claimed, capped at what the deck still needs), and the rest (still to buy), those at standard-version prices. The parts add up to the
 // deck's value (deckValue()).
-function deckBreakdown() {
-  const mail = {}, usedMail = {};
-  inTheMail().forEach(p => { const b = baseId(p.id); mail[b] = (mail[b] || 0) + p.qty; });
-  const miss = {}, usedMiss = {};   // logged as missing: counted as coming until refunded
-  missingLines().forEach(p => { const b = baseId(p.id); miss[b] = (miss[b] || 0) + p.qty; });
-  const r = { own: 0, mail: 0, miss: 0, buy: 0, nOwn: 0, nMail: 0, nMiss: 0, nBuy: 0 };
+// Per deck entry: how its copies are covered -> Map(entry -> { owned, inMail, missing, toBuy,
+// claimed }), in the deck's order. Owned = copies allocated from the collection; then copies on their
+// way: the ones this deck claimed, then copies no deck has claimed, capped at what the entry still
+// needs (each copy counted for one entry only); the rest is still to buy.
+function deckEntryStatus() {
+  const free = freeMail();   // copies on their way that no deck has claimed
+  const byKey = new Map(stillComing().map(p => [p.key, p]));
+  const out = new Map();
   deck.forEach(d => {
-    const b = baseId(d.id), price = stdPrice(b) || 0, ev = entryValue(d);
     const owned = Math.min(sumAlloc(d), d.qty);
-    const inMail = Math.min(d.qty - owned, Math.max(0, (mail[b] || 0) - (usedMail[b] || 0)));
-    usedMail[b] = (usedMail[b] || 0) + inMail;
-    const missing = Math.min(d.qty - owned - inMail, Math.max(0, (miss[b] || 0) - (usedMiss[b] || 0)));
-    usedMiss[b] = (usedMiss[b] || 0) + missing;
-    const toBuy = d.qty - owned - inMail - missing;
-    r.nOwn += owned; r.nMail += inMail; r.nMiss += missing; r.nBuy += toBuy;
-    r.own += ev.ours; r.mail += inMail * price; r.miss += missing * price; r.buy += toBuy * price;
+    let left = d.qty - owned, inMail = 0, missing = 0, claimed = 0;
+    const take = (p, n) => { n = Math.min(n, left); if (n <= 0) return 0; left -= n; if (p.missingAt) missing += n; else inMail += n; return n; };
+    Object.entries(d.mail || {}).forEach(([k, n]) => { const p = byKey.get(k); if (p) claimed += take(p, n); });
+    comingLinesFor(baseId(d.id)).forEach(p => { free[p.key] -= take(p, free[p.key] || 0); });
+    out.set(d, { owned, inMail, missing, toBuy: left, claimed });
+  });
+  return out;
+}
+function deckBreakdown() {
+  const r = { own: 0, mail: 0, miss: 0, buy: 0, nOwn: 0, nMail: 0, nMiss: 0, nBuy: 0, nClaimed: 0 };
+  deckEntryStatus().forEach((st, d) => {
+    const price = stdPrice(baseId(d.id)) || 0, ev = entryValue(d);
+    r.nOwn += st.owned; r.nMail += st.inMail; r.nMiss += st.missing; r.nBuy += st.toBuy; r.nClaimed += st.claimed;
+    r.own += ev.ours; r.mail += st.inMail * price; r.miss += st.missing * price; r.buy += st.toBuy * price;
   });
   return r;
 }
@@ -3315,6 +3490,7 @@ function applyCheckIn() {
 }
 
 function collectionChanged(ids) {
+  settleAllClaims();
   scheduleChanges();
   renderOwned();
   renderIncoming();
@@ -3385,6 +3561,75 @@ function renderViewCollection() {
   }).join('') || '<div class="meta">The collection is empty. Cards in the mail show up here once they are marked Arrived.</div>';
   document.getElementById('view-note').innerHTML = tcgData
     ? `Market prices from TCGplayer via <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a>, as of ${esc(String(tcgData.updated || '').slice(0, 10))}.`
+    : 'TCGplayer prices are unavailable right now.';
+}
+
+// ---------- View deck: the loaded deck as card pictures. Each tile shows how its copies are covered
+// (deckEntryStatus(): in the collection, in the mail, missing, still to buy, as a bar and in words),
+// spare copies in the collection that "use mine" could put in, the market price (standard version,
+// the version the deck's value and the shopping list price the rest at) and a TCGplayer link.
+let deckViewSort = 'type';
+const DV_TYPE = { LEADER: 0, CHARACTER: 1, EVENT: 2, STAGE: 3 };
+async function openDeckView() {
+  document.getElementById('deck-view-modal').classList.add('open');
+  document.getElementById('dv-grid').innerHTML = '<div class="meta">Loading…</div>';
+  await loadTcgData();
+  renderDeckView();
+}
+function closeDeckView() { document.getElementById('deck-view-modal').classList.remove('open'); }
+function setDeckViewSort(k) { deckViewSort = k; renderDeckView(); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('deck-view-modal')?.classList.contains('open')) closeDeckView();
+});
+// TCGplayer's page for a version, or a search for the card number when we don't know its product
+const tcgProductUrl = (pid, num) => pid ? `https://www.tcgplayer.com/product/${pid}`
+  : `https://www.tcgplayer.com/search/one-piece-card-game/product?q=${encodeURIComponent(num)}`;
+function renderDeckView() {
+  const status = deckEntryStatus();
+  const rows = deck.map(d => {
+    const num = baseId(d.id), c = cardById(d.id) || cardById(mainIdByBase[num]) || {};
+    const std = defaultVersion(tcgVersions(num)), ev = entryValue(d), st = status.get(d);
+    return { d, num, c, st, std, price: std ? std.price : null, value: ev.ours + ev.rest, unpriced: ev.unpriced,
+      lead: isLeader(c), free: useMine(d), type: DV_TYPE[(c.category || '').toUpperCase()] ?? 9 };
+  });
+  const cost = r => Number.parseInt(r.c.cost, 10) || 0;
+  rows.sort((a, b) => b.lead - a.lead || ({
+    type: () => a.type - b.type || cost(a) - cost(b),
+    buy: () => (b.st.toBuy - a.st.toBuy) || ((b.st.inMail + b.st.missing) - (a.st.inMail + a.st.missing)) || a.type - b.type || cost(a) - cost(b),
+    price: () => (b.price ?? -1) - (a.price ?? -1),
+  }[deckViewSort])() || a.num.localeCompare(b.num));
+  document.querySelectorAll('#deck-view-modal [data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === deckViewSort));
+  const name = isDefaultName(currentStateName) ? 'New deck' : (pendingRename || currentStateName);
+  const main = rows.filter(r => !r.lead).reduce((s, r) => s + r.d.qty, 0), hasLeader = rows.some(r => r.lead);
+  document.getElementById('dv-title').textContent = `${name} · ${hasLeader ? 'Leader + ' : ''}${main} card${main === 1 ? '' : 's'}`;
+  const bd = deckBreakdown(), dv = deckValue();
+  const cnt = n => `${n} card${n === 1 ? '' : 's'}`;
+  document.getElementById('dv-sum').innerHTML = deck.length ? (tcgData ? `Market value <b>${money(dv.total)}</b>${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''} · ` : '') +
+    `<span class="dv-own">In the collection ${cnt(bd.nOwn)}</span> · <span class="dv-mail">In the mail ${cnt(bd.nMail)}</span>` +
+    (bd.nMiss ? ` · <span class="dv-miss">Missing ${cnt(bd.nMiss)}</span>` : '') +
+    ` · <span class="dv-buy">Still to buy ${cnt(bd.nBuy)}${tcgData && bd.nBuy ? ` ≈ ${money(bd.buy)}` : ''}</span>` : '';
+  document.getElementById('dv-grid').innerHTML = rows.map(r => {
+    const { d, num, c, st } = r;
+    const seg = (cls, n) => `<i class="${cls}"></i>`.repeat(n);
+    const words = [st.owned ? `<span class="dv-own">${st.owned} owned</span>` : '', st.inMail ? `<span class="dv-mail">${st.inMail} in the mail</span>` : '',
+      st.missing ? `<span class="dv-miss">${st.missing} missing</span>` : '', st.toBuy ? `<span class="dv-buy">${st.toBuy} to buy</span>` : ''].filter(Boolean).join('');
+    const done = !st.toBuy && !st.inMail && !st.missing;
+    const title = `${c.name || num}`;
+    return `<div class="shop-tile dv-tile${r.lead ? ' leader' : ''}${done ? ' done' : ''}"><span class="qty">${r.lead ? 'Leader' : '×' + d.qty}</span>` +
+      `<img src="${proxyImg(d.id)}" alt="${esc(title)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(d.id)}'" onclick="openModal(this.src)">` +
+      `<div class="nm">${esc(title)}</div>` +
+      `<div class="meta">${esc(d.id)}${c.category ? ' · ' + esc(c.category.charAt(0) + c.category.slice(1).toLowerCase()) : ''}${c.cost && !r.lead ? ' · ' + esc(c.cost) + 'c' : ''}</div>` +
+      `<div class="dv-bar" title="${d.qty} cop${d.qty === 1 ? 'y' : 'ies'}: ${st.owned} in the collection, ${st.inMail} in the mail, ${st.missing} missing, ${st.toBuy} to buy">` +
+        seg('own', st.owned) + seg('mail', st.inMail) + seg('miss', st.missing) + seg('buy', st.toBuy) + `</div>` +
+      `<div class="dv-status">${done ? `<span class="dv-own">✓ ${d.qty > 1 ? `all ${d.qty} ` : ''}owned</span>` : words}</div>` +
+      (r.free ? `<div class="dv-free" title="Copies you own that no deck uses: &quot;use mine&quot; on the Deck row puts them in this deck">+${r.free} spare in the collection (use mine)</div>` : '') +
+      `<div class="dv-price">${tcgData ? `${money(r.price)}${d.qty > 1 && r.price != null ? ' each' : ''}` +
+        (d.qty > 1 && !r.unpriced ? ` · ${money(r.value)} total` : '') : '<span class="meta">no price data</span>'}` +
+        (tcgData && st.toBuy && r.price != null ? ` <span class="meta">· to buy ≈ ${money(r.price * st.toBuy)}</span>` : '') + `</div>` +
+      `<a class="dv-tcg" href="${esc(tcgProductUrl(r.std && r.std.pid, num))}" target="_blank" rel="noopener" title="${r.std ? `Open ${esc(r.std.name)} on TCGplayer` : 'Search TCGplayer for this card'}">TCGplayer ↗</a></div>`;
+  }).join('') || '<div class="meta">The deck is empty. Add cards with +Deck.</div>';
+  document.getElementById('dv-note').innerHTML = tcgData
+    ? `Prices: TCGplayer market price of the standard version (the copies you own are valued at their own versions in the total), via <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a>, as of ${esc(String(tcgData.updated || '').slice(0, 10))}. The TCGplayer link opens that version.`
     : 'TCGplayer prices are unavailable right now.';
 }
 
@@ -3515,30 +3760,109 @@ function renderOwned() {
     : (at ? `<div>Saved · ${esc(new Date(at).toLocaleString())}</div>` : '<div>Not saved yet</div>'));
 }
 
+// " · for 2UPERFREAK ×2" on an In the mail / Missing line: the decks that claimed its copies
+function claimNote(key) {
+  const by = {};
+  Object.entries(sharedFiles.decks).forEach(([name, f]) => {
+    if (name === currentStateName) return;
+    f.state.deck.forEach(d => { if (d.mail && d.mail[key]) by[name] = (by[name] || 0) + d.mail[key]; });
+  });
+  const here = isDefaultName(currentStateName) ? 'this new deck' : currentStateName;
+  deck.forEach(d => { if (d.mail && d.mail[key]) by[here] = (by[here] || 0) + d.mail[key]; });
+  const s = Object.entries(by).map(([n, q]) => `${n} ×${q}`).join(', ');
+  return s ? ` <span class="meta" title="Claimed for these decks: other decks count these copies as still to buy">· for ${esc(s)}</span>` : '';
+}
 let missHistOpen = false;
+// In the mail search (desktop and phone): every word must match the line's card number, card /
+// version name, set code, order date, estimated delivery or note (e.g. "op15 manga", "luffy dec").
+// null when the search is empty.
+function mailMatcher(q) {
+  const words = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  return p => {
+    const v = tcgByPid.get(p.pid) || {};
+    const card = cardById(mainIdByBase[baseId(p.id)]) || cardById(p.id) || {};
+    const hay = [p.id, baseId(p.id), versionName(p.id, p.pid), card.name, v.abbr, fmtDate(p.date), fmtDate(p.est), p.date, p.est, p.note]
+      .filter(Boolean).join(' ').toLowerCase();
+    return words.every(w => hay.includes(w));
+  };
+}
+// Totals for purchase lines still coming: cards, missing, paid, different card + versions, orders.
+function comingSummary(lines) {
+  return {
+    n: lines.reduce((s, p) => s + p.qty, 0),
+    miss: lines.filter(p => p.missingAt).reduce((s, p) => s + p.qty, 0),
+    paid: lines.reduce((s, p) => s + (p.price != null ? p.price * p.qty : 0), 0),
+    distinct: new Set(lines.map(p => verKey(p.id, p.pid))).size,
+    orders: new Set(lines.map(groupOf)).size
+  };
+}
+const comingSummaryText = c => `${c.n} card${c.n > 1 ? 's' : ''} still coming · ${c.distinct} different card${c.distinct > 1 ? 's' : ''} (by version)` +
+  ` · ${c.orders} order${c.orders > 1 ? 's' : ''} · ${money(c.paid)} paid`;
+// "By card": every card + version still coming (In the mail + Missing), added up across orders, by
+// card number. Each row: { id, pid, n, mail, miss, paid, each (average paid per priced copy, or null),
+// orders, est (earliest estimated delivery of the copies in the mail), lines }.
+function comingByCard(lines) {
+  const rows = new Map();
+  lines.forEach(p => {
+    const k = verKey(p.id, p.pid);
+    const r = rows.get(k) || rows.set(k, { id: p.id, pid: p.pid, mail: 0, miss: 0, paid: 0, priced: 0, orders: new Set(), est: '', lines: [] }).get(k);
+    if (p.missingAt) r.miss += p.qty; else r.mail += p.qty;
+    if (p.price != null) { r.paid += p.price * p.qty; r.priced += p.qty; }
+    r.orders.add(groupOf(p));
+    if (!p.missingAt && p.est && (!r.est || p.est < r.est)) r.est = p.est;
+    r.lines.push(p);
+  });
+  return [...rows.values()]
+    .map(r => ({ ...r, n: r.mail + r.miss, orders: r.orders.size, each: r.priced ? r.paid / r.priced : null }))
+    .sort((a, b) => baseId(a.id).localeCompare(baseId(b.id), undefined, { numeric: true }) || (a.pid || 0) - (b.pid || 0));
+}
+// "2 orders · est. Dec 9, 2026 · $5.00 paid ($1.67 each)" (plain text: esc() it before showing)
+const comingRowFacts = r => [r.orders > 1 ? `${r.orders} orders` : '1 order', r.est ? `est. ${fmtDate(r.est)}` : '',
+  r.paid ? `${money(r.paid)} paid${r.n > 1 ? ` (${money(r.each)} each)` : ''}` : ''].filter(Boolean).join(' · ');
+function mailByCardHTML(lines) {
+  return comingByCard(lines).map(r =>
+    `<div class="list-row" data-hover-id="${esc(r.id)}" data-hover-pid="${r.pid}"><span class="lbl">${r.n}x ${esc(r.id)} ${esc(versionName(r.id, r.pid))}` +
+    `${r.miss ? ` <span class="miss-chip" title="Logged as missing from an order that came short">${r.miss} missing</span>` : ''}` +
+    ` <span class="meta">· ${esc(comingRowFacts(r))}</span>${[...new Set(r.lines.map(p => p.key))].map(claimNote).join('')}</span></div>`).join('');
+}
 function renderIncoming() {
-  const lines = inTheMail();
-  document.getElementById('mail-count').textContent = lines.reduce((s, p) => s + p.qty, 0);
+  const match = mailMatcher(document.getElementById('mail-search')?.value), byCardView = document.getElementById('mail-view')?.value === 'cards';
+  const keep = ls => (match ? ls.filter(match) : ls);
+  const allMail = inTheMail();
+  document.getElementById('mail-count').textContent = allMail.reduce((s, p) => s + p.qty, 0);
+  // the summary: what's still coming (In the mail + Missing) among the lines that match the search
+  const coming = keep(stillComing()), sum = comingSummary(coming);
+  const sumHTML = match || byCardView ? `<div class="mail-sum">${sum.n ? esc(comingSummaryText(sum)).replace(/^\d+/, '<b>$&</b>') +
+      (sum.miss ? ` · <span class="mv-miss">${sum.miss} missing</span>` : '')
+    : (match ? 'Nothing still coming matches the search.' : 'Nothing still coming.')}</div>` : '';
+  if (byCardView) {
+    document.getElementById('miss-count').textContent = (n => n ? `${n} missing` : '')(missingLines().reduce((s, p) => s + p.qty, 0));
+    document.getElementById('mail-list').innerHTML = sumHTML + mailByCardHTML(coming);
+    updateShopButtons();
+    return;
+  }
+  const lines = keep(allMail);
   const groups = new Map();
   lines.forEach(p => { const g = groupOf(p); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
   const mailHTML = [...groups.entries()].map(([order, ls]) => {
     const n = ls.reduce((s, p) => s + p.qty, 0);
     const est = ls[0].est ? ` · est. ${esc(fmtDate(ls[0].est))}` : '';
     return `<div class="mail-order"><div class="mail-head"><span>${esc(fmtDate(ls[0].date) || 'Order')}${est} · ${n} card${n > 1 ? 's' : ''}</span>` +
-      `<span class="mail-btns">${ls.length > 1 ? `<button onclick="markOrderArrived('${esc(order)}')" title="Every card in this order arrived">All arrived</button>` : ''}` +
+      `<span class="mail-btns">${ls.length > 1 && !match ? `<button onclick="markOrderArrived('${esc(order)}')" title="Every card in this order arrived">All arrived</button>` : ''}` +
       `<button onclick="openCheckIn('${esc(order)}')" title="The order came short: count what arrived. The rest is logged as Missing, to follow up with the seller.">Some missing…</button></span></div>` +
       ls.map(p => {
         const name = versionName(p.id, p.pid);
-        return `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(name)}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
+        return `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(name)}${p.price != null ? ` · ${money(p.price)}` : ''}${claimNote(p.key)}</span>` +
           `<button onclick="markArrived('${esc(p.key)}')" title="It arrived: move it to the collection">Arrived</button>` +
           `<button onclick="removePurchase('${esc(p.key)}')" title="Cancelled or refunded">×</button></div>`;
       }).join('') + `</div>`;
-  }).join('') || '<div style="color:var(--muted);font-size:0.8em;">Nothing in the mail</div>';
+  }).join('') || `<div style="color:var(--muted);font-size:0.8em;">${match && allMail.length ? 'No cards in the mail match the search' : 'Nothing in the mail'}</div>`;
   // Missing: open follow-ups, by order
-  const miss = missingLines(), mg = new Map();
+  const allMiss = missingLines(), miss = keep(allMiss), mg = new Map();
   miss.forEach(p => { const g = groupOf(p); if (!mg.has(g)) mg.set(g, []); mg.get(g).push(p); });
-  const missN = miss.reduce((s, p) => s + p.qty, 0);
-  document.getElementById('miss-count').textContent = missN ? `${missN} missing` : '';
+  const missN = miss.reduce((s, p) => s + p.qty, 0), missAll = allMiss.reduce((s, p) => s + p.qty, 0);
+  document.getElementById('miss-count').textContent = missAll ? `${missAll} missing` : '';
   const missHTML = missN ? `<div class="missing-box"><div class="missing-title">Missing <b>${missN}</b> <span class="meta">· follow up with the seller</span></div>` +
     [...mg.entries()].map(([g, ls]) => {
       const note = (ls.find(p => p.note) || {}).note;
@@ -3546,15 +3870,15 @@ function renderIncoming() {
         `<span class="mail-btns"><button onclick="openCheckIn('${esc(g)}', 'missing')" title="Some of these turned up after all: count them in">Check in…</button>` +
         `<button onclick="editMissingNote('${esc(g)}')" title="A short follow-up note (saved with the order in the public repo)">Note</button></span></div>` +
         (note ? `<div class="miss-note">📝 ${esc(note)}</div>` : '') +
-        ls.map(p => `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))}${p.price != null ? ` · ${money(p.price)}` : ''}</span>` +
+        ls.map(p => `<div class="list-row" data-hover-id="${esc(p.id)}" data-hover-pid="${p.pid}"><span class="lbl">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))}${p.price != null ? ` · ${money(p.price)}` : ''}${claimNote(p.key)}</span>` +
           `<button onclick="markArrived('${esc(p.key)}')" title="It turned up after all: move it to the collection">Arrived</button>` +
           `<button onclick="refundMissing('${esc(p.key)}')" title="Refunded or not coming: off the Missing list (the record stays), and back on the shopping list">Refunded</button></div>`).join('') + `</div>`;
     }).join('') + `</div>` : '';
-  const hist = missingHistory();
+  const hist = keep(missingHistory());
   const histHTML = hist.length ? `<details class="missing-hist"${missHistOpen ? ' open' : ''} ontoggle="missHistOpen = this.open"><summary>Missing history (${hist.length})</summary>` +
     hist.map(p => `<div class="hist-row">${p.qty}x ${esc(p.id)} ${esc(versionName(p.id, p.pid))} · order of ${esc(fmtDate(p.date) || '?')} · missing ${esc(fmtDate(p.missingAt))} → ` +
       `${p.arrived ? 'arrived' : 'refunded'}${p.changedAt ? ' ' + esc(fmtDate(p.changedAt.slice(0, 10))) : ''}${p.note ? ` · 📝 ${esc(p.note)}` : ''}</div>`).join('') + `</details>` : '';
-  document.getElementById('mail-list').innerHTML = missHTML + mailHTML + histHTML;
+  document.getElementById('mail-list').innerHTML = sumHTML + missHTML + mailHTML + histHTML;
   updateShopButtons();
 }
 
@@ -4380,7 +4704,18 @@ function renameDeck() {
 // stay in the new deck as cards to get ("use mine" offers any spares).
 function withFreeAllocs(list) {
   const own = ownedByAllocKey(), used = savedDecksAlloc(), free = {};
+  const claimed = savedDecksClaims(), lineQty = new Map(stillComing().map(p => [p.key, p.qty])), freeLine = {};
   return cleanDeck(list).map(d => {
+    if (d.mail) {   // claims on the mail: only copies no saved deck has claimed
+      const mail = {};
+      Object.entries(d.mail).forEach(([k, n]) => {
+        if (freeLine[k] == null) freeLine[k] = Math.max(0, (lineQty.get(k) || 0) - (claimed[k] || 0));
+        const take = Math.min(n, freeLine[k]);
+        freeLine[k] -= take;
+        if (take) mail[k] = take;
+      });
+      if (Object.keys(mail).length) d.mail = mail; else delete d.mail;
+    }
     if (!d.alloc) return d;
     const alloc = {};
     Object.entries(d.alloc).forEach(([v, n]) => {
@@ -4390,7 +4725,7 @@ function withFreeAllocs(list) {
       free[k] -= take;
       if (take) alloc[v] = take;
     });
-    return Object.keys(alloc).length ? { id: d.id, qty: d.qty, alloc } : { id: d.id, qty: d.qty };
+    return { id: d.id, qty: d.qty, ...(Object.keys(alloc).length ? { alloc } : {}), ...(d.mail ? { mail: d.mail } : {}) };
   });
 }
 function setSaving(on) {

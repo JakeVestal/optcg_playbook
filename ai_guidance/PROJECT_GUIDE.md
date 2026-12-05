@@ -46,6 +46,7 @@ Everything else is a static file that the nightly job refreshes.
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
 | `data/market_value.csv` | Nightly total market value of the collection and of each saved deck (feeds the graph). |
+| `data/card_prices.csv` | Nightly per-card price history: `date,card,pid,price,owned` for every version owned or still coming, plus the standard version of every saved-deck card. |
 | `scripts/market_value.py` | Nightly market value calculation. |
 | `scripts/art_fingerprints.py` | Nightly art grouping of TCGplayer printings by image (keypoint matching), see §13. |
 | `data/art_groups.json`, `data/art_pairs.json`, `data/art_fingerprints.json` | Art groups per card number, plus their caches (§13). |
@@ -121,6 +122,9 @@ Everything else is a static file that the nightly job refreshes.
     List** (`#main-card-list`, the card tiles, in a 750px scrolling box). Its header ("▾ Card List ·
     N cards match the filters", `toggleCardList()`) folds it up so the Collection box and the value
     graph move up beside the Deck. Not remembered: every page load starts with it open.
+    A card tile's buttons (− × +Deck +Table +Own Alts) sit beside the title; when the box is too
+    narrow they drop under it and wrap onto more rows (`.card-header` / `.card-actions` wrap), never
+    cut off.
   - **Loaded deck banner**: `#deck-banner`, under the Change Log (§14).
   - **Deck box**: `#deck-panel`, in the right-hand column.
 
@@ -206,7 +210,18 @@ Everything else is a static file that the nightly job refreshes.
     has no cap; Save records the difference. A card with a single version adds one copy directly.
 - **Deck panel:** shows the main-deck count out of 50; the Leader is listed first and isn't
   counted. Clicking an entry removes one copy. "Copy OPTCGSim" copies `NxID` lines, Leader first.
-  Copy OPTCGSim and View Alt Art show only once the deck has a card (`renderDeck()`).
+  Copy OPTCGSim, View deck and View Alt Art show only once the deck has a card (`renderDeck()`).
+- **View deck** (Deck panel, `openDeckView()`, `#deck-view-modal`; "View deck" on the phone's Deck
+  screen too): the loaded deck as a grid of card pictures (Leader first; sort by Type & cost, To get
+  first or Price ↓; Escape or Close shuts it). The header gives the deck's market value and how many
+  copies are in the collection / in the mail / missing / still to buy (≈ cost), from
+  `deckBreakdown()`. Each tile: ×copies, a bar with one segment per copy (green in the collection,
+  purple in the mail, red missing, amber to buy) and the same in words, or "✓ all N owned"; "+N spare
+  in the collection (use mine)" when owned copies no deck uses could go in; the standard version's
+  market price each, the entry's total (owned copies at their own versions) and "to buy ≈"; and a
+  **TCGplayer ↗** link to the standard version's product page (a TCGplayer search for the card number
+  when there's no product). Per-entry counts come from `deckEntryStatus()`, which `deckBreakdown()`
+  adds up, so the tiles and the Deck box's value lines always agree. Viewing only: nothing changes.
 - **Paste deck list…** (Deck panel, `#paste-modal`): the reverse of Copy OPTCGSim. One card per
   line (`parseDeckList()`, `DECK_LINE`): `4xOP15-083`, `4x OP15-083`, `4 OP15-083 Spoil`,
   `OP15-083 x4`, or a bare id (1 copy); alt-art ids (`_p1`) count as the card, repeats add up,
@@ -291,6 +306,16 @@ Everything else is a static file that the nightly job refreshes.
 - **In the mail panel:** purchases grouped by order, each showing its date and estimated delivery.
   "Arrived" moves one line into the collection, "All arrived" moves a whole order, and × removes a
   cancelled or refunded line.
+  - **Search** (`#mail-search`, `mailMatcher()`): every word must match the line's card number,
+    card / version name, set code, order date, estimated delivery or note. It filters In the mail,
+    Missing and Missing history; the title counts stay the totals. "All arrived" is hidden while
+    searching (it would also move the order's lines the search hides).
+  - **By order / By card** (`#mail-view`): By card (`mailByCardHTML()`) adds up every card + version
+    still coming (In the mail + Missing, matching the search) across orders: how many, how many
+    missing, in how many orders, the earliest estimated delivery, what was paid (and per copy), and
+    which decks claimed them. No buttons there; switch to By order to act on a line.
+  - **Summary line** (shown while searching or By card): cards still coming, different cards (by
+    version), orders, paid, and how many are missing.
 - **An order came short: "Some missing…"** on every order opens the check-in pop-up
   (`openCheckIn()`, `#checkin-modal`): one row per line with − / + for how many arrived (all by
   default; All arrived / None arrived buttons), a running "18 of 21 arrived · 3 missing", and an
@@ -615,7 +640,8 @@ bookmarklet**. Every rule below protects that path.
 - **The Deck box also breaks that value down** (`deckBreakdown()`; owned at their versions, the rest
   at standard-version prices, so the parts add up to the total):
   - **Owned (from collection):** allocated copies, at the versions we have.
-  - **In the mail:** this deck's cards on their way, capped at what the deck still needs.
+  - **In the mail:** this deck's cards on their way: the copies it claimed (§12), then copies no deck
+    has claimed, capped at what the deck still needs ("(N claimed)" when some are).
   - **Missing (following up):** only when some are logged as missing from an order.
   - **Still to buy ≈** value − owned − in the mail − missing: roughly what the shopping list would
     cost.
@@ -633,6 +659,13 @@ bookmarklet**. Every rule below protects that path.
   `data-hover-pid`. Hovering shows the card image and market price (`hoverPreview()`).
 - **Value history:** `scripts/market_value.py` runs nightly after the price sync and appends to
   `data/market_value.csv` (`date,series,value,cards`).
+- **Per-card price history:** the same run writes `data/card_prices.csv` (`date,card,pid,price,owned`):
+  one row per version in the collection (`owned` = copies in the house; a copy without a version has
+  an empty `pid`, priced at the standard version), per version still coming (in the mail or missing),
+  and for the standard version of every card in a saved deck's Deck. `price` is empty when TCGplayer
+  has none that night. Same-day re-runs replace the day's rows; history is kept forever (about 25 KB a
+  night). For each night, owned × price adds up to the Collection value in `market_value.csv`. The page
+  doesn't read it yet: it's collected for later.
   - Series: `Collection` (collection.json + arrived purchases from receiving.json), plus one per
     saved deck with cards (not `default`, `collection` or `receiving`), using the same pricing as
     the page (a deck's copies of ours at their versions, the rest standard).
@@ -660,7 +693,7 @@ bookmarklet**. Every rule below protects that path.
 
 ## 12. Deck allocations (cards used from the collection)
 
-- **Deck entries** are `{id, qty, alloc?}`. `alloc` is `{ "<pid>" | "none": n }`: the copies that
+- **Deck entries** are `{id, qty, alloc?, mail?}` (`mail`: claims on the mail, below). `alloc` is `{ "<pid>" | "none": n }`: the copies that
   came **from the collection**, by version. Copies added from the main card list aren't allocated
   and are unlimited (the deck rules only warn).
 - **Available** (a Collection column next to Qty) = owned − allocations of every **other** saved deck
@@ -706,6 +739,33 @@ bookmarklet**. Every rule below protects that path.
   or a copy is added), up to 5 files per Worker call. B changed by someone else meanwhile: B isn't
   written, and the message says the copy is free now (load B, use mine). Loading another deck or
   Undo all drops pending reassignments.
+- **"Claim from mail ×N"** (Deck box button, `claimFromMailAll()`; "Claim from mail" on the phone's
+  Deck screen; added 2026-12-02): one button for the whole deck, no per-row buttons. Every card-list
+  copy (not ours, not claimed) whose card has a copy on its way that no deck has claimed becomes a
+  **claimed** copy, without asking which version (In the mail lines before Missing ones, earliest
+  expected first; `comingLinesFor()`). Shown only while something can be claimed (`claimMailTotal()`).
+  - **Stored** in the deck file as `mail: {"<purchase line key>": n}` on the deck entry, counted within
+    `qty` after `alloc` (`cleanDeck()` caps it). `filled(d)` = ours + claimed; card-list copies =
+    `qty − filled`, which is what "use mine", +Deck and reassign work on.
+  - **One deck per copy:** `freeMail()` = each line's copies minus every deck's claims (saved decks from
+    their files, the loaded deck from the working list). Another deck's "In the mail" and Claim
+    button only see free copies, so the same copies are never counted for two decks.
+  - **Settling** (`settleClaims()`, run by `cleanDeck()` on every deck read and by `settleAllClaims()`
+    from `collectionChanged()`): a claimed line that **arrived** becomes `alloc` of that version, with no step
+    needed. A partly checked-in line passes the copies that didn't come to its `-m` line. A **removed**
+    (cancelled / refunded) line drops the claim, so it's a card to get again. An unknown key (receiving not
+    loaded) is kept. Both sides of the Change Log comparison are settled, so an arrival is not a deck change.
+    The file keeps the old claim until the deck is next saved; the nightly `deck_value()` reads
+    `receiving.json` and prices claims on arrived lines at their version the same way.
+  - **Change Log:** "Deck: claimed 4x <card> from the mail" / "Deck: 2 fewer of <card> claimed from the
+    mail"; undo is the card's usual restore. Clicking a Deck row removes card-list copies first, then
+    claimed, then ours; `trimClaims()` (in `renderDeck()`) drops claims beyond a row's qty however it
+    shrank.
+  - **Shown:** "· N claimed from the mail" on the Deck row; "· for <deck> ×N" on In the mail and Missing
+    lines (`claimNote()`); "(N claimed)" after the Deck box's In the mail value.
+  - **Save as a new deck:** like allocations, the new deck only keeps claims no saved deck holds
+    (`withFreeAllocs()`).
+  - Not shown in the per-deck Collection columns or `allocWarnings()`; the Table can't claim.
 - **Persistence:** only in each deck's own file (`alloc` on its deck entries). Saving a deck never
   touches the collection file. Other decks' allocations (`savedDecksAlloc()`, for Available and the
   columns) come from the deck files as loaded from GitHub or last saved here. (Until 2026-11-30
@@ -988,13 +1048,18 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
     refunded". **Arrived recently** (last 10 with a date) has ↩ (that exact line back to In the
     mail, or to Missing if it was missing, asks first). **Missing history** folds open at the end.
     The home screen's Receiving button shows the missing count.
+    On top: **By order / By card** and a **search** box, the same as the desktop's (`mailMatcher()`,
+    `comingSummary()`, `comingByCard()`, shared with index.html). The search filters every list on
+    the screen and shows the still-coming summary; All arrived is hidden while searching. By card
+    (`mComingByCardHTML()`) lists each card + version still coming across orders; tapping one shows
+    its picture, market price and each order line with Arrived.
   - **Deck** `#/deck`: mostly viewing and tweaking. With nothing loaded, "Pick a deck" (Leader
     picture, Leader, count; no "new deck": decks are built on the desktop site). Then the deck's
     Leader, count, legality (warnings fold open), value split, and Deck / Table / Set Aside tabs,
     with Rename (§14) and Change next to the name. Tapping a card: its picture, collection / mail
     counts, − / + copies, Use ours, Move to Table, Set aside, Alt arts. Table rows show their copies;
-    tapping one: − / + copies, + Deck (all its copies), Remove. Below: shopping lists, Alt arts in
-    the deck, Copy for OPTCGSim.
+    tapping one: − / + copies, + Deck (all its copies), Remove. Below: shopping lists, View deck,
+    Alt arts in the deck, Copy for OPTCGSim.
   - **Changes** `#/changes`: the Change Log's three sections stacked; tap a line to undo it; Undo
     all; 🔒 Lock while a password is remembered.
 - **Password**: the desktop's soft login (§5 Password memory), unchanged on phones. The password box

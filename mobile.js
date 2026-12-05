@@ -20,6 +20,7 @@ let mReady = false, mScreen = null, mDepth = 0;
 let mOpen = new Set();          // rows opened by a tap: 'c:OP01-016' (collection), 'd:<id>' (deck), 'r:<purchase key>'...
 let mCollMode = 'ours';         // Collection: 'ours' = the cards we own | 'all' = search every card (to add one)
 let mCollSort = 'num';
+let mMailView = 'orders';      // Receiving: 'orders' = by order (with Arrived) | 'cards' = still coming, added up by card
 let mDeckTab = 'deck';          // Deck screen: 'deck' | 'table' | 'setAside'
 let mDeckPicker = false;        // Deck screen: choosing another deck
 let mDecks = null, mDecksLoading = false;   // the saved decks for the picker (null = not loaded yet)
@@ -88,6 +89,15 @@ function mBack() { if (mDepth > 0) history.back(); else location.replace('#/'); 
 // Controls that stay put while the list under them re-renders (so typing isn't interrupted).
 function mHead() {
   const h = mEl('m-head');
+  if (mScreen === 'receiving') {
+    h.innerHTML = `<div class="m-seg" id="m-mail-seg" role="tablist">` +
+        `<button data-v="orders" onclick="mSetMailView('orders')">By order</button>` +
+        `<button data-v="cards" onclick="mSetMailView('cards')">By card</button></div>` +
+      `<input id="m-mail-search" class="m-input" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="mobileRender()"` +
+      ` placeholder="Search: name, number, set, date" aria-label="Search the cards in the mail">`;
+    mSetMailView(mMailView, true);
+    return;
+  }
   if (mScreen !== 'collection') { h.innerHTML = ''; return; }
   h.innerHTML = `<div class="m-seg" id="m-coll-seg" role="tablist">` +
       `<button data-v="ours" onclick="mSetCollMode('ours')">Our cards</button>` +
@@ -104,6 +114,11 @@ function mCollHead() {
   mEl('m-search').placeholder = mCollMode === 'all' ? 'Any card: name or number' : 'Search our cards: name, number, color';
   mEl('m-sort').style.display = mCollMode === 'all' ? 'none' : '';
   mEl('m-sort').value = mCollSort;
+}
+function mSetMailView(v, quiet) {
+  mMailView = v;
+  document.querySelectorAll('#m-mail-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (!quiet) { mOpen = new Set(); mobileRender(); }
 }
 function mSetCollMode(m) {
   mCollMode = m;
@@ -279,25 +294,37 @@ function mDeckUse(num) {
 // ---------- Receiving: Missing (an order came short: follow up), In the mail by order with Arrived
 // and "Some missing…", recently arrived lines (they can go back), and the missing history
 const mGroups = lines => { const g = new Map(); lines.forEach(p => { const k = groupOf(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }); return g; };
+// The search (mailMatcher(), shared with the desktop site) filters every list on the screen; By card
+// adds up what's still coming (In the mail + Missing) across orders (comingByCard()).
 function mReceivingHTML() {
-  const lines = inTheMail(), groups = mGroups(lines);
+  const match = mailMatcher(mEl('m-mail-search') ? mEl('m-mail-search').value : '');
+  const keep = ls => (match ? ls.filter(match) : ls);
+  let h = mStatusHTML();
+  if (match || mMailView === 'cards') {
+    const coming = keep(stillComing()), sum = comingSummary(coming);
+    h += `<p class="m-note">${sum.n ? esc(comingSummaryText(sum)) + (sum.miss ? ` · <span class="m-miss">${sum.miss} missing</span>` : '')
+      : (match ? 'Nothing still coming matches the search.' : 'Nothing still coming.')}</p>`;
+    if (mMailView === 'cards') return h + mComingByCardHTML(coming);
+  }
+  h += mMissingHTML(keep);
+  const lines = keep(inTheMail()), groups = mGroups(lines);
   const n = lines.reduce((s, p) => s + p.qty, 0);
-  let h = mStatusHTML() + mMissingHTML();
   h += `<h3 class="m-h">In the mail <span class="meta">${mPlural(n, 'card')}${groups.size ? ` · ${mPlural(groups.size, 'order')}` : ''}</span></h3>`;
-  if (!lines.length) h += '<p class="m-note">Nothing in the mail. TCGplayer orders show up here once they are imported on the desktop site.</p>';
-  else h += '<p class="m-note">Tap Arrived as cards come in. An order came short? Tap Some missing… and count what arrived.</p>';
+  if (!lines.length) h += match ? '<p class="m-note">No cards in the mail match the search.</p>'
+    : '<p class="m-note">Nothing in the mail. TCGplayer orders show up here once they are imported on the desktop site.</p>';
+  else if (!match) h += '<p class="m-note">Tap Arrived as cards come in. An order came short? Tap Some missing… and count what arrived.</p>';
   groups.forEach((ls, order) => {
     const cnt = ls.reduce((s, p) => s + p.qty, 0), first = ls[0];
     h += `<div class="m-order"><div class="m-order-head"><span>${esc(fmtDate(first.date) || 'Order')}` +
       `${first.est ? ` · est. ${esc(fmtDate(first.est))}` : ''} · ${mPlural(cnt, 'card')}</span><span class="m-order-btns">` +
       `<button class="m-small" onclick="openCheckIn('${esc(order)}')">Some missing…</button>` +
-      (ls.length > 1 ? `<button class="m-arrived" onclick="markOrderArrived('${esc(order)}')">All arrived</button>` : '') + `</span></div>` +
+      (ls.length > 1 && !match ? `<button class="m-arrived" onclick="markOrderArrived('${esc(order)}')">All arrived</button>` : '') + `</span></div>` +
       `<div class="m-list">` + ls.map(p => mRow('r:' + p.key, {
         qty: `${p.qty}×`, title: versionName(p.id, p.pid) || p.id,
         sub: `${esc(p.id)}${p.price != null ? ' · paid ' + money(p.price) : ''}`,
         after: `<button class="m-arrived" onclick="markArrived('${esc(p.key)}')">Arrived</button>` }, () => mPurchaseDetail(p))).join('') + `</div></div>`;
   });
-  const recent = purchases.filter(p => p.arrived && !p.removed && p.changedAt)
+  const recent = keep(purchases.filter(p => p.arrived && !p.removed && p.changedAt))
     .sort((a, b) => b.changedAt.localeCompare(a.changedAt)).slice(0, 10);
   if (recent.length) {
     h += `<h3 class="m-h">Arrived recently</h3><div class="m-list">` + recent.map(p => mRow('r:' + p.key, {
@@ -306,7 +333,7 @@ function mReceivingHTML() {
       after: `<button class="m-icon" onclick="mBackToMail('${esc(p.key)}')" aria-label="Not here yet" title="Not here yet: back to ${p.missingAt ? 'Missing' : 'In the mail'}">↩</button>` },
       () => mPurchaseDetail(p))).join('') + `</div>`;
   }
-  const hist = missingHistory();
+  const hist = keep(missingHistory());
   if (hist.length) {
     const open = mOpen.has('mh');
     h += `<button class="m-warnline m-histline" onclick="mToggle('mh')" aria-expanded="${open}">Missing history (${hist.length}) ${open ? '▴' : '▾'}</button>` +
@@ -316,10 +343,27 @@ function mReceivingHTML() {
   }
   return h;
 }
+// By card: one row per card + version still coming; tapping it shows the picture and each order line
+// (with Arrived).
+function mComingByCardHTML(lines) {
+  const rows = comingByCard(lines);
+  if (!rows.length) return '';
+  return `<div class="m-list">` + rows.map(r => mRow('k:' + verKey(r.id, r.pid), {
+    qty: `${r.n}×`, title: versionName(r.id, r.pid) || r.id,
+    sub: `${esc(r.id)}${r.miss ? ` · <span class="m-miss">${r.miss} missing</span>` : ''} · ${esc(comingRowFacts(r))}` },
+    () => `<div class="m-ver">${mPic(baseId(r.id), r.pid, 'm-pic m-pic-big')}<div class="m-ver-txt">` +
+      `<div>${esc(versionName(r.id, r.pid))}</div>` +
+      (tcgData ? `<div class="meta">market ${money(priceOf(baseId(r.id), r.pid))}</div>` : '') +
+      r.lines.map(p => `<div class="meta">${p.qty}× · order of ${esc(fmtDate(p.date) || '?')}` +
+        (p.missingAt ? ` · <span class="m-miss">missing</span>` : p.est ? ` · est. ${esc(fmtDate(p.est))}` : '') +
+        `${p.price != null ? ` · paid ${money(p.price)}` : ''}</div>` +
+        `<div class="m-acts"><button class="m-arrived" onclick="markArrived('${esc(p.key)}')">Arrived</button></div>`).join('') +
+      `</div></div>`)).join('') + `</div>`;
+}
 const mDay = iso => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 // Missing: open follow-ups, by order (on top, since they need doing)
-function mMissingHTML() {
-  const miss = missingLines();
+function mMissingHTML(keep = ls => ls) {
+  const miss = keep(missingLines());
   if (!miss.length) return '';
   const n = miss.reduce((s, p) => s + p.qty, 0);
   let h = `<h3 class="m-h m-h-miss">Missing <span class="meta">${mPlural(n, 'card')} · follow up with the seller</span></h3>`;
@@ -398,9 +442,12 @@ function mDeckHTML() {
   h += `<div class="m-list">` + (mDeckTab === 'table' ? mTableRows() : mDeckTab === 'setAside' ? mSetAsideRows() : mDeckRows()) + `</div>`;
   const deckNeed = shoppingNeeds(false).reduce((s, x) => s + x.need, 0);
   const tableAdds = shoppingNeeds(true).reduce((s, x) => s + x.need, 0) > deckNeed || shoppingUpgrades().length > 0;
+  const claimN = claimMailTotal();
   const acts = [useMineTotal() ? `<button class="m-primary" onclick="useMineAll()">Use ours for all ×${useMineTotal()}</button>` : '',
+    claimN ? `<button class="m-primary" onclick="claimFromMailAll()">Claim from mail ×${claimN}</button>` : '',
     deckNeed ? `<button onclick="openShoppingList(false)">Shopping list</button>` : '',
     tableAdds ? `<button onclick="openShoppingList(true)">Shopping list: Deck + Table</button>` : '',
+    deck.length ? `<button onclick="openDeckView()">View deck</button>` : '',
     deck.length ? `<button onclick="viewAltArts()">Alt arts in the deck</button>` : '',
     deck.length ? `<button onclick="copyDeck()">Copy for OPTCGSim</button>` : ''].filter(Boolean);
   return h + (acts.length ? `<div class="m-acts m-deck-acts">${acts.join('')}</div>` : '');
@@ -435,6 +482,7 @@ function mDeckCardDetail(d) {
   return `<div class="m-ver">${mPic(num, null, 'm-pic m-pic-big')}<div class="m-ver-txt">` +
     `<div class="meta">${mHaveText(num)}</div>` +
     (ours ? `<div class="meta">${ours} of the ${d.qty} in this deck ${ours === 1 ? 'is' : 'are'} ours</div>` : '') +
+    (sumClaims(d) ? `<div class="meta">${sumClaims(d)} claimed from the mail</div>` : '') +
     `<div class="m-step"><span class="meta">Copies</span><button onclick="removeFromDeck('${esc(id)}')" aria-label="One fewer">−</button><b>${d.qty}</b>` +
     `<button onclick="addToDeck('${esc(id)}')" aria-label="One more">+</button></div></div></div>` +
     `<div class="m-acts">` + (mine ? `<button class="m-primary" onclick="useFromCollection('${esc(id)}')">Use ours ×${mine}</button>` : '') +
