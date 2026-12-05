@@ -465,9 +465,9 @@
       "pid": 732969,
       "qty": 1,
       "price": 1.38,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-05T03:28:14.751Z"
     },
     {
       "key": "883df9746af93796:657333:0",
@@ -530,9 +530,9 @@
       "pid": 710615,
       "qty": 4,
       "price": 0.55,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-05T03:38:02.440Z"
     },
     {
       "key": "f4eac94ec68a4e02:707120:0",
@@ -582,9 +582,9 @@
       "pid": 712892,
       "qty": 1,
       "price": 3.21,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-05T03:37:45.247Z"
     },
     {
       "key": "85ad508da5682ef9:712892:0",
@@ -759,9 +759,9 @@
       "pid": 712892,
       "qty": 2,
       "price": 3.11,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": "2026-11-29T17:24:00.000Z"
+      "changedAt": "2026-12-05T03:37:43.734Z"
     },
     {
       "key": "996381b428fb7ace:672759:0",
@@ -1847,5 +1847,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-03T17:09:52.817Z"
+  "updatedAt": "2026-12-05T03:38:19.667Z"
 }
