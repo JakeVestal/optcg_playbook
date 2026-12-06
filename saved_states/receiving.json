@@ -426,9 +426,9 @@
       "pid": 657400,
       "qty": 2,
       "price": 10.17,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-06T00:11:09.521Z"
     },
     {
       "key": "5b4bce1346e10b7a:528634:0",
@@ -1847,5 +1847,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-06T00:08:58.118Z"
+  "updatedAt": "2026-12-06T00:11:20.118Z"
 }
