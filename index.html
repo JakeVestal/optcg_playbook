@@ -614,6 +614,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <button onclick="toggleTag(this,'ON_KO')" data-value="ON_KO">ON K.O.</button>
   <button onclick="toggleTag(this,'ADD_DON')" data-value="ADD_DON">Add DON!!</button>
   <button onclick="toggleTag(this,'ADD_LIFE')" data-value="ADD_LIFE">Add Life</button>
+  <button onclick="toggleTag(this,'DON_MINUS')" data-value="DON_MINUS" title="Has an effect that triggers when DON!! cards on your field are returned to your DON!! deck">-DON!!</button>
+  <button onclick="toggleTag(this,'RESTAND_CHARACTER')" data-value="RESTAND_CHARACTER" title="Lets you set a Character as active (restand it)">RESTAND CHARACTER</button>
   <button class="secondary" onclick="clearTags()">Clear Tags</button>
 </div>
 </div>
@@ -1052,6 +1054,8 @@ let activeBlocks = new Set();
 let activeColors = new Set();
 let activeCats = new Set();
 let activeTags = new Set();
+// how a tag reads on a card's chips, where it differs from its id in cards.csv (same as its button)
+const TAG_LABELS = { DON_MINUS: '-DON!!', RESTAND_CHARACTER: 'RESTAND CHARACTER' };
 let activeTypes = new Set();
 let sortKey = '';
 // Name of the deck file currently loaded. "default" = a new deck that isn't saved yet (the default
@@ -1409,7 +1413,7 @@ function render() {
         <div class="meta">${esc(c.category)} · ${esc(c.cost || '—')}c · ${esc(c.power || '—')} · ${c.counterValue ? '+' + esc(c.counterValue) : '—'} · ${esc(c.colors)}</div>
         ${exceptionNote(c)}
         <div class="inlist">${indicatorHTML(c.id, counts)}</div>
-        <div class="badges">${tags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>
+        <div class="badges">${tags.map(t => `<span class="badge">${esc(TAG_LABELS[t] || t)}</span>`).join('')}</div>
         <div class="card-text">${esc(c.effect)}${c.trigger ? `<div style="margin-top:4px;color:var(--gold);">${esc(c.trigger)}</div>` : ''}</div>
       </div>`;
     mainCardList.appendChild(div);

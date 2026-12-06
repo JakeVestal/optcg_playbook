@@ -23,14 +23,18 @@ Per card + version -> data/card_prices.csv:  date,card,pid,price,owned
   * every version in the collection (owned = copies in the house); a copy without a version has an
     empty pid and is priced at the standard version, as above;
   * every version still coming (in the mail or missing, not refunded), owned 0 unless we also have it;
-  * the standard version of every card in a saved deck's Deck, so a deck's cards are tracked even
-    before we own them.
+  * every version a saved deck uses from the collection (its alloc and claims on arrived mail);
+  * every card in a saved deck's Deck at its standard price (empty pid, like a copy without a
+    version: the cheapest standard printing that day, which can switch between printings from day to
+    day, so this row's history stays unbroken), plus that night's standard version itself, so a
+    deck's cards are tracked even before we own them.
   price is empty when TCGplayer has no price that night. Same-day re-runs replace the day's rows.
 
 What we hold now -> data/holdings.json (rewritten each night): every tracked card's name and colors,
 every tracked version's name, set and art type (standard / alt art), the collection by version and
-each saved deck by version (copies from the collection at their versions, the rest at the standard
-version, as deck_value() prices them). The Market page values these against the price history.
+each saved deck as [card, pid|null, copies, ours]: copies from the collection at their versions
+(ours = true; null = version not specified), the rest at the standard price (null pid, ours = false),
+as deck_value() prices them. The Market page values these against the price history.
 
 The whole market -> data/market_index.csv:  date,group,index,value,products,up,down,median_pct
   A price-weighted index of every TCGplayer One Piece single (one copy of each version), chained
@@ -129,7 +133,7 @@ def version_price(cid, pid, by_pid, std):
     return std.get(base_id(cid))
 
 
-def card_rows(today, owned, recv, decks, by_pid, std, std_pid, extra=()):
+def card_rows(today, owned, recv, decks, by_pid, std, std_pid, extra=(), arrived=None):
     """Rows for data/card_prices.csv (see the top of this file). extra: more (card, pid) to track
     (the backfill tracks today's versions on past days too)."""
     have = {}   # (card number, pid or None) -> copies in the house
@@ -143,10 +147,13 @@ def card_rows(today, owned, recv, decks, by_pid, std, std_pid, extra=()):
         if not p.get("arrived") and not p.get("removed") and CARD_ID.match(cid) and isinstance(pid, int):
             tracked.add((base_id(cid), pid))
     for deck in decks:
-        for d in deck or []:
-            num = base_id(str((d or {}).get("id") or ""))
-            if CARD_ID.match(num) and qty((d or {}).get("qty")) > 0 and std_pid.get(num):
+        for cid, pid, _n, ours in deck_parts(deck, arrived):
+            num = base_id(cid)
+            tracked.add((num, None))   # the standard price, unbroken when the standard printing switches
+            if std_pid.get(num):
                 tracked.add((num, std_pid[num]))
+            if ours and pid:
+                tracked.add((num, pid))   # a version the deck uses, even one the collection doesn't list
     rows = []
     for num, pid in sorted(tracked, key=lambda k: (k[0], k[1] or 0)):
         price = by_pid.get(pid) if pid else std.get(num)
@@ -257,13 +264,13 @@ def holdings_doc(asof, owned, decks, crows, std_pid, meta, cinfo, arrived):
     for name, deck in decks.items():
         items = {}
         for cid, pid, n, ours in deck_parts(deck, arrived):
-            num = base_id(cid)
-            k = (num, pid if ours else std_pid.get(num))
+            k = (base_id(cid), pid if ours else None, ours)
             items[k] = items.get(k, 0) + n
         if items:
             lead = next((base_id(cid) for cid, _p, _n, _o in deck_parts(deck)
                          if (cinfo.get(base_id(cid)) or {}).get("category") == "LEADER"), None)
-            deck_out[name] = {"leader": lead, "items": [[c, p, n] for (c, p), n in sorted(items.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0))]}
+            deck_out[name] = {"leader": lead, "items": [[c, p, n, o] for (c, p, o), n in
+                                                        sorted(items.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, not kv[0][2]))]}
     cards = sorted({r["card"] for r in crows})
     pids = sorted({int(r["pid"]) for r in crows if r["pid"]})
     return {
@@ -358,7 +365,8 @@ def price_day(doc, col, recv, deck_states, cinfo, extra=()):
     deck_states: {name: state}. -> (asof, tables, owned, card rows)"""
     by_pid, std, std_pid, meta, asof = tables = price_tables(doc)
     owned = owned_versions(col, recv)
-    crows = card_rows(asof, owned, recv, [st.get("deck") for st in deck_states.values()], by_pid, std, std_pid, extra)
+    crows = card_rows(asof, owned, recv, [st.get("deck") for st in deck_states.values()], by_pid, std, std_pid, extra,
+                      arrived_lines(recv))
     write_csv(CARD_OUT, CARD_FIELDS, asof, crows, lambda r: (r["date"], r["card"], int(r["pid"] or 0)))
     market_update(asof, by_pid, meta, cinfo)
     return asof, tables, owned, crows
@@ -390,17 +398,26 @@ def backfill(cinfo, extra):
         print(f"backfill: {commit[:7]} prices of {asof}: {len(crows)} cards/versions")
 
 
+def load_state(path):
+    """A saved state file, or {} when it doesn't exist. A file that exists but can't be read raises:
+    better a failed step than a night recorded as an empty collection."""
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
 def main():
     cinfo = card_info()
     try:
         doc = json.loads(PRICES.read_text(encoding="utf-8"))
-        doc["cards"]
+        by_pid, std, std_pid, meta, asof = price_tables(doc)
     except Exception as e:
         report("market_value", False, f"could not read {PRICES}: {e}")
         return 1
     col_file, recv_file = STATES / "collection.json", STATES / "receiving.json"
-    col = read_json(col_file, {}) if col_file.exists() else {}
-    recv = read_json(recv_file, {}) if recv_file.exists() else {}
+    try:
+        col, recv = load_state(col_file), load_state(recv_file)
+    except (OSError, ValueError) as e:
+        report("market_value", False, f"could not read the collection or receiving file: {e}")
+        return 1
     decks = {}
     for f in sorted(STATES.glob("*.json")):
         if not is_deck_state(f.stem):
@@ -409,17 +426,10 @@ def main():
             decks[f.stem] = json.loads(f.read_text(encoding="utf-8"))
         except Exception as e:
             print(f"::warning title=Market value::skipped saved state {f.stem}: {e}")
-    if "--backfill" in sys.argv[1:]:
-        by_pid, std, std_pid, _m, _a = price_tables(doc)
-        now = card_rows("", owned_versions(col, recv), recv, [st.get("deck") for st in decks.values()], by_pid, std, std_pid)
-        try:
-            backfill(cinfo, {(r["card"], int(r["pid"]) if r["pid"] else None) for r in now})
-        except (OSError, subprocess.CalledProcessError) as e:
-            print(f"::warning title=Market value::backfill failed: {e}")
-    asof, (by_pid, std, std_pid, meta, _a), owned, crows = price_day(doc, col, recv, decks, cinfo)
-    arrived = arrived_lines(recv)
+    owned, arrived = owned_versions(col, recv), arrived_lines(recv)
 
-    # data/market_value.csv: dated by the run (the graph's history), as before
+    # 1. data/market_value.csv (the value graph), dated by the run, written first so a problem in
+    #    the price-history steps below never costs the graph its point
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     rows = []
     if col_file.exists() or recv_file.exists():
@@ -433,8 +443,17 @@ def main():
     for r in rows:
         print(f"{r['date']}  {r['series']:<20} ${r['value']:>10}  ({r['cards']} cards)")
 
-    write_json(HOLDINGS_OUT, holdings_doc(asof, owned, {n: st.get("deck") for n, st in decks.items()},
-                                          crows, std_pid, meta, cinfo, arrived))
+    # 2. price history, holdings and the market (the Market page)
+    try:
+        if "--backfill" in sys.argv[1:]:
+            now = card_rows("", owned, recv, [st.get("deck") for st in decks.values()], by_pid, std, std_pid, (), arrived)
+            backfill(cinfo, {(r["card"], int(r["pid"]) if r["pid"] else None) for r in now})
+        asof, _t, _o, crows = price_day(doc, col, recv, decks, cinfo)
+        write_json(HOLDINGS_OUT, holdings_doc(asof, owned, {n: st.get("deck") for n, st in decks.items()},
+                                              crows, std_pid, meta, cinfo, arrived))
+    except Exception as e:
+        report("market_value", False, f"value graph updated, but the price history / market files failed: {e!r}")
+        return 1
     print(f"prices of {asof}: {len(crows)} cards/versions -> {CARD_OUT}, {HOLDINGS_OUT}, market index")
     report("market_value", True)
     return 0

@@ -18,6 +18,24 @@ def fetch_set(code):
     with urllib.request.urlopen(url, timeout=60) as r:
         return json.loads(r.read())
 
+# DON_MINUS: a "-DON!!" payoff, i.e. an effect that triggers when DON!! leave the field
+# ("When a DON!! card on your field is returned to your DON!! deck, ...").
+DON_RETURNED = re.compile(r"\bwhen\b[^.]{0,40}\bdon!! cards?\b[^.]{0,40}\b(?:is|are) returned to (?:your|the owner's|their owner's) don!! deck")
+# RESTAND_CHARACTER: "set ... as active" where what's set active is one of your Characters ("Set this
+# Character as active", "set up to 1 of your {Minks} type Characters as active", "...Characters and
+# up to 1 of your DON!! cards as active"). Not Leader-only or DON!!-only restands, not the
+# opponent's Characters, and not "you cannot set ... as active".
+SET_ACTIVE = re.compile(r"\bset\b([^.:]{0,160}?)\bas active\b")
+
+
+def restands_character(e):
+    for m in SET_ACTIVE.finditer(e):
+        target = m.group(1)
+        if "character" in target and "opponent's" not in target and "cannot" not in e[max(0, m.start() - 20):m.start()]:
+            return True
+    return False
+
+
 def extract_tags(effect, counter, category):
     t = set()
     e = (effect or "").lower()
@@ -45,6 +63,10 @@ def extract_tags(effect, counter, category):
         t.add("ADD_DON")
     if "life cards" in e and "add" in e:
         t.add("ADD_LIFE")
+    if DON_RETURNED.search(e):
+        t.add("DON_MINUS")
+    if restands_character(e):
+        t.add("RESTAND_CHARACTER")
     if category and category.upper() == "STAGE":
         t.add("STAGE")
     if category and category.upper() == "EVENT":

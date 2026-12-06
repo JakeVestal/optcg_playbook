@@ -50,7 +50,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/scraper-status.json data/market_value.csv data/card_prices.csv data/holdings.json data/market_index.csv data/market_snapshot.json data/market_movers.json data/art_fingerprints.json data/art_pairs.json data/art_groups.json data/rules/ rules.html
+          # only the listed files that exist: git add stops on a missing one and would commit nothing
+          files=""
+          for f in data/cards.csv data/card-changes-log.txt data/tcgplayer.json data/block_exceptions.json data/scraper-status.json data/market_value.csv data/card_prices.csv data/holdings.json data/market_index.csv data/market_snapshot.json data/market_movers.json data/art_fingerprints.json data/art_pairs.json data/art_groups.json data/rules/ rules.html; do
+            if [ -e "$f" ]; then files="$files $f"; else echo "::warning title=Commit::$f is missing, not committed"; fi
+          done
+          git add -- $files
           if git diff --staged --quiet; then
             echo "No changes"
           else

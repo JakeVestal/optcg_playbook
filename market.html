@@ -274,27 +274,39 @@ const basketMomentum = pos => momentum(basket(pos, 0).idx);
 
 // ---------- holdings -> positions
 const keyOf = (card, pid) => card + '|' + (pid || '');
-function versionInfo(card, pid) {
+// pid null: priced at the standard price (the cheapest standard printing that day). std: the copy
+// isn't ours (a deck's copies still to get), so it isn't "version not specified" either.
+function versionInfo(card, pid, std) {
   const v = pid && H.versions[pid], c = H.cards[card] || {};
-  return { name: v ? v.name : (c.name || card) + (pid ? '' : ' (version not specified)'), set: v ? v.set : '',
+  const sv = !pid && c.std && H.versions[c.std];   // no version: the standard printing whose price it uses
+  return { name: v ? v.name : (c.name || card) + (pid ? '' : std ? ' (standard price)' : ' (version not specified)'), set: v ? v.set : sv ? sv.set : '',
     alt: !!(v && v.alt), colors: c.colors || '', pid: pid || c.std || null };
 }
 function scopePositions() {
   if (state.scope === 'collection') return H.owned.map(([c, p, q]) => ({ card: c, pid: p, qty: q, key: keyOf(c, p) }));
-  if (state.scope === 'tracked') {   // everything with a price on the last day, one copy each
+  if (state.scope === 'tracked') {
+    // every version with a price on the last day, one copy each. The standard-price rows (no
+    // version) only where we own copies without a version: a deck card's standard-price row would
+    // count that card twice, next to its standard printing.
     const last = DATES.length - 1, out = [];
-    PRICES.forEach((s, k) => { if (s.d[s.d.length - 1] === last) { const [c, p] = k.split('|'); out.push({ card: c, pid: p ? Number(p) : null, qty: 1, key: k }); } });
+    PRICES.forEach((s, k) => {
+      if (s.d[s.d.length - 1] !== last) return;
+      const [c, p] = k.split('|');
+      if (p || ownedQty(k)) out.push({ card: c, pid: p ? Number(p) : null, qty: 1, key: k });
+    });
     return out;
   }
   const d = H.decks[state.scope.slice(5)];
-  return d ? d.items.map(([c, p, q]) => ({ card: c, pid: p, qty: q, key: keyOf(c, p) })) : [];
+  return d ? d.items.map(deckPos) : [];
 }
+// a holdings deck item [card, pid|null, copies, ours]
+const deckPos = ([c, p, q, ours]) => ({ card: c, pid: p, qty: q, key: keyOf(c, p), std: !ours });
 const colorGroup = colors => { const cs = (colors || '').split('|').filter(Boolean); return cs.length > 1 ? 'Multicolor' : cs[0] || '—'; };
 // per position: prices, change, momentum, volatility
 function positionStats(pos, a) {
   const b = DATES.length - 1;
   return pos.map(p => {
-    const s = PRICES.get(p.key), info = versionInfo(p.card, p.pid);
+    const s = PRICES.get(p.key), info = versionInfo(p.card, p.pid, p.std);
     const p0 = priceAt(s, a), p1 = priceAt(s, b);
     const pts = s ? s.d.map((i, j) => [i, s.p[j]]) : [];
     const win = pts.filter(([i]) => i >= a);
@@ -440,9 +452,11 @@ function renderChart(series) {
     days.map(i => `<tr><td>${esc(fmtDay(DATES[i]))}</td>${series.map(([s]) => { const pt = s.find(([j]) => j === i); return `<td class="num">${pt ? pt[1].toFixed(2) : '—'}</td>`; }).join('')}</tr>`).join('') + `</table>`;
 }
 
-function moverLi(r, { qtyNote = true } = {}) {
+// owned: how many we own, for the market-wide lists (★ you own N)
+function moverLi(r, { qtyNote = true, owned = 0 } = {}) {
   return `<li>${imgOf(r)}<div class="txt"><div class="nm" title="${esc(r.name)}">${esc(r.name)}</div>` +
-    `<div class="meta">${esc(r.card)}${r.set ? ' · ' + esc(r.set) : ''}${qtyNote && r.qty > 1 ? ` · ×${r.qty}` : ''} · <a href="${esc(tcgUrl(r.pid, r.card))}" target="_blank" rel="noopener">TCGplayer ↗</a></div></div>` +
+    `<div class="meta">${esc(r.card)}${r.set ? ' · ' + esc(r.set) : ''}${qtyNote && r.qty > 1 ? ` · ×${r.qty}` : ''} · <a href="${esc(tcgUrl(r.pid, r.card))}" target="_blank" rel="noopener">TCGplayer ↗</a>` +
+    `${owned ? ` · <span class="own-star">★ you own ${owned}</span>` : ''}</div></div>` +
     `<div class="fig"><b>${dp(r.chg)}</b><div class="meta">${money(r.start)} → ${money(r.price)}</div></div></li>`;
 }
 function renderMovers(stats) {
@@ -476,11 +490,11 @@ function renderSleeves(a) {
   let groups = new Map();   // name -> positions
   const add = (g, p) => { if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); };
   if (state.group === 'deck') {
-    Object.entries(H.decks).forEach(([name, d]) => d.items.forEach(([c, p, q]) => add(name, { card: c, pid: p, qty: q, key: keyOf(c, p) })));
+    Object.entries(H.decks).forEach(([name, d]) => d.items.forEach(it => add(name, deckPos(it))));
     document.getElementById('sleeve-note').textContent = 'Each saved deck as it is now: copies from the collection at their versions, the rest at the standard version. (The Portfolio filter doesn\'t apply here.)';
   } else {
     scopePositions().forEach(p => {
-      const info = versionInfo(p.card, p.pid);
+      const info = versionInfo(p.card, p.pid, p.std);
       add(state.group === 'color' ? colorGroup(info.colors) : state.group === 'set' ? (info.set || 'Version not specified') : (info.alt ? 'Alt art' : 'Standard'), p);
     });
     document.getElementById('sleeve-note').textContent = `${scopeLabel()}, split by ${state.group === 'color' ? 'card color (multicolor cards together)' : state.group === 'set' ? 'the set each version was printed in' : 'standard vs alternate art (manga, parallel, SP, foils…)'}.`;
@@ -535,8 +549,8 @@ function renderMarket(a) {
   document.getElementById('market').innerHTML = `<tr><th>Group</th><th class="num">Total value</th><th class="num">Versions</th><th class="num">Change %</th><th class="num">Momentum</th>` +
     `<th class="num">Volatility</th><th class="num" title="Versions that rose / fell on the last price day">Last day ▲/▼</th><th class="num" title="The median version's change on the last price day">Median day</th><th>Trend</th></tr>` +
     (rows || '<tr><td colspan="9" class="meta">No market data yet.</td></tr>');
-  const li = m => moverLi({ card: m.card, pid: m.pid, name: m.name, set: m.set, start: m.prev, price: m.price, chg: m.pct, qty: 1 }, { qtyNote: false })
-    .replace('</div></div><div class="fig">', `${ownedQty(keyOf(m.card, m.pid)) ? ' · <span class="own-star">★ you own ' + ownedQty(keyOf(m.card, m.pid)) + '</span>' : ''}</div></div><div class="fig">`);
+  const li = m => moverLi({ card: m.card, pid: m.pid, name: m.name, set: m.set, start: m.prev, price: m.price, chg: m.pct, qty: 1 },
+    { qtyNote: false, owned: ownedQty(keyOf(m.card, m.pid)) });
   const sub = MOVERS && MOVERS.prev ? `${fmtDay(MOVERS.prev)} → ${fmtDay(MOVERS.date)} · worth $${MOVERS.min}+` : '';
   document.getElementById('mg-sub').textContent = sub; document.getElementById('ml-sub').textContent = sub;
   document.getElementById('m-gainers').innerHTML = MOVERS && MOVERS.gainers.length ? MOVERS.gainers.slice(0, 10).map(li).join('') : '<li class="meta">No data yet.</li>';

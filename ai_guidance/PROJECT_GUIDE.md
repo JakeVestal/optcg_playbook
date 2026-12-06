@@ -80,7 +80,13 @@ Everything else is a static file that the nightly job refreshes.
     `<Strike>` and similar attribute markers, plus `""`-escaped quotes.
   - `tags`: comma-joined utility tags computed by `extract_tags()` from keyword heuristics:
     REST, FREEZE, DON, RESTAND_DON, DRAW, BLOCKER, RUSH, UNBLOCKABLE, DOUBLE_ATTACK, ON_KO,
-    ADD_DON, ADD_LIFE, STAGE, EVENT, LEADER.
+    ADD_DON, ADD_LIFE, DON_MINUS, RESTAND_CHARACTER, STAGE, EVENT, LEADER.
+    - `DON_MINUS` ("-DON!!" button and chip): an effect that triggers when DON!! cards on the field
+      are returned to the DON!! deck (`DON_RETURNED`). 20 cards as of 2026-12-05.
+    - `RESTAND_CHARACTER` ("RESTAND CHARACTER"): "set … as active" where what's set active is one of
+      your Characters (`restands_character()`): not Leader-only or DON!!-only, not the opponent's,
+      not "cannot set". 74 cards as of 2026-12-05.
+    - Chips on the cards show `TAG_LABELS` (index.html) where a tag's label differs from its id.
   - `blockIcon`: rotation block (`1`–`5`, `X`). It drives format legality filtering.
 - Sources:
   - **Primary:** the official English card list at `https://en.onepiece-cardgame.com/cardlist/`.
@@ -666,8 +672,14 @@ bookmarklet**. Every rule below protects that path.
 - **Per-version price history:** the same run writes `data/card_prices.csv` (`date,card,pid,price,owned`):
   one row per version in the collection (`owned` = copies in the house; a copy without a version has
   an empty `pid`, priced at the standard version), per version still coming (in the mail or missing),
-  and for the standard version of every card in a saved deck's Deck. Two versions of one card (standard
-  and an alt art) are separate rows with their own prices. `price` is empty when TCGplayer has none.
+  per version a saved deck uses from the collection, and for every card in a saved deck's Deck both
+  its standard price (empty `pid`) and that night's standard printing. Two versions of one card
+  (standard and an alt art) are separate rows with their own prices. `price` is empty when TCGplayer
+  has none.
+  - **Why the empty-`pid` row for deck cards:** the standard version is the cheapest standard
+    printing, and it switches between printings (1–7 of ~390 deck cards a day in Nov–Dec 2026, some
+    back and forth). Tracking it by product id would break a deck card's history at every switch;
+    the standard-price row follows it unbroken, exactly as `deck_value()` prices the deck.
   - **Dated by the prices' own date** (`tcgplayer.json` `updated`), not the run date, so a night
     without new TCGplayer prices rewrites that date instead of adding a flat day. (`market_value.csv`
     stays dated by the run.) Same-day re-runs replace the day's rows; history is kept forever
@@ -675,19 +687,26 @@ bookmarklet**. Every rule below protects that path.
   - For each date, owned × price adds up to the Collection value.
 - **Holdings** (`data/holdings.json`, rewritten nightly): the tracked cards' names, colors and standard
   version; the tracked versions' names, sets and art type (`alt` = `VARIANT_WORDS`); `owned` as
-  `[card, pid|null, copies]`; and each saved deck's `items` (`deck_parts()`: copies from the
-  collection at their versions, the rest at the standard pid, the same split `deck_value()` prices)
-  with its Leader.
+  `[card, pid|null, copies]`; and each saved deck's `items` as `[card, pid|null, copies, ours]`
+  (`deck_parts()`: copies from the collection at their versions, `ours` true, null = version not
+  specified; the rest at the standard price, null pid, `ours` false; the same split `deck_value()`
+  prices) with its Leader. For each date, a deck's items × `card_prices.csv` add up to its value.
 - **Market index** (`data/market_index.csv`: `date,group,index,value,products,up,down,median_pct`):
   every TCGplayer One Piece single, one copy each, price-weighted, chained day to day over versions
   priced on both days, starting at 100. Groups: All, Standard, Alt art, each color, Multicolor (from
   `data/cards.csv`). `market_snapshot.json` keeps the previous day's prices for the chaining (a
   same-day re-run chains from the day before again); `market_movers.json` holds the day's top 20
   risers and fallers among versions worth $1+ on both days.
+- **Order and failures:** `main()` writes `market_value.csv` first, then the price history, market
+  files and holdings inside their own error handling: a failure there is reported (status banner)
+  but never costs the value graph its point. A collection or receiving file that exists but can't
+  be read fails the step instead of being taken as empty.
+- **Nightly commit:** the workflow adds only the listed files that exist (warning about missing
+  ones), since `git add` with a missing path adds nothing at all.
 - **Backfill:** `python3 scripts/market_value.py --backfill` replays every `tcgplayer.json` in git
   history (oldest first, with that commit's saved states for the owned counts), tracking today's
   versions on every past day. Run locally (CI checks out one commit). It was run on 2026-12-05: history
-  starts 2026-11-27.
+  starts 2026-11-27. Re-running it is safe: it only rewrites each replayed date's rows.
 - **Market page** (`market.html`, linked from the page header, the phone's home screen and
   `rotation.html`): static, reads only those files. Holdings are valued as they are now against past
   prices (price return: buying or selling doesn't move it; the value graph shows that).
@@ -704,6 +723,9 @@ bookmarklet**. Every rule below protects that path.
   - **Top gainers / losers** (8 each, by %), **Sleeves** (group by Deck: each saved deck; or the
     portfolio by Color, Set or Art), **Cards** (one row per version, sortable, searchable, first 300),
     **The whole OPTCG market** (each index group plus the day's risers / fallers, ★ on ones we own),
+    Rows priced at the standard price read "(standard price)" in a deck and "(version not specified)"
+    in the collection; grouped by set they go under their standard printing's set. "Everything we
+    track" leaves out deck cards' standard-price rows (the standard printing's row is there).
     and a "How these are worked out" box.
   - **Metrics:** change = now vs the window's start; a basket's index is chained day to day over the
     positions priced on both days (`basket()`), so it matches the $ / % change when every position has
