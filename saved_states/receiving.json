@@ -309,9 +309,9 @@
       "pid": 734011,
       "qty": 2,
       "price": 35.58,
-      "arrived": true,
+      "arrived": false,
       "removed": false,
-      "changedAt": "2026-12-06T00:01:41.451Z"
+      "changedAt": "2026-12-06T00:06:12.424Z"
     },
     {
       "key": "18e4ed445262a893:541608:3",
@@ -1847,5 +1847,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-06T00:03:43.107Z"
+  "updatedAt": "2026-12-06T00:08:58.118Z"
 }
