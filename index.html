@@ -28,7 +28,7 @@
   if (v === 'mobile' || (v !== 'desktop' && phone)) document.documentElement.classList.add('m-on');
 })();
 </script>
-<link rel="stylesheet" href="mobile.css?v=3">
+<link rel="stylesheet" href="mobile.css?v=4">
 <style>
 :root {
   --bg: #0b1220;
@@ -132,8 +132,29 @@ a:hover { text-decoration: underline; }
 .up { color: #3fb950; }
 .down { color: #f85149; }
 .scan-none { color: var(--muted); padding: 3px 6px; }
+/* section headers with the % / $ switch */
+.mk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 2px 0 6px; }
+.mk-title { color: var(--gold); font-weight: 700; font-size: 0.95em; }
+.cm-head { margin-top: 18px; }
+.mode-sw { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8em; font-weight: 700; color: var(--muted);
+  cursor: pointer; user-select: none; align-self: center; }
+.mode-sw .on { color: var(--text); }
+.mode-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode-sw .sw { position: relative; width: 34px; height: 18px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); transition: background 0.15s; }
+.mode-sw .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); transition: transform 0.15s; }
+.mode-sw input:checked + .sw::after { transform: translateX(16px); }
+.mode-sw input:focus-visible + .sw { outline: 2px solid #7eb8ff; outline-offset: 2px; }
+/* data table */
+.mtable { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
+.mt-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; flex: none; }
+.mt-seg button { background: transparent; border: 0; border-radius: 6px; padding: 3px 10px; font-size: 0.8em; color: var(--muted); }
+.mt-seg button.on { background: var(--panel); color: var(--text); font-weight: 600; }
+.mt-wrap { max-height: 420px; }
+.mt-table td { white-space: nowrap; }
+.mt-table td:first-child, .mt-table th:first-child { position: sticky; left: 0; background: var(--panel); }
+.mt-table th:first-child { z-index: 2; background: var(--panel-2); }
+.mt-note { margin-top: 6px; }
 /* card movers: picture tiles of the 5 biggest gainers and losers among our cards */
-.cm-title { margin: 18px 0 2px; color: var(--gold); font-weight: 700; font-size: 0.95em; }
 .cm-sub { margin-bottom: 8px; }
 .cm-row-h { font-weight: 700; font-size: 0.85em; margin: 10px 0 6px; }
 .cm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
@@ -144,6 +165,7 @@ a:hover { text-decoration: underline; }
 .cm-pct { font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; }
 .cm-name { font-weight: 600; overflow-wrap: anywhere; }
 .cm-px { font-variant-numeric: tabular-nums; }
+.cm-px span, .cm-px b { white-space: nowrap; }
 @media (max-width: 900px) {
   .scan { grid-template-columns: minmax(0, 1fr); }
   .cm-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
@@ -844,6 +866,25 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div id="value-plot"></div>
     <div id="value-note" class="meta"></div>
     <div id="card-movers"></div>
+    <!-- Data table (renderMarketTable()): folded at first; every deck or card version with its stats -->
+    <div class="foldable collapsed mtable" id="mtable">
+      <button type="button" class="cl-head" id="mtable-toggle" onclick="toggleMarketTable()" aria-expanded="false" aria-controls="mtable-body"
+        title="Every deck and every card version we track, with day-over-day and 7-day changes and volatility">
+        <span class="cl-caret" aria-hidden="true">▾</span><span class="cl-title">Data table</span>
+        <span class="meta" id="mt-count"></span><span class="cl-hint meta" id="mtable-hint">Show</span>
+      </button>
+      <div class="fold-body" id="mtable-body">
+        <div class="coll-tools">
+          <div class="mt-seg" role="tablist">
+            <button type="button" data-v="decks" onclick="setMarketTableView('decks')" title="Each deck and the Collection">Decks</button>
+            <button type="button" data-v="cards" onclick="setMarketTableView('cards')" title="Each card version we own, have coming, or a saved deck uses">Our cards</button>
+          </div>
+          <input id="mt-search" class="coll-search" type="search" aria-label="Search the data table" oninput="renderMarketTable()">
+        </div>
+        <div class="coll-wrap mt-wrap"><table class="coll-table mt-table"><thead id="mt-head"></thead><tbody id="mt-rows"></tbody></table></div>
+        <div class="meta mt-note">Day = the last two days of history. 7d = vs the last day at least 7 days earlier (or the first day, when the history is shorter). Vol/wk = standard deviation of the daily log changes over the last 7 days, scaled to a week. Hover a header for its dates.</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4181,7 +4222,7 @@ function toggleBox(key) {
   head.title = `${shut ? 'Show' : 'Collapse'} the ${BOX_NAMES[key]} box`;
   document.getElementById(key + '-hint').textContent = shut ? 'Show' : 'Collapse';
   // the graph was sized while hidden if the window changed meanwhile: fit it again
-  if (key === 'value' && !shut && window.Plotly && document.getElementById('value-plot').data) Plotly.Plots.resize('value-plot');
+  if (key === 'value' && !shut) drawValuePlot();
 }
 let navQueued = false;
 function phoneNavActive() {
@@ -4274,24 +4315,82 @@ function loadPlotly() {
     document.head.appendChild(sc);
   });
 }
-async function renderValuePlot() {
-  const el = document.getElementById('value-plot'), note = document.getElementById('value-note');
-  renderCardMovers();   // the card pictures under the graph load on their own
-  let rows = [];
-  try {
-    const res = await fetch('data/market_value.csv', { cache: 'no-cache' });
-    if (res.ok) rows = parseCSV(await res.text());
-  } catch (e) { /* handled below */ }
-  const [head, ...data] = rows;
-  const col = n => (head || []).indexOf(n);
-  const iD = col('date'), iS = col('series'), iV = col('value');
-  // A renamed deck's earlier names (renamedFrom in its file) join its line; decks that no longer
-  // exist are left out (only when the saved decks are known: not on the site's-copy fallback).
+// ---------- Market data: shared by the desktop Market value box and the phone's Market value screen
+// One load of data/market_value.csv (each deck's and the Collection's value per night),
+// data/card_prices.csv (every version we own, have coming, or a saved deck uses) and
+// data/holdings.json (their names), worked into one stats row per deck and per card version (histStats()):
+// now, day-over-day $ / %, the change over the last few days (cards) and over 7 days, 7-day high / low
+// and weekly volatility. The movers (gainers / losers), the decks highlighted on the graph and the data
+// table all read these rows.
+const PLOT_MOVERS = 3;                       // deck gainers and losers highlighted on the graph
+const CARD_MOVER_DAYS = 3, CARD_MOVER_N = 5, CARD_MOVER_MIN = 1;   // card movers: window, how many, $1+ on either day
+const VOL_DAYS = 7;                          // volatility window
+const moverMode = { deck: 'pct', card: 'pct' };   // rank the movers by % or by $ (the % / $ switches)
+let marketData = null, marketLoading = null;
+const isoShift = (iso, days) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+const dayGap = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+const pctText = p => `${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(Math.abs(p) < 1 ? 2 : 1)}%`;
+const moneySigned = v => `${v < 0 ? '−' : '+'}$${Math.abs(v).toFixed(2)}`;
+const shortDay = iso => { if (!ISO_DATE.test(iso || '')) return ''; const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+
+// One history (dates xs ascending, values ys) as of dNow. dPrev: the day before (day-over-day);
+// dWin: the start of the few-days window (cards). Week = vs the last point at least 7 days back, or
+// the first point when the history is shorter (wkFrom says which).
+function histStats(xs, ys, dNow, dPrev, dWin) {
+  const at = new Map(xs.map((d, i) => [d, ys[i]]));
+  const now = at.has(dNow) ? at.get(dNow) : null;
+  const r = { now, dayAbs: null, dayPct: null, winAbs: null, winPct: null, wkAbs: null, wkPct: null, wkFrom: null,
+    vol: null, hi: null, lo: null, days: xs.length, first: xs[0] || '' };
+  if (now == null) return r;
+  const chg = (from, key) => {
+    if (!from || from === dNow || !at.has(from)) return;
+    const a = at.get(from);
+    r[key + 'Abs'] = now - a;
+    r[key + 'Pct'] = a > 0 ? (now - a) / a * 100 : null;
+  };
+  chg(dPrev, 'day');
+  chg(dWin, 'win');
+  const wkCut = isoShift(dNow, -7);
+  r.wkFrom = xs.filter(d => d <= wkCut).pop() || xs[0];
+  chg(r.wkFrom, 'wk');
+  if (r.wkAbs == null) r.wkFrom = null;
+  const week = xs.map((d, i) => [d, ys[i]]).filter(([d]) => d >= wkCut && d <= dNow).map(p => p[1]);
+  if (week.length) { r.hi = Math.max(...week); r.lo = Math.min(...week); }
+  // volatility: standard deviation of the daily log changes over the last VOL_DAYS (a gap of g days
+  // counts as g days: scaled by √g), as % per week (× √7); needs 3+ positive values
+  const pts = xs.map((d, i) => [d, ys[i]]).filter(([d, v]) => d >= isoShift(dNow, -VOL_DAYS) && d <= dNow && v > 0);
+  const rets = [];
+  for (let i = 1; i < pts.length; i++) { const g = dayGap(pts[i - 1][0], pts[i][0]); if (g > 0) rets.push(Math.log(pts[i][1] / pts[i - 1][1]) / Math.sqrt(g)); }
+  if (rets.length >= 2) {
+    const m = rets.reduce((s, x) => s + x, 0) / rets.length;
+    r.vol = Math.sqrt(rets.reduce((s, x) => s + (x - m) ** 2, 0) / (rets.length - 1)) * Math.sqrt(7) * 100;
+  }
+  return r;
+}
+async function fetchOr(url, read, fallback) {
+  try { const res = await fetch(url, { cache: 'no-cache' }); return res.ok ? await read(res) : fallback; } catch (e) { return fallback; }
+}
+// Loads once (after the saved files, which say which decks exist and their earlier names).
+function loadMarketData() {
+  if (marketData) return Promise.resolve(marketData);
+  if (!marketLoading) marketLoading = buildMarketData().then(d => { marketData = d; marketLoading = null; return d; });
+  return marketLoading;
+}
+async function buildMarketData() {
+  const [vRows, pRows, hold] = await Promise.all([
+    fetchOr('data/market_value.csv', async r => parseCSV(await r.text()), []),
+    fetchOr('data/card_prices.csv', async r => parseCSV(await r.text()), []),
+    fetchOr('data/holdings.json', r => r.json(), {})]);
+  // decks: a renamed deck's earlier names (renamedFrom in its file) join its line; decks that no longer
+  // exist are left out (only when the saved decks are known: not on the site's-copy fallback)
+  const [vh, ...vData] = vRows;
+  const vc = n => (vh || []).indexOf(n);
+  const iD = vc('date'), iS = vc('series'), iV = vc('value');
   const known = !serviceDown && Object.keys(sharedFiles.decks).length > 0;
   const alias = {};
   Object.entries(sharedFiles.decks).forEach(([n, f]) => (f.state.renamedFrom || []).forEach(o => { if (!sharedFiles.decks[o]) alias[o] = n; }));
   const points = new Map();   // name -> date -> { v, own: the row is under the deck's current name }
-  if (iD >= 0 && iS >= 0 && iV >= 0) data.forEach(r => {
+  if (iD >= 0 && iS >= 0 && iV >= 0) vData.forEach(r => {
     const d = r[iD], raw = r[iS], v = Number(r[iV]);
     if (!ISO_DATE.test(d || '') || !/^[A-Za-z0-9_ -]{1,64}$/.test(raw || '') || !Number.isFinite(v)) return;
     const name = alias[raw] || raw;
@@ -4302,41 +4401,102 @@ async function renderValuePlot() {
   });
   const series = new Map();
   points.forEach((m, name) => { const ds = [...m.keys()].sort(); series.set(name, { x: ds, y: ds.map(d => m.get(d).v) }); });
-  if (!series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
-  let Plotly;
-  try { Plotly = await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
-  // Top movers (a market scanner): the decks that gained / lost the most, in %, between the last two
-  // days of history. The Collection isn't a deck (buying and selling move it), so it's left out.
-  const days = [...new Set([...series.values()].flatMap(s => s.x))].sort();
-  const dNow = days[days.length - 1], dPrev = days[days.length - 2];
-  const moves = [];
-  if (dPrev) series.forEach((s, n) => {
-    if (n === 'Collection') return;
-    const i = s.x.indexOf(dPrev), j = s.x.indexOf(dNow);
-    if (i < 0 || j < 0 || !(s.y[i] > 0)) return;
-    const pct = (s.y[j] - s.y[i]) / s.y[i] * 100;
-    if (Math.abs(pct) >= 0.005) moves.push({ n, a: s.y[i], b: s.y[j], pct });
+  const vDays = [...new Set([...series.values()].flatMap(s => s.x))].sort();
+  const deckDays = { now: vDays[vDays.length - 1] || '', prev: vDays[vDays.length - 2] || '' };
+  const decks = [...series].map(([n, s]) => ({ n, label: n.replace(/_/g, ' '), ...histStats(s.x, s.y, deckDays.now, deckDays.prev, null) }));
+  // cards: one row per version ("card|pid"; no pid = the standard price)
+  const [ph, ...pData] = pRows;
+  const pc = n => (ph || []).indexOf(n);
+  const jD = pc('date'), jC = pc('card'), jP = pc('pid'), jX = pc('price'), jO = pc('owned');
+  const cardInfo = (hold && typeof hold.cards === 'object' && hold.cards) || {}, vers = (hold && typeof hold.versions === 'object' && hold.versions) || {};
+  const hist = new Map();
+  if (jD >= 0 && jC >= 0 && jP >= 0 && jX >= 0) pData.forEach(r => {
+    const d = r[jD], card = r[jC], pid = r[jP] || '', price = r[jX] === '' ? NaN : Number(r[jX]);
+    if (!ISO_DATE.test(d || '') || !VALID_ID.test(card || '') || !/^\d{0,12}$/.test(pid) || !Number.isFinite(price)) return;
+    const k = card + '|' + pid;
+    if (!hist.has(k)) hist.set(k, { card, pid, at: new Map(), own: new Map() });
+    hist.get(k).at.set(d, price);
+    hist.get(k).own.set(d, Number(r[jO]) || 0);
   });
-  const gainers = moves.filter(m => m.pct > 0).sort((x, y) => y.pct - x.pct || x.n.localeCompare(y.n)).slice(0, PLOT_MOVERS);
-  const losers = moves.filter(m => m.pct < 0).sort((x, y) => x.pct - y.pct || x.n.localeCompare(y.n)).slice(0, PLOT_MOVERS);
+  const cDays = [...new Set([...hist.values()].flatMap(h => [...h.at.keys()]))].sort();
+  const cNow = cDays[cDays.length - 1] || '';
+  const cardDays = { now: cNow, prev: cDays[cDays.length - 2] || '',
+    win: cNow ? cDays.filter(d => d <= isoShift(cNow, -CARD_MOVER_DAYS)).pop() || cDays[0] : '' };
+  const cards = [];
+  hist.forEach(h => {
+    // a deck card's standard-price row (no version) repeats its standard printing's row: keep one
+    if (!h.pid && cardInfo[h.card] && hist.has(h.card + '|' + cardInfo[h.card].std)) return;
+    const xs = [...h.at.keys()].sort(), v = h.pid ? vers[h.pid] : null;
+    cards.push({ card: h.card, pid: h.pid, name: (v && v.name) || (cardInfo[h.card] && cardInfo[h.card].name) || '',
+      set: (v && v.set) || '', alt: !!(v && v.alt), owned: h.own.get(cNow) || 0,
+      ...histStats(xs, xs.map(d => h.at.get(d)), cNow, cardDays.prev, cardDays.win) });
+  });
+  return { series, decks, deckDays, cards, cardDays };
+}
+// Gainers / losers from stats rows, by % or by $ (mode). Only changes that round to something count.
+function rankMovers(rows, absKey, pctKey, mode, n) {
+  const k = mode === 'abs' ? absKey : pctKey;
+  const live = rows.filter(r => r[absKey] != null && r[pctKey] != null && Math.abs(r[pctKey]) >= 0.005 && Math.abs(r[absKey]) >= 0.005);
+  return { gainers: live.filter(r => r[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n),
+    losers: live.filter(r => r[k] < 0).sort((a, b) => a[k] - b[k]).slice(0, n) };
+}
+// The Collection isn't a deck (buying and selling move it), so it's never a mover.
+const deckMovers = () => rankMovers(marketData.decks.filter(r => r.n !== 'Collection'), 'dayAbs', 'dayPct', moverMode.deck, PLOT_MOVERS);
+const cardMovers = () => rankMovers(marketData.cards.filter(r => r.now != null && r.winAbs != null && Math.max(r.now, r.now - r.winAbs) >= CARD_MOVER_MIN),
+  'winAbs', 'winPct', moverMode.card, CARD_MOVER_N);
+// The % / $ switch next to each movers section
+const modeSwitch = which => {
+  const abs = moverMode[which] === 'abs';
+  return `<label class="mode-sw" title="Rank the gainers and losers by percentage change or by dollar change">` +
+    `<span class="${abs ? '' : 'on'}">%</span><input type="checkbox" role="switch" ${abs ? 'checked' : ''} ` +
+    `aria-label="Rank by dollar change instead of percentage" onchange="setMoverMode('${which}', this.checked ? 'abs' : 'pct')">` +
+    `<span class="sw" aria-hidden="true"></span><span class="${abs ? 'on' : ''}">$</span></label>`;
+};
+function setMoverMode(which, mode) {
+  if (!(which in moverMode)) return;
+  moverMode[which] = mode === 'abs' ? 'abs' : 'pct';
+  renderMarketBox();
+  if (which === 'deck') drawValuePlot();   // the graph highlights the new movers
+}
+
+// ---------- Market value box (desktop: under the three columns; phone: the Market value screen)
+async function renderValuePlot() {
+  const el = document.getElementById('value-plot'), note = document.getElementById('value-note');
+  await loadMarketData();
+  renderMarketBox();
+  if (!marketData.series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
+  try { await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
+  drawValuePlot();
+}
+// The movers, the card tiles and the data table (everything but the graph)
+function renderMarketBox() {
+  if (!marketData) return;
+  renderDeckMovers();
+  renderCardMovers();
+  renderMarketTable();
+}
+// Draws (or redraws) the graph from marketData: on load, when the deck switch changes the movers, and
+// when the box moves between the desktop page and the phone screen (the legend's columns follow the width).
+function drawValuePlot() {
+  const el = document.getElementById('value-plot'), note = document.getElementById('value-note');
+  if (!marketData || !marketData.series.size || !window.Plotly || !el.getClientRects().length) return;
+  const series = marketData.series;
+  const { gainers, losers } = deckMovers();
   const mover = new Map([...gainers, ...losers].map(m => [m.n, m]));
-  renderDeckMovers(gainers, losers, dPrev, dNow);
   // Order: Collection and the always-shown decks (PLOT_SHOWN), then the gainers, then the losers (all
   // shown), then the rest A–Z, which start hidden (greyed in the legend: click one to show it,
   // double-click to show only that one).
   const leaderOf = n => { const f = sharedFiles.decks[n]; const l = f && f.state.deck.find(d => isLeader(cardById(d.id))); return l ? baseId(l.id) : ''; };
   const namesOf = n => [n, ...((sharedFiles.decks[n] && sharedFiles.decks[n].state.renamedFrom) || [])].map(x => x.toLowerCase());
   const shownAt = n => PLOT_SHOWN.findIndex(s => namesOf(n).includes(s.toLowerCase()) || (VALID_ID.test(s) && leaderOf(n) === s));
-  const S = PLOT_SHOWN.length;
-  const rank = n => (shownAt(n) >= 0 ? shownAt(n) : gainers.includes(mover.get(n)) ? S + gainers.indexOf(mover.get(n))
-    : losers.includes(mover.get(n)) ? S + PLOT_MOVERS + losers.indexOf(mover.get(n)) : S + 2 * PLOT_MOVERS);
-  const shown = n => rank(n) < S + 2 * PLOT_MOVERS;
+  const S = PLOT_SHOWN.length, M = PLOT_MOVERS;
+  const rank = n => { const m = mover.get(n); return shownAt(n) >= 0 ? shownAt(n) : gainers.includes(m) ? S + gainers.indexOf(m) : losers.includes(m) ? S + M + losers.indexOf(m) : S + 2 * M; };
   const names = [...series.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // the legend: its own strip under the date axis, in columns, small type, so it never covers the
   // graph; names longer than a column are shortened (keeping a trailing card number) and shown in
-  // full on hover. A mover's entry starts with ▲ / ▼ and its change.
-  const W = el.clientWidth || 600, plotW = Math.max(200, W - 76);
-  const cols = Math.max(1, Math.min(6, Math.floor(plotW / 170))), rowsN = Math.ceil(names.length / cols);
+  // full on hover. A mover's entry starts with ▲ / ▼ and its change (% or $, as the switch says).
+  const W = el.clientWidth || 600, plotW = Math.max(200, W - 76), phone = W < 600;
+  const cols = Math.max(1, Math.min(6, Math.floor(plotW / (phone ? 140 : 170)))), rowsN = Math.ceil(names.length / cols);
   const maxChars = Math.max(8, Math.floor((plotW / cols - 44) / 6));
   const shortName = (n, room) => {
     const t = n.replace(/_/g, ' ');
@@ -4344,39 +4504,42 @@ async function renderValuePlot() {
     const id = (t.match(/ [A-Z]{1,5}\d{0,3}-\d{1,4}$/) || [''])[0];
     return id && id.length + 4 < room ? t.slice(0, room - id.length - 1).trimEnd() + '…' + id : t.slice(0, room - 1).trimEnd() + '…';
   };
-  const badge = n => { const m = mover.get(n); return m ? `${m.pct > 0 ? '▲' : '▼'} ${pctText(m.pct)}` : ''; };
+  const badge = n => { const m = mover.get(n); return m ? `${m.dayAbs > 0 ? '▲' : '▼'} ${moverMode.deck === 'abs' ? moneySigned(m.dayAbs) : pctText(m.dayPct)}` : ''; };
   const traces = names.map(n => {
     const m = mover.get(n), b = badge(n);
     return { type: 'scatter', mode: 'lines+markers', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
-      meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: shown(n) ? true : 'legendonly',
-      line: { width: n === 'Collection' ? 3 : 2, dash: m && m.pct < 0 ? 'dot' : 'solid' },
-      marker: m ? { size: 8, symbol: m.pct > 0 ? 'triangle-up' : 'triangle-down' } : { size: 5 },
+      meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: rank(n) < S + 2 * M ? true : 'legendonly',
+      line: { width: n === 'Collection' ? 3 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
+      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' } : { size: 5 },
       hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' };
   });
   const dates = names.flatMap(n => series.get(n).x).sort();
   const first = dates[0], last = dates[dates.length - 1];
-  const start = new Date(last); start.setDate(start.getDate() - 90);
-  const startIso = start.toISOString().slice(0, 10);
+  const startIso = isoShift(last, -90);
   const legendH = rowsN * 19 + 10;   // Plotly's row height at 10px type, plus its padding
-  el.style.height = `${380 + legendH}px`;   // the graph keeps its size; the legend adds its own room
+  // Plotly never draws a legend taller than the graph area (height − margins), so the graph grows with a long legend
+  const plotH = Math.max(phone ? 300 : 380, legendH + 64);
+  el.style.height = `${plotH + legendH}px`;   // the graph keeps its size; the legend adds its own room
   const layout = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e8eef8', size: 12 },
-    margin: { l: 60, r: 16, t: 10, b: 44 + legendH }, hovermode: 'x unified', dragmode: 'pan',   // 44: the date labels (2 lines)
+    margin: { l: phone ? 48 : 60, r: phone ? 8 : 16, t: 10, b: 44 + legendH }, hovermode: 'x unified',   // 44: the date labels (2 lines)
+    // on a phone the graph doesn't pan or zoom, so a swipe over it scrolls the page; a tap shows the values
+    dragmode: phone ? false : 'pan',
     // the hover box like the rest of the site: light text on the dark panel (Plotly's default is white
     // here, because the page background it would use is see-through)
     hoverlabel: { bgcolor: '#1a2438', bordercolor: '#2a3650', font: { color: '#e8eef8', size: 12 } },
     legend: { orientation: 'h', xref: 'paper', x: 0, xanchor: 'left', yref: 'container', y: 0, yanchor: 'bottom',
       entrywidth: 1 / cols, entrywidthmode: 'fraction', itemwidth: 30, tracegroupgap: 0, font: { size: 10 },
       bgcolor: 'rgba(0,0,0,0)', itemdoubleclick: 'toggleothers', maxheight: legendH + 40 },   // no scrolling legend
-    xaxis: { type: 'date', gridcolor: '#2a3650', range: first < startIso ? [startIso, last] : undefined },
-    yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero' },
+    xaxis: { type: 'date', gridcolor: '#2a3650', range: first < startIso ? [startIso, last] : undefined, fixedrange: phone },
+    yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero', fixedrange: phone },
   };
   el.style.display = '';
-  Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: true,
+  Plotly.react(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: !phone, displayModeBar: phone ? false : 'hover',
     modeBarButtonsToRemove: ['select2d', 'lasso2d'] });
   note.textContent = `Total market value each night (TCGplayer market prices). Collection = cards in the house; ` +
-    `each saved deck at standard-version prices. ▲ / ▼ = the day's top gainers / losers (shown). ` +
-    `Click a name in the legend to show or hide it (greyed = hidden), double-click to show only that one. ` +
+    `each saved deck at standard-version prices. ▲ / ▼ = the day's top deck gainers / losers (shown). ` +
+    `${phone ? 'Tap' : 'Click'} a name in the legend to show or hide it (greyed = hidden), double-${phone ? 'tap' : 'click'} to show only that one. ` +
     `${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
@@ -4384,81 +4547,124 @@ async function renderValuePlot() {
 // Leader's card number (any deck led by it, whatever its name). The day's top PLOT_MOVERS gainers and
 // losers are shown too; every other deck starts hidden and is one click away in the legend.
 const PLOT_SHOWN = ['Collection', 'karoo', '2UPERFREAK'];
-const PLOT_MOVERS = 3;
-const pctText = p => `${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(Math.abs(p) < 1 ? 2 : 1)}%`;
-const moneySigned = v => `${v < 0 ? '−' : '+'}$${Math.abs(v).toFixed(2)}`;
-const shortDay = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-// The scanner above the graph: top gainers | top losers among the decks, last two days of history.
-function renderDeckMovers(gainers, losers, dPrev, dNow) {
-  const box = document.getElementById('value-movers');
-  if (!dPrev) { box.innerHTML = ''; return; }
-  const rows = (list, up) => list.map(m => `<div class="scan-row" title="${esc(m.n.replace(/_/g, ' '))}: ${esc(money(m.a))} on ${esc(shortDay(dPrev))} → ${esc(money(m.b))} on ${esc(shortDay(dNow))}">` +
-      `<span class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'}</span><span class="nm">${esc(m.n.replace(/_/g, ' '))}</span>` +
-      `<span class="v">${esc(money(m.a))} → ${esc(money(m.b))}</span><span class="${up ? 'up' : 'down'}">${esc(moneySigned(m.b - m.a))}</span>` +
-      `<b class="${up ? 'up' : 'down'}">${esc(pctText(m.pct))}</b></div>`).join('')
-    || `<div class="scan-none">No deck ${up ? 'gained' : 'lost'} value.</div>`;
-  const when = `<span class="meta">${esc(shortDay(dPrev))} → ${esc(shortDay(dNow))}</span>`;
-  box.innerHTML = `<div class="scan"><div><div class="scan-h up">▲ Top gainers ${when}</div>${rows(gainers, true)}</div>` +
-    `<div><div class="scan-h down">▼ Top losers ${when}</div>${rows(losers, false)}</div></div>`;
-}
 
-// ---------- Card movers (under the graph): our cards' 5 biggest gainers and losers over the last few
-// days, as pictures. From data/card_prices.csv (every version we own, have coming, or a saved deck
-// uses) and data/holdings.json (names). Latest price day vs the last price day at least
-// CARD_MOVER_DAYS before it, versions worth $1+ on either day (so pennies don't top the % lists).
-const CARD_MOVER_DAYS = 3, CARD_MOVER_N = 5, CARD_MOVER_MIN = 1;
-async function renderCardMovers() {
-  const box = document.getElementById('card-movers');
-  let rows = [], hold = {};
-  try {
-    const [p, h] = await Promise.all([fetch('data/card_prices.csv', { cache: 'no-cache' }), fetch('data/holdings.json', { cache: 'no-cache' })]);
-    if (p.ok) rows = parseCSV(await p.text());
-    if (h.ok) hold = await h.json();
-  } catch (e) { /* handled below */ }
-  const [head, ...data] = rows;
-  const col = n => (head || []).indexOf(n);
-  const iD = col('date'), iC = col('card'), iP = col('pid'), iX = col('price'), iO = col('owned');
-  const cards = (hold && typeof hold.cards === 'object' && hold.cards) || {}, vers = (hold && typeof hold.versions === 'object' && hold.versions) || {};
-  const hist = new Map();   // "card|pid" -> { card, pid, at: date -> price, own: date -> copies }
-  if (iD >= 0 && iC >= 0 && iP >= 0 && iX >= 0) data.forEach(r => {
-    const d = r[iD], card = r[iC], pid = r[iP] || '', price = r[iX] === '' ? NaN : Number(r[iX]);
-    if (!ISO_DATE.test(d || '') || !VALID_ID.test(card || '') || !/^\d{0,12}$/.test(pid) || !Number.isFinite(price)) return;
-    const k = card + '|' + pid;
-    if (!hist.has(k)) hist.set(k, { card, pid, at: new Map(), own: new Map() });
-    hist.get(k).at.set(d, price);
-    hist.get(k).own.set(d, Number(r[iO]) || 0);
-  });
-  const days = [...new Set([...hist.values()].flatMap(h => [...h.at.keys()]))].sort();
-  if (days.length < 2) { box.innerHTML = ''; return; }
-  const dNow = days[days.length - 1];
-  const cut = new Date(dNow + 'T12:00:00Z'); cut.setUTCDate(cut.getUTCDate() - CARD_MOVER_DAYS);
-  const dThen = days.filter(d => d <= cut.toISOString().slice(0, 10)).pop() || days[0];
-  const moves = [];
-  hist.forEach(h => {
-    // a deck card's standard-price row (no version) repeats its standard printing's row: keep one
-    if (!h.pid && cards[h.card] && hist.has(h.card + '|' + cards[h.card].std)) return;
-    const a = h.at.get(dThen), b = h.at.get(dNow);
-    if (!(a > 0) || b == null || Math.max(a, b) < CARD_MOVER_MIN || a === b) return;
-    moves.push({ ...h, a, b, pct: (b - a) / a * 100, owned: h.own.get(dNow) || 0 });
-  });
-  const up = moves.filter(m => m.pct > 0).sort((x, y) => y.pct - x.pct).slice(0, CARD_MOVER_N);
-  const down = moves.filter(m => m.pct < 0).sort((x, y) => x.pct - y.pct).slice(0, CARD_MOVER_N);
+// The scanner above the graph: top gainers | top losers among the decks, last two days of history.
+function renderDeckMovers() {
+  const box = document.getElementById('value-movers'), { now, prev } = marketData.deckDays;
+  if (!prev) { box.innerHTML = ''; return; }
+  const abs = moverMode.deck === 'abs', { gainers, losers } = deckMovers();
+  const rows = (list, up) => list.map(m => {
+    const c = up ? 'up' : 'down', a = m.now - m.dayAbs;
+    return `<div class="scan-row" title="${esc(m.label)}: ${esc(money(a))} on ${esc(shortDay(prev))} → ${esc(money(m.now))} on ${esc(shortDay(now))}">` +
+      `<span class="${c}">${up ? '▲' : '▼'}</span><span class="nm">${esc(m.label)}</span>` +
+      `<span class="v">${esc(money(a))} → ${esc(money(m.now))}</span>` +
+      `${abs ? '<b' : '<span'} class="${c}">${esc(moneySigned(m.dayAbs))}${abs ? '</b>' : '</span>'}` +
+      `${abs ? '<span' : '<b'} class="${c}">${esc(pctText(m.dayPct))}${abs ? '</span>' : '</b>'}</div>`;
+  }).join('') || `<div class="scan-none">No deck ${up ? 'gained' : 'lost'} value.</div>`;
+  box.innerHTML = `<div class="mk-head"><span class="mk-title">Deck movers</span><span class="meta">${esc(shortDay(prev))} → ${esc(shortDay(now))}, ` +
+      `by ${abs ? 'dollar' : 'percentage'} change</span>${modeSwitch('deck')}</div>` +
+    `<div class="scan"><div><div class="scan-h up">▲ Top gainers</div>${rows(gainers, true)}</div>` +
+    `<div><div class="scan-h down">▼ Top losers</div>${rows(losers, false)}</div></div>`;
+}
+// Card movers (under the graph): our cards' 5 biggest gainers and losers over the last few days, as pictures.
+function renderCardMovers() {
+  const box = document.getElementById('card-movers'), { now, win } = marketData.cardDays;
+  if (!now || !win || now === win) { box.innerHTML = ''; return; }
+  const abs = moverMode.card === 'abs', { gainers, losers } = cardMovers();
   const tile = m => {
-    const v = m.pid && vers[m.pid], name = (v && v.name) || (cards[m.card] && cards[m.card].name) || '';
-    const big = m.pid ? tcgImg(m.pid, true) : proxyImg(m.card), cls = m.pct > 0 ? 'up' : 'down';
+    const c = m.winAbs > 0 ? 'up' : 'down', a = m.now - m.winAbs;
     const img = m.pid
-      ? `<img src="${tcgImg(m.pid)}" alt="${esc(name)}" loading="lazy" onerror="this.onerror=null;this.src='${proxyImg(m.card)}'" onclick="openModal('${big}')">`
-      : `<img src="${proxyImg(m.card)}" alt="${esc(name)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(m.card)}'" onclick="openModal(this.src)">`;
-    return `<div class="cm-tile${m.pct < 0 ? ' dn' : ''}">${img}<div class="cm-pct ${cls}">${m.pct > 0 ? '▲' : '▼'} ${esc(pctText(m.pct))}</div>` +
-      `<div class="cm-px">${esc(money(m.a))} → <b>${esc(money(m.b))}</b> <span class="${cls}">(${esc(moneySigned(m.b - m.a))})</span></div>` +
-      `<div class="cm-name">${esc(m.card)} ${esc(name)}</div>` +
-      `<div class="meta">${v && v.set ? esc(v.set) + ' · ' : ''}${m.pid ? (v && v.alt ? 'alt art' : 'standard') : 'standard price'}${m.owned ? ` · ★ we own ${m.owned}` : ''}</div></div>`;
+      ? `<img src="${tcgImg(m.pid)}" alt="${esc(m.name)}" loading="lazy" onerror="this.onerror=null;this.src='${proxyImg(m.card)}'" onclick="openModal('${tcgImg(m.pid, true)}')">`
+      : `<img src="${proxyImg(m.card)}" alt="${esc(m.name)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(m.card)}'" onclick="openModal(this.src)">`;
+    const big = abs ? moneySigned(m.winAbs) : pctText(m.winPct), small = abs ? pctText(m.winPct) : moneySigned(m.winAbs);
+    return `<div class="cm-tile${c === 'down' ? ' dn' : ''}">${img}<div class="cm-pct ${c}">${c === 'up' ? '▲' : '▼'} ${esc(big)}</div>` +
+      `<div class="cm-px">${esc(money(a))} → <b>${esc(money(m.now))}</b> <span class="${c}">(${esc(small)})</span></div>` +
+      `<div class="cm-name">${esc(m.card)} ${esc(m.name)}</div>` +
+      `<div class="meta">${m.set ? esc(m.set) + ' · ' : ''}${m.pid ? (m.alt ? 'alt art' : 'standard') : 'standard price'}${m.owned ? ` · ★ we own ${m.owned}` : ''}</div></div>`;
   };
   const grid = (list, word) => list.length ? `<div class="cm-grid">${list.map(tile).join('')}</div>` : `<div class="scan-none">No card ${word}.</div>`;
-  box.innerHTML = `<div class="cm-title">Our cards: biggest moves, ${esc(shortDay(dThen))} → ${esc(shortDay(dNow))}</div>` +
-    `<div class="meta cm-sub">Every version we own, have coming, or a saved deck uses, worth $${CARD_MOVER_MIN}+ (TCGplayer market price). Click a picture to enlarge it.</div>` +
-    `<div class="cm-row-h up">▲ Top ${CARD_MOVER_N} gainers</div>${grid(up, 'went up')}` +
-    `<div class="cm-row-h down">▼ Top ${CARD_MOVER_N} losers</div>${grid(down, 'went down')}`;
+  box.innerHTML = `<div class="mk-head cm-head"><span class="mk-title">Our cards: biggest moves</span><span class="meta">${esc(shortDay(win))} → ${esc(shortDay(now))}, ` +
+      `by ${abs ? 'dollar' : 'percentage'} change</span>${modeSwitch('card')}</div>` +
+    `<div class="meta cm-sub">Every version we own, have coming, or a saved deck uses, worth $${CARD_MOVER_MIN}+ (TCGplayer market price). ${mobileSite() ? 'Swipe for more; tap' : 'Click'} a picture to enlarge it.</div>` +
+    `<div class="cm-row-h up">▲ Top ${CARD_MOVER_N} gainers</div>${grid(gainers, 'went up')}` +
+    `<div class="cm-row-h down">▼ Top ${CARD_MOVER_N} losers</div>${grid(losers, 'went down')}`;
+}
+
+// ---------- Data table (folded at first, under the card movers): every deck, or every card version
+// we track, with the stats the movers come from. Click a header to sort, again to flip.
+let mtView = 'decks', mtOpen = false;
+const mtSort = { decks: { key: 'dayPct', dir: -1 }, cards: { key: 'winPct', dir: -1 } };
+function mtCols() {
+  const { deckDays: dd, cardDays: cd } = marketData;
+  const day = (p, n) => `${shortDay(p)} → ${shortDay(n)}`;
+  return mtView === 'decks' ? [
+    { k: 'label', h: 'Deck', t: 'text' },
+    { k: 'now', h: 'Value', t: 'money', tip: `Value on ${shortDay(dd.now)}` },
+    { k: 'dayAbs', h: 'Day $', t: 'chg', tip: `Day over day, ${day(dd.prev, dd.now)}` },
+    { k: 'dayPct', h: 'Day %', t: 'pct', tip: `Day over day, ${day(dd.prev, dd.now)}` },
+    { k: 'wkAbs', h: '7d $', t: 'chg', tip: 'vs 7 days earlier (or the first day, if the history is shorter)' },
+    { k: 'wkPct', h: '7d %', t: 'pct', tip: 'vs 7 days earlier (or the first day, if the history is shorter)' },
+    { k: 'vol', h: 'Vol/wk', t: 'vol', tip: `Volatility: standard deviation of the daily changes over the last ${VOL_DAYS} days, as % per week (needs 3+ days)` },
+    { k: 'hi', h: '7d high', t: 'money' }, { k: 'lo', h: '7d low', t: 'money' },
+    { k: 'days', h: 'Days', t: 'int', tip: 'Days of history' },
+  ] : [
+    { k: 'card', h: 'Card', t: 'text' },
+    { k: 'name', h: 'Version', t: 'text' },
+    { k: 'owned', h: 'Own', t: 'int', tip: 'Copies in the collection' },
+    { k: 'now', h: 'Price', t: 'money', tip: `TCGplayer market price on ${shortDay(cd.now)}` },
+    { k: 'dayAbs', h: 'Day $', t: 'chg', tip: `Day over day, ${day(cd.prev, cd.now)}` },
+    { k: 'dayPct', h: 'Day %', t: 'pct', tip: `Day over day, ${day(cd.prev, cd.now)}` },
+    { k: 'winAbs', h: `${CARD_MOVER_DAYS}d $`, t: 'chg', tip: `${day(cd.win, cd.now)} (the card movers)` },
+    { k: 'winPct', h: `${CARD_MOVER_DAYS}d %`, t: 'pct', tip: `${day(cd.win, cd.now)} (the card movers)` },
+    { k: 'wkPct', h: '7d %', t: 'pct', tip: 'vs 7 days earlier (or the first day, if the history is shorter)' },
+    { k: 'vol', h: 'Vol/wk', t: 'vol', tip: `Volatility: standard deviation of the daily changes over the last ${VOL_DAYS} days, as % per week (needs 3+ days)` },
+  ];
+}
+function toggleMarketTable() {
+  mtOpen = !mtOpen;
+  document.getElementById('mtable').classList.toggle('collapsed', !mtOpen);
+  document.getElementById('mtable-toggle').setAttribute('aria-expanded', String(mtOpen));
+  document.getElementById('mtable-hint').textContent = mtOpen ? 'Collapse' : 'Show';
+  renderMarketTable();
+}
+function setMarketTableView(v) { mtView = v === 'cards' ? 'cards' : 'decks'; renderMarketTable(); }
+function sortMarketTable(k) {
+  const s = mtSort[mtView];
+  if (s.key === k) s.dir = -s.dir; else { s.key = k; s.dir = ['label', 'card', 'name'].includes(k) ? 1 : -1; }
+  renderMarketTable();
+}
+function renderMarketTable() {
+  const box = document.getElementById('mtable');
+  if (!box || !marketData) return;
+  box.querySelectorAll('.mt-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === mtView));
+  const search = document.getElementById('mt-search');
+  search.placeholder = mtView === 'decks' ? 'Search the decks…' : 'Search our cards (number, name, set)…';
+  const n = mtView === 'decks' ? marketData.decks.length : marketData.cards.length;
+  document.getElementById('mt-count').textContent = `${n} ${mtView === 'decks' ? 'series' : 'versions'}`;
+  if (!mtOpen) return;   // built when opened (about 1,000 card rows)
+  const cols = mtCols(), s = mtSort[mtView], q = (search.value || '').trim().toLowerCase();
+  let rows = mtView === 'decks' ? marketData.decks : marketData.cards;
+  if (q) rows = rows.filter(r => (mtView === 'decks' ? r.label : `${r.card} ${r.name} ${r.set}`).toLowerCase().includes(q));
+  const col = cols.find(c => c.k === s.key) || cols[0];
+  rows = [...rows].sort((a, b) => {
+    const x = a[col.k], y = b[col.k];
+    if (x == null || y == null) return (x == null) - (y == null);   // blanks last, either way
+    return (col.t === 'text' ? String(x).localeCompare(String(y)) : x - y) * s.dir;
+  });
+  const cell = (c, r) => {
+    const v = r[c.k];
+    if (v == null || v === '') return '<td class="num meta">—</td>';
+    if (c.t === 'text') return `<td>${esc(v)}${c.k === 'card' && r.alt ? ' <span class="meta">alt</span>' : ''}</td>`;
+    if (c.t === 'money') return `<td class="num">${esc(money(v))}</td>`;
+    if (c.t === 'int') return `<td class="num">${v || (c.k === 'owned' ? '' : 0)}</td>`;
+    if (c.t === 'vol') return `<td class="num">${v.toFixed(1)}%</td>`;
+    const cls = v > 0.0049 ? 'up' : v < -0.0049 ? 'down' : 'meta';
+    return `<td class="num ${cls}">${esc(c.t === 'pct' ? pctText(v) : moneySigned(v))}</td>`;
+  };
+  document.getElementById('mt-head').innerHTML = '<tr>' + cols.map(c => `<th class="sortable${c.t === 'text' ? '' : ' num'}" onclick="sortMarketTable('${c.k}')"` +
+    `${c.tip ? ` title="${esc(c.tip)}"` : ''}>${esc(c.h)}${c.k === s.key ? `<span class="arrow">${s.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('') + '</tr>';
+  document.getElementById('mt-rows').innerHTML = rows.map(r => '<tr>' + cols.map(c => cell(c, r)).join('') + '</tr>').join('')
+    || `<tr><td colspan="${cols.length}" class="meta">Nothing matches the search.</td></tr>`;
 }
 
 // ---------- Loading the saved files
@@ -5286,7 +5492,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=8"></script>
+<script src="mobile.js?v=9"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

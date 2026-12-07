@@ -765,12 +765,30 @@ bookmarklet**. Every rule below protects that path.
   show only that one. Not remembered: each page load starts the same way. Many saved decks are
   typical lists for Leaders we expect to play against (see "Tracked decks" in §14), so most start
   hidden.
+- **Market data** (`loadMarketData()`, loaded once, after the saved files): `market_value.csv`,
+  `card_prices.csv` and `holdings.json` worked into one stats row per deck (`marketData.decks`) and per
+  card version (`marketData.cards`) by `histStats()`: now, day-over-day $ / % (last two dates), the
+  few-days window $ / % (cards, `CARD_MOVER_DAYS`), 7-day $ / % (vs the last date at least 7 days back,
+  or the first date when the history is shorter), 7-day high / low, and **Vol/wk** (standard deviation
+  of the daily log changes over the last `VOL_DAYS` = 7 days, a g-day gap scaled by √g, × √7; needs 3+
+  values). The movers, the graph's highlighted decks and the data table all read these rows
+  (`rankMovers()`, `deckMovers()`, `cardMovers()`). The graph is drawn by `drawValuePlot()` (Plotly.react),
+  which can be re-run: the deck switch, the box moving to / from the phone screen, unfolding the box.
+- **% / $ switches** (`modeSwitch()`, `moverMode`, `setMoverMode()`): one in the header of each movers
+  section (Deck movers, Our cards). It ranks that section's gainers and losers by percentage or by dollar
+  change; the deck switch also changes which decks the graph highlights and their legend badges. Not
+  remembered.
+- **Data table** (`renderMarketTable()`, `#mtable`, folded at first, under the card movers): Decks
+  (every series incl. the Collection: value, Day $ / %, 7d $ / %, Vol/wk, 7d high / low, days) or Our
+  cards (every tracked version: own, price, Day $ / %, 3d $ / %, 7d %, Vol/wk), sortable headers
+  (blanks last), a search, scrolling in a 420px frame with the first column pinned. Header tooltips give
+  the dates.
 - **Top movers (decks)**: the `PLOT_MOVERS` (3) decks that gained the most and the 3 that lost the
   most, in %, between the last two dates of `market_value.csv` (decks with a point on both; the
   Collection is left out, since buying moves it). They're shown on the graph with a ▲ / ▼ and the
   change at the start of their legend name and hover, triangle markers, losers dotted; ordered after
   the always-shown lines. Above the graph, a scanner (`renderDeckMovers()`, `#value-movers`): Top
-  gainers | Top losers, each with the value then → now, $ and % change. Fewer than 3 went up (or down)
+  gainers | Top losers, each with the value then → now, $ and % change (the ranking one in bold). Fewer than 3 went up (or down)
   → fewer rows.
 - **Card movers** (`renderCardMovers()`, `#card-movers`, under the graph): picture tiles of the
   `CARD_MOVER_N` (5) biggest gainers and losers among our tracked versions (`data/card_prices.csv`,
@@ -778,6 +796,9 @@ bookmarklet**. Every rule below protects that path.
   `CARD_MOVER_DAYS` (3) before it, worth $1+ on either day. A deck card's standard-price row (no pid)
   is skipped when its standard printing's row is there. Each tile: picture (click to enlarge), % and
   $ change, then → now, name, set, standard / alt art and "★ we own N".
+- **Graph height:** Plotly never draws a legend taller than the graph area, so the graph grows with a
+  long legend (`plotH` ≥ legend + 64px). On a phone (box under 600px wide) the graph is 300px, the legend
+  2 columns, and it doesn't pan or zoom (a swipe scrolls the page; a tap shows the values).
 - **Hover box:** `x unified`, styled like the site (`layout.hoverlabel`: `#1a2438` background, light
   text). Without it Plotly draws a white box, since the page background it would use is see-through.
 - **The legend:** its own strip under the date axis (`yref: 'container'`, the bottom margin grows
@@ -1128,7 +1149,7 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
   the scraper banner) but keeps rendering, so switching shows it up to date. The value graph (and
   Plotly) waits until the desktop site is shown (`valuePlotPending`).
 - **Screens** (URL hash, so the phone's Back button works; ‹ in the top bar goes back):
-  - **Home** `#/`: three big buttons (Collection, Receiving, Deck) with a count each; quieter links
+  - **Home** `#/`: four big buttons (Collection, Receiving, Deck, Market value) with a count each; quieter links
     to the playbooks (read from the desktop header), Rules & Regulations and Rotation (they open in
     their own window, so the app keeps its place); "Refresh" and "Desktop site" at the bottom.
   - **Collection** `#/collection`: "Our cards" = one compact row per card number (copies, number,
@@ -1156,6 +1177,15 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
     counts, − / + copies, Use ours, Move to Table, Set aside, Alt arts. Table rows show their copies;
     tapping one: − / + copies, + Deck (all its copies), Remove. Below: shopping lists, View deck,
     Alt arts in the deck, Copy for OPTCGSim.
+  - **Market value** `#/market` (home's 4th block, added 2026-12-07; its line shows the Collection's
+    value and change since the day before, `mMarketStat()`): the desktop's Market value box itself,
+    moved into `#m-head` while the screen is open (`mShowValuePanel()`) and back under the desktop
+    columns when it closes or the site switches (`mParkValuePanel()`, before `mHead()` empties
+    `#m-head`), so both sites share one set of code (§11). mobile.css lays it out for the phone: compact
+    deck movers (the then → now column hidden), bigger % / $ switches, the graph full width, the card
+    movers as sideways swipe strips (scroll snap, ~2 tiles per screen), the data table scrolling both
+    ways. The graph (and Plotly) load the first time the screen opens, once the saved files are in
+    (`mMarketKick()`).
   - **Changes** `#/changes`: the Change Log's three sections stacked; tap a line to undo it; Undo
     all; 🔒 Lock while a password is remembered.
 - **Password**: the desktop's soft login (§5 Password memory), unchanged on phones. The password box

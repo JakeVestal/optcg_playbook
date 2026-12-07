@@ -131,3 +131,28 @@ select.m-input { padding: 9px 10px; }
 
 /* (last, so it wins) phones on their side: keep clear of the notch */
 .m-top, .m-main, .m-savebar { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+
+/* Market value screen (#/market): the desktop's Market value box, moved into #m-head (mobile.js
+   mShowValuePanel). Laid out for the phone: compact deck movers, the graph full width, card movers
+   as sideways swipe strips, the data table scrolling both ways. */
+#m-head #value-panel { margin: 0; padding: 0; background: none; border: 0; max-height: none; overflow: visible; }
+#m-head #value-toggle { display: none; }                     /* the top bar already says "Market value" */
+#m-head .mk-head { margin-top: 4px; }
+#m-head .mode-sw { font-size: 0.95em; }
+#m-head .mode-sw .sw { width: 42px; height: 24px; border-radius: 12px; }   /* a thumb-sized switch */
+#m-head .mode-sw .sw::after { width: 18px; height: 18px; }
+#m-head .mode-sw input:checked + .sw::after { transform: translateX(18px); }
+#m-head .scan { grid-template-columns: minmax(0, 1fr); gap: 12px; font-size: 0.88em; }
+#m-head .scan-row { grid-template-columns: 1.1em minmax(0, 1fr) auto auto; gap: 8px; padding: 7px 4px; }
+#m-head .scan-row .v { display: none; }                       /* then → now: in the data table */
+#m-head .cm-head { margin-top: 22px; }
+#m-head .cm-grid { display: flex; grid-template-columns: none; overflow-x: auto; gap: 10px; padding: 2px 2px 10px;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+#m-head .cm-tile { flex: 0 0 46%; scroll-snap-align: start; }
+#m-head .mtable .cl-head { padding: 10px 4px; }
+#m-head .mt-seg button { padding: 7px 14px; font-size: 0.9em; }
+#m-head .mt-wrap { max-height: 60vh; }
+#m-head .mt-table { font-size: 0.85em; }
+#m-head #mt-search { font-size: 16px; }                       /* no zoom on focus */
+.m-task-stat .up { color: #3fb950; }
+.m-task-stat .down { color: #f85149; }

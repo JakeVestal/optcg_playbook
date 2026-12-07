@@ -5,7 +5,7 @@
 // On when <html> has the class m-on: set in index.html's <head> for phones (the screen's short side
 // is under 600px), or by the "Mobile site" / "Desktop site" links, remembered on that device.
 // Screens are routed by the URL hash, so the phone's Back button works:
-//   #/  home    #/collection    #/receiving    #/deck    #/changes
+//   #/  home    #/collection    #/receiving    #/deck    #/market    #/changes
 // Rows are compact; tapping one opens it (pictures, prices, actions). Pop-ups (version picker,
 // shopping list, alt arts, Load Deck...) are the desktop ones, which fill the screen on phones.
 // Made to work as a home-screen web app (Safari: Share > Add to Home Screen > Open as Web App), which
@@ -15,7 +15,7 @@
 // Styles: mobile.css. Every card id / purchase key put inside onclick="..." is validated by the main
 // script (VALID_ID, cleanPurchases) and escaped, like on the desktop site.
 
-const M_TITLES = { '': 'OPTCG Utility Cards', collection: 'Collection', receiving: 'Receiving', deck: 'Deck', changes: 'Changes' };
+const M_TITLES = { '': 'OPTCG Utility Cards', collection: 'Collection', receiving: 'Receiving', deck: 'Deck', market: 'Market value', changes: 'Changes' };
 let mReady = false, mScreen = null, mDepth = 0;
 let mOpen = new Set();          // rows opened by a tap: 'c:OP01-016' (collection), 'd:<id>' (deck), 'r:<purchase key>'...
 let mCollMode = 'ours';         // Collection: 'ours' = the cards we own | 'all' = search every card (to add one)
@@ -33,8 +33,9 @@ function switchSite(v) {
   if (v === 'mobile') mStart();
   else {
     if (location.hash.startsWith('#/')) history.replaceState(null, '', location.pathname + location.search);
+    mParkValuePanel();
     render(); refreshTypesList();
-    if (valuePlotPending) { valuePlotPending = false; renderValuePlot(); }
+    if (valuePlotPending) { valuePlotPending = false; renderValuePlot(); } else drawValuePlot();
   }
   if (window.scrollTo) window.scrollTo(0, 0);
 }
@@ -68,6 +69,7 @@ function mRoute() {
     if (!key) mDepth = 0;
     mOpen = new Set();
     mDeckPicker = false;
+    mParkValuePanel();   // before mHead() empties #m-head
     mEl('m-top').innerHTML = key
       ? `<button class="m-back" onclick="mBack()" aria-label="Back">‹</button><h2>${M_TITLES[key]}</h2>`
       : `<h1>${M_TITLES['']}</h1>`;
@@ -89,6 +91,7 @@ function mBack() { if (mDepth > 0) history.back(); else location.replace('#/'); 
 // Controls that stay put while the list under them re-renders (so typing isn't interrupted).
 function mHead() {
   const h = mEl('m-head');
+  if (mScreen === 'market') { mShowValuePanel(h); return; }
   if (mScreen === 'receiving') {
     h.innerHTML = `<div class="m-seg" id="m-mail-seg" role="tablist">` +
         `<button data-v="orders" onclick="mSetMailView('orders')">By order</button>` +
@@ -135,9 +138,40 @@ function mobileRender() {
   // the "saved elsewhere" note only matters while something is unsaved; after that, catch up
   if (mStale.length && !savingAll && !mUnsaved()) { mStale = []; mCheckForUpdates(); }
   const html = mScreen === 'collection' ? mCollectionHTML() : mScreen === 'receiving' ? mReceivingHTML()
-    : mScreen === 'deck' ? mDeckHTML() : mScreen === 'changes' ? mChangesHTML() : mHomeHTML();
+    : mScreen === 'deck' ? mDeckHTML() : mScreen === 'changes' ? mChangesHTML() : mScreen === 'market' ? (mMarketKick(), mStatusHTML()) : mHomeHTML();
   mEl('m-body').innerHTML = html;
   mSaveBar();
+}
+// ---------- Market value: the desktop's Market value box itself (deck movers with the % / $ switch, the
+// graph, card movers, data table) moves into #m-head while this screen is open, so both sites share one
+// set of code; mobile.css lays it out for the phone (card tiles in sideways swipe strips). It goes back
+// under the desktop columns when the screen closes. The graph (and Plotly) load the first time it opens.
+function mShowValuePanel(h) {
+  const p = mEl('value-panel');
+  if (!p) { h.innerHTML = ''; return; }
+  h.innerHTML = '';
+  p.classList.remove('collapsed');
+  h.appendChild(p);
+  if (!mMarketKick() && marketData) { renderMarketBox(); drawValuePlot(); }   // re-laid out for the phone's width
+}
+// the first time the screen opens (once the saved files are in: they say which decks exist)
+function mMarketKick() {
+  if (!pageReady || !valuePlotPending) return false;
+  valuePlotPending = false;
+  renderValuePlot();
+  return true;
+}
+function mParkValuePanel() {
+  const p = mEl('value-panel'), cols = document.querySelector('body > .sidebar');
+  if (p && cols && p.parentNode !== document.body) cols.after(p);
+}
+// the home block's line: the Collection's value and its change since the day before
+function mMarketStat() {
+  if (!marketData) { if (pageReady && !marketLoading) loadMarketData().then(() => mobileRender()); return 'Loading…'; }
+  const c = marketData.decks.find(r => r.n === 'Collection');
+  if (!c || c.now == null) return 'Deck movers, the value graph, card movers';
+  return `Collection ${money(c.now)}` + (c.dayAbs != null && Math.abs(c.dayAbs) >= 0.005
+    ? ` · <span class="${c.dayAbs > 0 ? 'up' : 'down'}">${c.dayAbs > 0 ? '▲' : '▼'} ${esc(moneySigned(c.dayAbs))}</span> since ${esc(shortDay(marketData.deckDays.prev))}` : '');
 }
 function mToggle(key) {
   if (mOpen.has(key)) mOpen.delete(key); else mOpen.add(key);
@@ -177,7 +211,7 @@ function mStatusHTML() {
 const mMainCount = () => deck.filter(d => !isLeader(cardById(d.id))).reduce((s, d) => s + d.qty, 0);
 const mNoDeck = () => isDefaultName(currentStateName) && !deck.length && !table.length && !setAside.size;
 
-// ---------- Home: the three tasks, then quieter links
+// ---------- Home: the four blocks (Collection, Receiving, Deck, Market value), then quieter links
 function mHomeHTML() {
   const copies = Object.values(ownedMap()).reduce((s, q) => s + q, 0);
   const cv = tcgData ? collectionValue() : null;
@@ -193,7 +227,8 @@ function mHomeHTML() {
     task('receiving', 'Receiving', 'Mark cards that arrived', (mailN ? `${mailN} in the mail` : 'Nothing in the mail') +
       (missN ? ` · <span class="m-miss">${missN} missing</span>` : '')) +
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
-      : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) + `</div>` +
+      : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) +
+    task('market', 'Market value', 'Gainers, losers and the value graph', mMarketStat()) + `</div>` +
     `<div class="m-links">` + (playbooks ? `<div>Playbooks: ${playbooks}</div>` : '') +
     `<div><a href="market.html" target="_blank" rel="noopener">Market</a> · <a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
     `<div class="m-foot"><a href="#" onclick="mLoadLatest(); return false;" title="Load the latest from GitHub">Refresh</a> · ` +
