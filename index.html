@@ -2663,18 +2663,24 @@ async function openShoppingList(includeTable) {
 
 function renderShop(loading) {
   const { needs, promos, upgrades } = shop;
-  // With upgrades on the list, everything uses product codes (standard version unless picked),
-  // so Mass Entry never gets a mix of the two formats.
+  // The list is TCGplayer product codes ({qty}-{productId}): the standard version of each card
+  // unless alt arts were picked. Mass Entry stopped matching the name format ("4 Karoo [EB02] 001")
+  // for every card (2026-12-06), and TCGplayer's names and set codes don't follow the official list
+  // anyway ("Nefeltari Vivi (024)", set "OP14-EB04"). Names are only the fallback for when the
+  // TCGplayer data didn't load. A card TCGplayer doesn't sell is left off, so formats never mix.
+  const waiting = loading && !tcgData;   // product codes not known yet
   let picks = shop.picks;
-  if (!picks && upgrades.length && tcgData) {
+  if (!picks && tcgData) {
     picks = {};
     needs.forEach(x => { const d = defaultVersion(tcgVersions(x.id)); if (d) picks[x.id] = [{ pid: d.pid, qty: x.need }]; });
   }
+  const offTcg = picks ? needs.filter(x => !picks[x.id]) : [];
   // with alt arts chosen, a card can be ordered in more or fewer copies than it needs (renderPicker)
-  const ordered = x => (picks && picks[x.id] ? picks[x.id].reduce((s, p) => s + p.qty, 0) : x.need);
+  const ordered = x => (picks ? (picks[x.id] || []).reduce((s, p) => s + p.qty, 0) : x.need);
   const total = needs.reduce((s, x) => s + ordered(x), 0) + upgrades.reduce((s, u) => s + u.need, 0);
   const n = needs.filter(x => ordered(x) > 0).length + upgrades.length;
-  const dev = shop.picks ? needs.filter(x => ordered(x) !== x.need) : [];
+  const dev = shop.picks ? needs.filter(x => picks[x.id] && ordered(x) !== x.need) : [];
+  const offNote = offTcg.length ? ` Not sold on TCGplayer, so left off: ${offTcg.map(x => x.id).join(', ')}.` : '';
   const devNote = dev.length ? ` More or fewer than needed: ${dev.map(x => `${x.id} ${signed(ordered(x) - x.need)}`).join(', ')}.` : '';
   const wanted = new Set([...deck, ...table].map(d => baseId(d.id)));
   const missN = missingLines().filter(p => wanted.has(baseId(p.id))).reduce((s, p) => s + p.qty, 0);
@@ -2682,23 +2688,26 @@ function renderShop(loading) {
   const sumEl = document.getElementById('shop-summary');
   sumEl.textContent = n
     ? `${total} cards to buy across ${n} lines` + (upgrades.length ? `, including ${upgrades.length} alt-art upgrade${upgrades.length > 1 ? 's' : ''} from the Table` : '') + '.' +
-      (promos.length ? ` Promo cards left out: ${promos.map(p => p.id).join(', ')}.` : '') + missNote
+      (promos.length ? ` Promo cards left out: ${promos.map(p => p.id).join(', ')}.` : '') + offNote + missNote
     : (dev.length ? 'Nothing to order: you picked 0 copies of every card.'
-      : promos.length ? `Only promo cards are missing (${promos.map(p => p.id).join(', ')}); those are left out of Mass Entry.` : 'You already own everything on this list.') + missNote;
+      : offTcg.length ? 'Nothing on this list is sold on TCGplayer.'
+      : promos.length ? `Only promo cards are missing (${promos.map(p => p.id).join(', ')}); those are left out of Mass Entry.` : 'You already own everything on this list.') + offNote + missNote;
   if (devNote) { const s = document.createElement('span'); s.className = 'shop-dev'; s.textContent = devNote; sumEl.appendChild(s); }
 
-  // Text block: name format until alt arts are chosen, then {qty}-{productId}
+  // Text block: {qty}-{productId} per version (name format only without TCGplayer data)
   const lines = [];
   needs.forEach(x => {
-    if (picks && picks[x.id]) picks[x.id].forEach(p => lines.push(`${p.qty}-${p.pid}`));
+    if (picks) (picks[x.id] || []).forEach(p => lines.push(`${p.qty}-${p.pid}`));
     else lines.push(massEntryLine(x.need, x.id, x.card ? x.card.name : ''));
   });
   upgrades.forEach(u => lines.push(`${u.need}-${u.pid}`));
-  document.getElementById('shop-text').value = lines.join('\n');
-  shop.sendUrl = MASS_ENTRY_URL + '&c=' + encodeURIComponent(lines.join('||'));
-  document.getElementById('shop-mode').textContent = picks
+  document.getElementById('shop-text').value = waiting ? '' : lines.join('\n');
+  shop.sendUrl = waiting ? null : MASS_ENTRY_URL + '&c=' + encodeURIComponent(lines.join('||'));
+  document.getElementById('shop-mode').textContent = shop.picks
     ? 'Alt arts chosen. The list uses TCGplayer product codes ({qty}-{product id}).'
-    : 'Showing the standard version of each card. Use "Select alt arts" to choose versions.';
+    : picks ? 'The standard version of each card, as TCGplayer product codes ({qty}-{product id}). The pictures below show what each line is. Use "Select alt arts" to choose versions.'
+    : waiting ? 'Loading TCGplayer product codes…'
+    : "TCGplayer data didn't load, so the list uses card names, which Mass Entry may not recognize. Reload the page to try again.";
 
   const grid = document.getElementById('shop-grid');
   const note = document.getElementById('shop-prices');
@@ -2720,8 +2729,7 @@ function renderShop(loading) {
         <img src="${proxyImg(x.id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(x.id)}'">
         <div class="nm">${esc(x.card ? x.card.name : x.id)}</div><div class="meta">${esc(x.id)}</div>
         <div class="meta">Not found on TCGplayer</div></div>`);
-      unpriced += x.need;
-      return;
+      return;   // not on the list (offTcg), so not in the total either
     }
     const chosen = picks && picks[x.id] ? picks[x.id] : [{ pid: defaultVersion(vs).pid, qty: x.need }];
     chosen.forEach(p => {
@@ -2749,15 +2757,22 @@ function renderShop(loading) {
   note.innerHTML = `Market prices from TCGplayer via <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a>, as of ${esc((tcgData.updated || '').slice(0, 10))}.`;
 }
 
-// "OP18-034" -> "4 Franky [OP18] 034"
+// "OP18-034" -> "4 Franky [OP18] 034". Only used when the TCGplayer data didn't load: Mass Entry
+// no longer matches this format (renderShop).
 function massEntryLine(qty, id, name) {
   const m = baseId(id).match(/^([A-Z]+\d*)-(\d+)$/);
   return m ? `${qty} ${name} [${m[1]}] ${m[2]}` : `${qty} ${name}`;
 }
 const MASS_ENTRY_URL = 'https://www.tcgplayer.com/massentry?productline=' + encodeURIComponent('One Piece Card Game');
-function sendToTcgplayer() { if (shop && shop.sendUrl) window.open(shop.sendUrl, '_blank', 'noopener'); }
+const SHOP_WAIT = 'Still loading the TCGplayer product codes. Try again in a moment.';
+function sendToTcgplayer() {
+  if (!shop) return;
+  if (!shop.sendUrl) { alert(SHOP_WAIT); return; }
+  window.open(shop.sendUrl, '_blank', 'noopener');
+}
 function closeShop() { document.getElementById('shop-modal').classList.remove('open'); }
 function copyShop() {
+  if (shop && !shop.sendUrl) { alert(SHOP_WAIT); return; }
   const ta = document.getElementById('shop-text');
   copyText(ta.value, 'Copied', () => { ta.focus(); ta.select(); });
 }

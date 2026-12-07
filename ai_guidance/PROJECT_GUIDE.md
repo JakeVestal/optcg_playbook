@@ -375,8 +375,15 @@ Everything else is a static file that the nightly job refreshes.
 - **Shopping list** (two buttons: "Deck", or "Deck + Table"):
   - **What it lists:** the wanted cards minus the owned **and in-the-mail** ones, counted per card number. A Table
     card counts as its Table copies. `P-` promo cards are left out of Mass Entry.
-  - **The text block:** it starts in name format (`4 Franky [OP18] 034`). After alt arts are
-    chosen it switches to TCGplayer product codes (`{qty}-{productId}`, e.g. `1-712892`).
+  - **The text block:** TCGplayer product codes (`{qty}-{productId}`, e.g. `1-712892`): the
+    standard version of each card (`defaultVersion`), or the versions picked with "Select alt
+    arts". On 2026-12-06 Mass Entry stopped matching the old name format (`4 Karoo [EB02] 001`)
+    for every card. TCGplayer's names and set codes don't follow the official list anyway
+    ("Nefeltari Vivi (024)", set "OP14-EB04"), so product codes are the only reliable form.
+    - **Name format:** used only if the TCGplayer price file didn't load, and the page says so.
+    - **While the price file is loading:** the text block is empty, and Send/Copy say to wait.
+    - **Cards TCGplayer doesn't sell:** left off the list and named in the summary, so the two
+      formats are never mixed.
   - **"Select alt arts":** a step-by-step picker, one card at a time, covering only cards that
     have more than one TCGplayer product. Each version shows its image, set and market price, with
     a −/+ counter. **What you see is what you order:** a card starts with its needed copies on the
