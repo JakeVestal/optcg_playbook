@@ -309,9 +309,9 @@
       "pid": 629139,
       "qty": 3,
       "price": 0.45,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-07T23:19:10.826Z"
     },
     {
       "key": "0ad854175f66c2df:734011:0",
@@ -1861,5 +1861,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-06T17:02:18.236Z"
+  "updatedAt": "2026-12-07T23:20:42.445Z"
 }
