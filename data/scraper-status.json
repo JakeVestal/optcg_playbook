@@ -6,7 +6,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-28",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "cards": {
       "name": "Official card list (en.onepiece-cardgame.com/cardlist)",
@@ -14,7 +14,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-28",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "optcgjson": {
       "name": "Community card data (optcgjson, promo supplement)",
@@ -22,7 +22,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-28",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "rules": {
       "name": "Official Comprehensive Rules PDF",
@@ -30,7 +30,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-28",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "prices": {
       "name": "TCGplayer prices (tcgcsv.com)",
@@ -38,7 +38,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-28",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "market_value": {
       "name": "Nightly market value calculation",
@@ -46,7 +46,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-29",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     },
     "art": {
       "name": "Art grouping (TCGplayer image fingerprints)",
@@ -54,7 +54,7 @@
       "message": "",
       "fix": "",
       "since": "2026-11-29",
-      "lastOk": "2026-12-06"
+      "lastOk": "2026-12-07"
     }
   }
 }
