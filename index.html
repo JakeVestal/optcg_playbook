@@ -114,8 +114,40 @@ a:hover { text-decoration: underline; }
 .coll-table td.deckcol { color: #7eb8ff; font-weight: 600; }
 .coll-table td.acts button.deck-act { border-color: #3a5a8a; }
 .coll-table td.acts button:disabled { opacity: 0.35; cursor: default; }
-#value-panel { margin-top: 12px; max-height: none; overflow: visible; }
+/* Collection and Market value boxes fold up to their header like the Card List (toggleBox()) */
+.foldable > .cl-head { margin-bottom: 6px; }
+.foldable.collapsed .cl-caret { transform: rotate(-90deg); }
+.foldable.collapsed .fold-body { display: none; }
+/* Market value box: full width under the three columns */
+#value-panel { margin-top: 16px; max-height: none; overflow: visible; }
 #value-plot { height: 380px; }
+/* deck movers (last two days), like a market scanner: gainers | losers */
+.scan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; margin: 2px 0 10px; font-size: 0.82em; }
+.scan-h { font-weight: 700; margin-bottom: 3px; }
+.scan-h .meta { font-weight: 400; }
+.scan-row { display: grid; grid-template-columns: 1.2em minmax(0, 1fr) auto auto auto; gap: 12px; align-items: baseline;
+  padding: 3px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.scan-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-row .v { color: var(--muted); }
+.up { color: #3fb950; }
+.down { color: #f85149; }
+.scan-none { color: var(--muted); padding: 3px 6px; }
+/* card movers: picture tiles of the 5 biggest gainers and losers among our cards */
+.cm-title { margin: 18px 0 2px; color: var(--gold); font-weight: 700; font-size: 0.95em; }
+.cm-sub { margin-bottom: 8px; }
+.cm-row-h { font-weight: 700; font-size: 0.85em; margin: 10px 0 6px; }
+.cm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cm-tile { background: var(--panel-2); border: 1px solid var(--border); border-top: 3px solid #3fb950; border-radius: 10px;
+  padding: 8px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; min-width: 0; font-size: 0.8em; }
+.cm-tile.dn { border-top-color: #f85149; }
+.cm-tile img { width: 100%; max-width: 160px; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 6px; cursor: zoom-in; }
+.cm-pct { font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cm-name { font-weight: 600; overflow-wrap: anywhere; }
+.cm-px { font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .scan { grid-template-columns: minmax(0, 1fr); }
+  .cm-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
 /* compact button groups (Deck, Table, Collection) */
 .btn-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
 .btn-row button { padding: 3px 9px; font-size: 0.74em; border-radius: 12px; }
@@ -542,8 +574,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
                          (#cardlist-box; its header folds it up so the Collection moves up beside the Deck)
     Main Card List     - scrollable list of card tiles under the search bar (#main-card-list, 750px)
     Loaded deck banner - under the Changes box: the loaded deck's name and Leader, Rename…, Load Deck (#deck-banner)
-    Collection box     - under the Card List box, full width; its table scrolls at 500px (#owned-panel)
-    Market value box   - plotly graph under the Collection box (#value-panel)
+    Collection box     - under the Card List box, full width; its table scrolls at 500px; collapsible (#owned-panel)
+    Market value box   - full width under the three columns, collapsible: deck movers, plotly graph, card movers (#value-panel)
     Deck box           - right-hand column, top (#deck-panel)
     In the mail box    - right-hand column, under the Deck box (#mail-panel)
   MOBILE SITE: phones get mobile.js / mobile.css instead of this layout (html.m-on; see PROJECT_GUIDE.md §16).
@@ -703,10 +735,10 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
   <div>
     <!-- Card List box: the search bar + Main Card List, collapsible (toggleCardList()) so the
-         Collection and the value graph move up next to the Deck -->
+         Collection moves up next to the Deck -->
     <div class="panel cardlist-box" id="cardlist-box">
       <button type="button" class="cl-head" id="cardlist-toggle" onclick="toggleCardList()" aria-expanded="true" aria-controls="cardlist-body"
-        title="Collapse the card list, so the Collection and the value graph move up next to the Deck">
+        title="Collapse the card list, so the Collection moves up next to the Deck">
         <span class="cl-caret" aria-hidden="true">▾</span><span class="cl-title">Card List</span>
         <span class="meta" id="cardlist-count"></span><span class="cl-hint meta" id="cardlist-hint">Collapse</span>
       </button>
@@ -720,11 +752,18 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       </div>
     </div>
 
-    <!-- Collection box: full width of the main card column, scrolls at 500px -->
-    <div class="panel" id="owned-panel">
-      <h3>Collection <span id="owned-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(shared, cards we own)</span></h3>
+    <!-- Collection box: full width of the main card column, scrolls at 500px; its header folds it
+         up (toggleBox('owned')), leaving the title, counts, total value and any load error -->
+    <div class="panel foldable" id="owned-panel">
+      <button type="button" class="cl-head" id="owned-toggle" onclick="toggleBox('owned')" aria-expanded="true" aria-controls="owned-body"
+        title="Collapse the Collection box">
+        <span class="cl-caret" aria-hidden="true">▾</span><span class="cl-title">Collection</span><span class="cl-hint meta" id="owned-hint">Collapse</span>
+      </button>
+      <div class="panel-sub">(shared, cards we own)</div>
+      <div class="table-count" id="owned-count"></div>
       <div id="owned-status" class="warnings"></div>
       <div id="owned-value" class="mv-line"></div>
+      <div id="owned-body" class="fold-body">
       <div id="owned-spent" class="meta" style="margin-bottom:6px;"></div>
       <div class="btn-row">
         <button class="secondary" onclick="reloadCollection()" title="Load the latest Collection, orders and saved decks from GitHub, to see what was saved from another device (asks first if you have unsaved Collection or Receiving changes)">Reload</button>
@@ -753,13 +792,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
           <tbody id="owned-list"></tbody>
         </table>
       </div>
-    </div>
-
-    <!-- Market value graph -->
-    <div class="panel" id="value-panel">
-      <h3>Market value over time</h3>
-      <div id="value-plot"></div>
-      <div id="value-note" class="meta"></div>
+      </div>
     </div>
   </div>
 
@@ -783,7 +816,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 
     <!-- In the mail box -->
     <div class="panel" style="margin-top:12px;" id="mail-panel">
-      <h3>In the mail <span id="mail-count" style="color:var(--gold);">0</span> <span style="font-size:0.75em;color:var(--muted);">(bought, not arrived)</span> <span id="miss-count" class="miss-chip"></span></h3>
+      <h3>In the mail <span id="miss-count" class="miss-chip"></span></h3>
+      <div class="panel-sub">(bought, not arrived)</div>
+      <div class="table-count" id="mail-count"></div>
       <div class="coll-tools">
         <input id="mail-search" class="coll-search" type="search" placeholder="Search in the mail (name, number, set, date)…" aria-label="Search the cards in the mail" oninput="renderIncoming()">
         <select id="mail-view" class="mail-view" aria-label="Show the cards in the mail by order or by card" onchange="renderIncoming()" title="By card: every card still coming, added up across orders (In the mail + Missing)">
@@ -794,6 +829,21 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div id="mail-list"></div>
     </div>
 
+  </div>
+</div>
+
+<!-- Market value box: full width under the three columns; its header folds it up (toggleBox('value')).
+     Deck movers of the last two days (#value-movers), the graph, then our cards' biggest movers (#card-movers). -->
+<div class="panel foldable" id="value-panel">
+  <button type="button" class="cl-head" id="value-toggle" onclick="toggleBox('value')" aria-expanded="true" aria-controls="value-body"
+    title="Collapse the Market value box">
+    <span class="cl-caret" aria-hidden="true">▾</span><span class="cl-title">Market value over time</span><span class="cl-hint meta" id="value-hint">Collapse</span>
+  </button>
+  <div id="value-body" class="fold-body">
+    <div id="value-movers"></div>
+    <div id="value-plot"></div>
+    <div id="value-note" class="meta"></div>
+    <div id="card-movers"></div>
   </div>
 </div>
 
@@ -2067,12 +2117,14 @@ function renderDeck() {
   updateShopButtons();
 }
 
+// the count line under a box's title (Table, Collection, In the mail): "3 different cards · 12 copies"
+const cardsCopies = (n, copies) => n ? `${n === 1 ? '1 card' : n + ' different cards'} · ${copies} cop${copies === 1 ? 'y' : 'ies'}` : '';
 function renderTable() {
   scheduleChanges();   // keep the Changes box current
   // under the title: how many different cards, how many copies, and any alt-art upgrades
   const cards = table.filter(d => !d.pid), ups = table.length - cards.length, copies = cards.reduce((s, d) => s + d.qty, 0);
   const cnt = document.getElementById('table-count');
-  cnt.textContent = [cards.length ? `${cards.length === 1 ? '1 card' : cards.length + ' different cards'} · ${copies} cop${copies === 1 ? 'y' : 'ies'}` : '',
+  cnt.textContent = [cardsCopies(cards.length, copies),
     ups ? `${ups} alt-art upgrade${ups === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
   cnt.style.display = table.length ? '' : 'none';
   document.getElementById('table-list').innerHTML = table.map(d => {
@@ -3674,7 +3726,8 @@ function renderOwned() {
   const m = ownedMap();
   const rows = Object.entries(m).map(([k, qty]) => ({ k, qty, ...splitKey(k) }))
     .sort((a, b) => baseId(a.id).localeCompare(baseId(b.id)) || (a.pid || 0) - (b.pid || 0));
-  document.getElementById('owned-count').textContent = rows.reduce((s, r) => s + r.qty, 0);
+  const ownedCnt = document.getElementById('owned-count');   // different card numbers · copies
+  ownedCnt.textContent = cardsCopies(new Set(rows.filter(r => r.qty > 0).map(r => baseId(r.id))).size, rows.reduce((s, r) => s + r.qty, 0)) || 'No cards yet';
   const arrivedKeys = new Set(purchases.filter(p => p.arrived && !p.removed).map(p => verKey(p.id, p.pid)));
   const q = (document.getElementById('coll-search')?.value || '').trim().toLowerCase();
   // Per-deck columns: every saved deck that uses copies from the collection (from the deck files), plus
@@ -3850,7 +3903,8 @@ function renderIncoming() {
   const match = mailMatcher(document.getElementById('mail-search')?.value), byCardView = document.getElementById('mail-view')?.value === 'cards';
   const keep = ls => (match ? ls.filter(match) : ls);
   const allMail = inTheMail();
-  document.getElementById('mail-count').textContent = allMail.reduce((s, p) => s + p.qty, 0);
+  document.getElementById('mail-count').textContent =   // different card numbers · copies
+    cardsCopies(new Set(allMail.map(p => baseId(p.id))).size, allMail.reduce((s, p) => s + p.qty, 0)) || 'Nothing in the mail';
   // the summary: what's still coming (In the mail + Missing) among the lines that match the search
   const coming = keep(stillComing()), sum = comingSummary(coming);
   const sumHTML = match || byCardView ? `<div class="mail-sum">${sum.n ? esc(comingSummaryText(sum)).replace(/^\d+/, '<b>$&</b>') +
@@ -4099,10 +4153,11 @@ function phoneGo(where) {
   const t = NAV_TARGETS.find(([k]) => k === where);
   const el = t && document.getElementById(t[1]);
   if (where === 'cards' && cardListCollapsed) toggleCardList();
+  if (where === 'owned' && boxCollapsed.owned) toggleBox('owned');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-// The Card List box (search bar + Main Card List) folds up to its header, so the Collection and the
-// value graph move up beside the Deck. Not remembered: every page load starts with it open.
+// The Card List box (search bar + Main Card List) folds up to its header, so the
+// Collection box moves up beside the Deck. Not remembered: every page load starts with it open.
 let cardListCollapsed = false;
 function toggleCardList() {
   cardListCollapsed = !cardListCollapsed;
@@ -4110,8 +4165,23 @@ function toggleCardList() {
   box.classList.toggle('collapsed', cardListCollapsed);
   head.setAttribute('aria-expanded', String(!cardListCollapsed));
   head.title = cardListCollapsed ? 'Show the card list and its search bar again'
-    : 'Collapse the card list, so the Collection and the value graph move up next to the Deck';
+    : 'Collapse the card list, so the Collection moves up next to the Deck';
   document.getElementById('cardlist-hint').textContent = cardListCollapsed ? 'Show' : 'Collapse';
+}
+// The Collection box ('owned') and the Market value box ('value') fold up to their header the same
+// way. Not remembered: every page load starts with them open.
+const boxCollapsed = { owned: false, value: false };
+const BOX_NAMES = { owned: 'Collection', value: 'Market value' };
+function toggleBox(key) {
+  if (!(key in boxCollapsed)) return;
+  const shut = boxCollapsed[key] = !boxCollapsed[key];
+  document.getElementById(key + '-panel').classList.toggle('collapsed', shut);
+  const head = document.getElementById(key + '-toggle');
+  head.setAttribute('aria-expanded', String(!shut));
+  head.title = `${shut ? 'Show' : 'Collapse'} the ${BOX_NAMES[key]} box`;
+  document.getElementById(key + '-hint').textContent = shut ? 'Show' : 'Collapse';
+  // the graph was sized while hidden if the window changed meanwhile: fit it again
+  if (key === 'value' && !shut && window.Plotly && document.getElementById('value-plot').data) Plotly.Plots.resize('value-plot');
 }
 let navQueued = false;
 function phoneNavActive() {
@@ -4206,6 +4276,7 @@ function loadPlotly() {
 }
 async function renderValuePlot() {
   const el = document.getElementById('value-plot'), note = document.getElementById('value-note');
+  renderCardMovers();   // the card pictures under the graph load on their own
   let rows = [];
   try {
     const res = await fetch('data/market_value.csv', { cache: 'no-cache' });
@@ -4234,28 +4305,54 @@ async function renderValuePlot() {
   if (!series.size) { el.style.display = 'none'; note.textContent = 'No market value history yet. The nightly update adds a point every day.'; return; }
   let Plotly;
   try { Plotly = await loadPlotly(); } catch (e) { el.style.display = 'none'; note.textContent = 'The graph library could not be loaded right now.'; return; }
-  // Collection, then the decks shown when the graph opens (PLOT_SHOWN), then the rest; those start
-  // hidden (greyed in the legend: click one to show it, double-click to show only that one).
+  // Top movers (a market scanner): the decks that gained / lost the most, in %, between the last two
+  // days of history. The Collection isn't a deck (buying and selling move it), so it's left out.
+  const days = [...new Set([...series.values()].flatMap(s => s.x))].sort();
+  const dNow = days[days.length - 1], dPrev = days[days.length - 2];
+  const moves = [];
+  if (dPrev) series.forEach((s, n) => {
+    if (n === 'Collection') return;
+    const i = s.x.indexOf(dPrev), j = s.x.indexOf(dNow);
+    if (i < 0 || j < 0 || !(s.y[i] > 0)) return;
+    const pct = (s.y[j] - s.y[i]) / s.y[i] * 100;
+    if (Math.abs(pct) >= 0.005) moves.push({ n, a: s.y[i], b: s.y[j], pct });
+  });
+  const gainers = moves.filter(m => m.pct > 0).sort((x, y) => y.pct - x.pct || x.n.localeCompare(y.n)).slice(0, PLOT_MOVERS);
+  const losers = moves.filter(m => m.pct < 0).sort((x, y) => x.pct - y.pct || x.n.localeCompare(y.n)).slice(0, PLOT_MOVERS);
+  const mover = new Map([...gainers, ...losers].map(m => [m.n, m]));
+  renderDeckMovers(gainers, losers, dPrev, dNow);
+  // Order: Collection and the always-shown decks (PLOT_SHOWN), then the gainers, then the losers (all
+  // shown), then the rest A–Z, which start hidden (greyed in the legend: click one to show it,
+  // double-click to show only that one).
   const leaderOf = n => { const f = sharedFiles.decks[n]; const l = f && f.state.deck.find(d => isLeader(cardById(d.id))); return l ? baseId(l.id) : ''; };
   const namesOf = n => [n, ...((sharedFiles.decks[n] && sharedFiles.decks[n].state.renamedFrom) || [])].map(x => x.toLowerCase());
   const shownAt = n => PLOT_SHOWN.findIndex(s => namesOf(n).includes(s.toLowerCase()) || (VALID_ID.test(s) && leaderOf(n) === s));
-  const rank = n => (shownAt(n) < 0 ? PLOT_SHOWN.length : shownAt(n));
+  const S = PLOT_SHOWN.length;
+  const rank = n => (shownAt(n) >= 0 ? shownAt(n) : gainers.includes(mover.get(n)) ? S + gainers.indexOf(mover.get(n))
+    : losers.includes(mover.get(n)) ? S + PLOT_MOVERS + losers.indexOf(mover.get(n)) : S + 2 * PLOT_MOVERS);
+  const shown = n => rank(n) < S + 2 * PLOT_MOVERS;
   const names = [...series.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // the legend: its own strip under the date axis, in columns, small type, so it never covers the
   // graph; names longer than a column are shortened (keeping a trailing card number) and shown in
-  // full on hover
+  // full on hover. A mover's entry starts with ▲ / ▼ and its change.
   const W = el.clientWidth || 600, plotW = Math.max(200, W - 76);
-  const cols = Math.max(1, Math.min(4, Math.floor(plotW / 150))), rowsN = Math.ceil(names.length / cols);
-  const maxChars = Math.max(8, Math.floor((plotW / cols - 40) / 5.6));
-  const shortName = n => {
+  const cols = Math.max(1, Math.min(6, Math.floor(plotW / 170))), rowsN = Math.ceil(names.length / cols);
+  const maxChars = Math.max(8, Math.floor((plotW / cols - 44) / 6));
+  const shortName = (n, room) => {
     const t = n.replace(/_/g, ' ');
-    if (t.length <= maxChars) return t;
+    if (t.length <= room) return t;
     const id = (t.match(/ [A-Z]{1,5}\d{0,3}-\d{1,4}$/) || [''])[0];
-    return id && id.length + 4 < maxChars ? t.slice(0, maxChars - id.length - 1).trimEnd() + '…' + id : t.slice(0, maxChars - 1).trimEnd() + '…';
+    return id && id.length + 4 < room ? t.slice(0, room - id.length - 1).trimEnd() + '…' + id : t.slice(0, room - 1).trimEnd() + '…';
   };
-  const traces = names.map(n => ({ type: 'scatter', mode: 'lines+markers', name: shortName(n), meta: n.replace(/_/g, ' '),
-    x: series.get(n).x, y: series.get(n).y, visible: rank(n) < PLOT_SHOWN.length ? true : 'legendonly',
-    line: { width: n === 'Collection' ? 3 : 2 }, marker: { size: 5 }, hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' }));
+  const badge = n => { const m = mover.get(n); return m ? `${m.pct > 0 ? '▲' : '▼'} ${pctText(m.pct)}` : ''; };
+  const traces = names.map(n => {
+    const m = mover.get(n), b = badge(n);
+    return { type: 'scatter', mode: 'lines+markers', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
+      meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: shown(n) ? true : 'legendonly',
+      line: { width: n === 'Collection' ? 3 : 2, dash: m && m.pct < 0 ? 'dot' : 'solid' },
+      marker: m ? { size: 8, symbol: m.pct > 0 ? 'triangle-up' : 'triangle-down' } : { size: 5 },
+      hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' };
+  });
   const dates = names.flatMap(n => series.get(n).x).sort();
   const first = dates[0], last = dates[dates.length - 1];
   const start = new Date(last); start.setDate(start.getDate() - 90);
@@ -4265,6 +4362,9 @@ async function renderValuePlot() {
   const layout = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e8eef8', size: 12 },
     margin: { l: 60, r: 16, t: 10, b: 44 + legendH }, hovermode: 'x unified', dragmode: 'pan',   // 44: the date labels (2 lines)
+    // the hover box like the rest of the site: light text on the dark panel (Plotly's default is white
+    // here, because the page background it would use is see-through)
+    hoverlabel: { bgcolor: '#1a2438', bordercolor: '#2a3650', font: { color: '#e8eef8', size: 12 } },
     legend: { orientation: 'h', xref: 'paper', x: 0, xanchor: 'left', yref: 'container', y: 0, yanchor: 'bottom',
       entrywidth: 1 / cols, entrywidthmode: 'fraction', itemwidth: 30, tracegroupgap: 0, font: { size: 10 },
       bgcolor: 'rgba(0,0,0,0)', itemdoubleclick: 'toggleothers', maxheight: legendH + 40 },   // no scrolling legend
@@ -4275,15 +4375,91 @@ async function renderValuePlot() {
   Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: true,
     modeBarButtonsToRemove: ['select2d', 'lasso2d'] });
   note.textContent = `Total market value each night (TCGplayer market prices). Collection = cards in the house; ` +
-    `each saved deck at standard-version prices. Click a name in the legend to show or hide it (greyed = hidden), double-click to show only that one. ` +
+    `each saved deck at standard-version prices. ▲ / ▼ = the day's top gainers / losers (shown). ` +
+    `Click a name in the legend to show or hide it (greyed = hidden), double-click to show only that one. ` +
     `${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
 }
-// The graph's lines shown when it opens: "Collection", deck file names (any capitals), or a Leader's
-// card number (any deck led by it, whatever its name). Every other deck starts hidden and is one
-// click away in the legend.
-const PLOT_SHOWN = ['Collection', 'karoo', 'Green-Purple_Robin', 'green-bonney', 'Soul_King', '2UPERFREAK',
-  'OP12-020'];   // Green Zoro (Ana's), the Zoro playbook's Leader
+// The graph's lines always shown when it opens: "Collection", deck file names (any capitals), or a
+// Leader's card number (any deck led by it, whatever its name). The day's top PLOT_MOVERS gainers and
+// losers are shown too; every other deck starts hidden and is one click away in the legend.
+const PLOT_SHOWN = ['Collection', 'karoo', '2UPERFREAK'];
+const PLOT_MOVERS = 3;
+const pctText = p => `${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(Math.abs(p) < 1 ? 2 : 1)}%`;
+const moneySigned = v => `${v < 0 ? '−' : '+'}$${Math.abs(v).toFixed(2)}`;
+const shortDay = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+// The scanner above the graph: top gainers | top losers among the decks, last two days of history.
+function renderDeckMovers(gainers, losers, dPrev, dNow) {
+  const box = document.getElementById('value-movers');
+  if (!dPrev) { box.innerHTML = ''; return; }
+  const rows = (list, up) => list.map(m => `<div class="scan-row" title="${esc(m.n.replace(/_/g, ' '))}: ${esc(money(m.a))} on ${esc(shortDay(dPrev))} → ${esc(money(m.b))} on ${esc(shortDay(dNow))}">` +
+      `<span class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'}</span><span class="nm">${esc(m.n.replace(/_/g, ' '))}</span>` +
+      `<span class="v">${esc(money(m.a))} → ${esc(money(m.b))}</span><span class="${up ? 'up' : 'down'}">${esc(moneySigned(m.b - m.a))}</span>` +
+      `<b class="${up ? 'up' : 'down'}">${esc(pctText(m.pct))}</b></div>`).join('')
+    || `<div class="scan-none">No deck ${up ? 'gained' : 'lost'} value.</div>`;
+  const when = `<span class="meta">${esc(shortDay(dPrev))} → ${esc(shortDay(dNow))}</span>`;
+  box.innerHTML = `<div class="scan"><div><div class="scan-h up">▲ Top gainers ${when}</div>${rows(gainers, true)}</div>` +
+    `<div><div class="scan-h down">▼ Top losers ${when}</div>${rows(losers, false)}</div></div>`;
+}
+
+// ---------- Card movers (under the graph): our cards' 5 biggest gainers and losers over the last few
+// days, as pictures. From data/card_prices.csv (every version we own, have coming, or a saved deck
+// uses) and data/holdings.json (names). Latest price day vs the last price day at least
+// CARD_MOVER_DAYS before it, versions worth $1+ on either day (so pennies don't top the % lists).
+const CARD_MOVER_DAYS = 3, CARD_MOVER_N = 5, CARD_MOVER_MIN = 1;
+async function renderCardMovers() {
+  const box = document.getElementById('card-movers');
+  let rows = [], hold = {};
+  try {
+    const [p, h] = await Promise.all([fetch('data/card_prices.csv', { cache: 'no-cache' }), fetch('data/holdings.json', { cache: 'no-cache' })]);
+    if (p.ok) rows = parseCSV(await p.text());
+    if (h.ok) hold = await h.json();
+  } catch (e) { /* handled below */ }
+  const [head, ...data] = rows;
+  const col = n => (head || []).indexOf(n);
+  const iD = col('date'), iC = col('card'), iP = col('pid'), iX = col('price'), iO = col('owned');
+  const cards = (hold && typeof hold.cards === 'object' && hold.cards) || {}, vers = (hold && typeof hold.versions === 'object' && hold.versions) || {};
+  const hist = new Map();   // "card|pid" -> { card, pid, at: date -> price, own: date -> copies }
+  if (iD >= 0 && iC >= 0 && iP >= 0 && iX >= 0) data.forEach(r => {
+    const d = r[iD], card = r[iC], pid = r[iP] || '', price = r[iX] === '' ? NaN : Number(r[iX]);
+    if (!ISO_DATE.test(d || '') || !VALID_ID.test(card || '') || !/^\d{0,12}$/.test(pid) || !Number.isFinite(price)) return;
+    const k = card + '|' + pid;
+    if (!hist.has(k)) hist.set(k, { card, pid, at: new Map(), own: new Map() });
+    hist.get(k).at.set(d, price);
+    hist.get(k).own.set(d, Number(r[iO]) || 0);
+  });
+  const days = [...new Set([...hist.values()].flatMap(h => [...h.at.keys()]))].sort();
+  if (days.length < 2) { box.innerHTML = ''; return; }
+  const dNow = days[days.length - 1];
+  const cut = new Date(dNow + 'T12:00:00Z'); cut.setUTCDate(cut.getUTCDate() - CARD_MOVER_DAYS);
+  const dThen = days.filter(d => d <= cut.toISOString().slice(0, 10)).pop() || days[0];
+  const moves = [];
+  hist.forEach(h => {
+    // a deck card's standard-price row (no version) repeats its standard printing's row: keep one
+    if (!h.pid && cards[h.card] && hist.has(h.card + '|' + cards[h.card].std)) return;
+    const a = h.at.get(dThen), b = h.at.get(dNow);
+    if (!(a > 0) || b == null || Math.max(a, b) < CARD_MOVER_MIN || a === b) return;
+    moves.push({ ...h, a, b, pct: (b - a) / a * 100, owned: h.own.get(dNow) || 0 });
+  });
+  const up = moves.filter(m => m.pct > 0).sort((x, y) => y.pct - x.pct).slice(0, CARD_MOVER_N);
+  const down = moves.filter(m => m.pct < 0).sort((x, y) => x.pct - y.pct).slice(0, CARD_MOVER_N);
+  const tile = m => {
+    const v = m.pid && vers[m.pid], name = (v && v.name) || (cards[m.card] && cards[m.card].name) || '';
+    const big = m.pid ? tcgImg(m.pid, true) : proxyImg(m.card), cls = m.pct > 0 ? 'up' : 'down';
+    const img = m.pid
+      ? `<img src="${tcgImg(m.pid)}" alt="${esc(name)}" loading="lazy" onerror="this.onerror=null;this.src='${proxyImg(m.card)}'" onclick="openModal('${big}')">`
+      : `<img src="${proxyImg(m.card)}" alt="${esc(name)}" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(m.card)}'" onclick="openModal(this.src)">`;
+    return `<div class="cm-tile${m.pct < 0 ? ' dn' : ''}">${img}<div class="cm-pct ${cls}">${m.pct > 0 ? '▲' : '▼'} ${esc(pctText(m.pct))}</div>` +
+      `<div class="cm-px">${esc(money(m.a))} → <b>${esc(money(m.b))}</b> <span class="${cls}">(${esc(moneySigned(m.b - m.a))})</span></div>` +
+      `<div class="cm-name">${esc(m.card)} ${esc(name)}</div>` +
+      `<div class="meta">${v && v.set ? esc(v.set) + ' · ' : ''}${m.pid ? (v && v.alt ? 'alt art' : 'standard') : 'standard price'}${m.owned ? ` · ★ we own ${m.owned}` : ''}</div></div>`;
+  };
+  const grid = (list, word) => list.length ? `<div class="cm-grid">${list.map(tile).join('')}</div>` : `<div class="scan-none">No card ${word}.</div>`;
+  box.innerHTML = `<div class="cm-title">Our cards: biggest moves, ${esc(shortDay(dThen))} → ${esc(shortDay(dNow))}</div>` +
+    `<div class="meta cm-sub">Every version we own, have coming, or a saved deck uses, worth $${CARD_MOVER_MIN}+ (TCGplayer market price). Click a picture to enlarge it.</div>` +
+    `<div class="cm-row-h up">▲ Top ${CARD_MOVER_N} gainers</div>${grid(up, 'went up')}` +
+    `<div class="cm-row-h down">▼ Top ${CARD_MOVER_N} losers</div>${grid(down, 'went down')}`;
+}
 
 // ---------- Loading the saved files
 // Normally straight from GitHub through the Worker ("read": every file with its sha, no password).

@@ -130,8 +130,14 @@ Everything else is a static file that the nightly job refreshes.
   - **Archetypes box**: top right, beside the filter boxes; its height matches them and it scrolls.
   - **Card List box**: `#cardlist-box`, a compact panel holding the search bar and the **Main Card
     List** (`#main-card-list`, the card tiles, in a 750px scrolling box). Its header ("▾ Card List ·
-    N cards match the filters", `toggleCardList()`) folds it up so the Collection box and the value
-    graph move up beside the Deck. Not remembered: every page load starts with it open.
+    N cards match the filters", `toggleCardList()`) folds it up so the Collection box moves up
+    beside the Deck. Not remembered: every page load starts with it open.
+  - **Collection box** and **Market value box** fold up the same way (`toggleBox('owned' | 'value')`,
+    `.foldable`, the part that hides is `.fold-body`; not remembered). A folded Collection box still
+    shows its title, counts, total value and any load warning.
+  - **Box headers** (Table, Collection, In the mail): the title on the first row, then the subtitle
+    ("(cards we own)" …), then a count line from `cardsCopies()`: "337 different cards · 701 copies"
+    (different = card numbers, all versions together).
     A card tile's buttons (− × +Deck +Table +Own Alts) sit beside the title; when the box is too
     narrow they drop under it and wrap onto more rows (`.card-header` / `.card-actions` wrap), never
     cut off.
@@ -465,7 +471,7 @@ Everything else is a static file that the nightly job refreshes.
 - **"default" is not a deck.** The page opens as a new blank deck (`currentStateName` =
   `default`); `default.json` only holds the filters and can't be written by the page (the Worker
   refuses it too). This replaced the old "default state", which got saved over by accident on
-  2026-11-29 (that deck is now `Green-Purple_Robin`).
+  2026-11-29 (that deck is now `Green-Yellow_Robin`).
 - **Image modal:** click a thumbnail to enlarge it.
 - **Tooltips:** every button outside the filter boxes has a `title` saying what it does (Close /
   Cancel and phone-only buttons excepted; the picker's Next/Done sets its own in `renderPicker()`).
@@ -635,9 +641,11 @@ bookmarklet**. Every rule below protects that path.
 - **Layout** (the box names are listed in the comment at the top of `index.html`'s body):
   - under the Change Log: the **loaded deck banner** (§14);
   - left column: **Set Aside**, then **Table**;
-  - middle: the **Card List box** (search + Main Card List, 750px scroll; collapsible), the
-    **Collection box** (full width; its table scrolls at 500px), then the **Market value** graph;
-  - right column: **Deck**, then **In the mail**.
+  - middle: the **Card List box** (search + Main Card List, 750px scroll; collapsible), then the
+    **Collection box** (full width; its table scrolls at 500px; collapsible);
+  - right column: **Deck**, then **In the mail**;
+  - under the three columns, full page width: the **Market value box** (collapsible): deck movers,
+    the graph, then card movers (see "The graph" below).
   - **Column widths** (`.sidebar`): left `clamp(280px, 30vw, 420px)`, right `clamp(260px, 28vw,
     390px)`, the middle takes the rest: 420 / 390px from about a 1400px-wide window (50% wider than
     the old 280 / 260), narrower below that so the card list keeps room; one column under 1100px.
@@ -750,16 +758,31 @@ bookmarklet**. Every rule below protects that path.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
-- **Which lines show** (`PLOT_SHOWN`, next to `renderValuePlot()`): the graph opens with
-  Collection, karoo, Green-Purple_Robin, green-bonney, Soul_King, 2UPERFREAK and any deck led by
-  OP12-020 (Green Zoro, Ana's). An entry is a series name (any capitals) or a Leader's card number
-  (any deck it leads, whatever the name). Every other deck starts hidden (`visible: 'legendonly'`):
-  greyed in the legend, click to show it, double-click to show only that one. Not remembered: each
-  page load starts the same way. Many saved decks are typical lists for Leaders we expect to
-  play against (see "Tracked decks" in §14), so most start hidden.
+- **Which lines show** (`PLOT_SHOWN`, next to `renderValuePlot()`): the graph always opens with
+  Collection, karoo and 2UPERFREAK (since 2026-12-07; an entry is a series name, any capitals, or a
+  Leader's card number: any deck it leads), plus the day's **top movers** below. Every other deck
+  starts hidden (`visible: 'legendonly'`): greyed in the legend, click to show it, double-click to
+  show only that one. Not remembered: each page load starts the same way. Many saved decks are
+  typical lists for Leaders we expect to play against (see "Tracked decks" in §14), so most start
+  hidden.
+- **Top movers (decks)**: the `PLOT_MOVERS` (3) decks that gained the most and the 3 that lost the
+  most, in %, between the last two dates of `market_value.csv` (decks with a point on both; the
+  Collection is left out, since buying moves it). They're shown on the graph with a ▲ / ▼ and the
+  change at the start of their legend name and hover, triangle markers, losers dotted; ordered after
+  the always-shown lines. Above the graph, a scanner (`renderDeckMovers()`, `#value-movers`): Top
+  gainers | Top losers, each with the value then → now, $ and % change. Fewer than 3 went up (or down)
+  → fewer rows.
+- **Card movers** (`renderCardMovers()`, `#card-movers`, under the graph): picture tiles of the
+  `CARD_MOVER_N` (5) biggest gainers and losers among our tracked versions (`data/card_prices.csv`,
+  names from `data/holdings.json`), latest price date vs the last price date at least
+  `CARD_MOVER_DAYS` (3) before it, worth $1+ on either day. A deck card's standard-price row (no pid)
+  is skipped when its standard printing's row is there. Each tile: picture (click to enlarge), % and
+  $ change, then → now, name, set, standard / alt art and "★ we own N".
+- **Hover box:** `x unified`, styled like the site (`layout.hoverlabel`: `#1a2438` background, light
+  text). Without it Plotly draws a white box, since the page background it would use is see-through.
 - **The legend:** its own strip under the date axis (`yref: 'container'`, the bottom margin grows
   with it and the plot div grows by the same amount, so the graph area stays the same size), in
-  up to 4 columns of ~150px (`entrywidth` fraction), 10px type, never scrolling (`maxheight`).
+  up to 6 columns of ~170px (`entrywidth` fraction), 10px type, never scrolling (`maxheight`).
   Order: Collection, the shown decks, then the rest A–Z. Underscores show as spaces; a name longer
   than its column is shortened, keeping a trailing card number ("Donquixote Ros… OP12-061"), and
   the hover shows it in full (`meta`).
@@ -1064,8 +1087,8 @@ screens with a mouse keep the desktop layout unchanged.
 - **Phones** (`max-width: 700px`):
   - **Filters** (block, card type, card functions, fine tuning, Archetypes) are folded behind a
     "Filters ▾" button (`toggleFilters()`, `body.filters-open`).
-  - **One column:** search, card list, Collection and the graph first, then Set Aside / Table, then
-    Deck / In the mail.
+  - **One column:** search, card list and Collection first, then Set Aside / Table, then
+    Deck / In the mail, then the Market value box.
   - **No boxes scroll inside the page.** Panels grow with the page. The card list renders in pages
     of 40 (`PHONE_PAGE`, "Show 40 more"); a new search, filter or sort starts again from the first
     page, while adding to the deck keeps your place.
