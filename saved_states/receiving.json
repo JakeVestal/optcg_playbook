@@ -283,9 +283,9 @@
       "pid": 653265,
       "qty": 4,
       "price": 13.16,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-07T23:31:49.068Z"
     },
     {
       "key": "02c40f9707d310aa:629133:1",
@@ -1861,5 +1861,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-07T23:26:02.426Z"
+  "updatedAt": "2026-12-07T23:31:59.559Z"
 }
