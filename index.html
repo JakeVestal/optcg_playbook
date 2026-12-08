@@ -4514,9 +4514,12 @@ function drawValuePlot() {
     return { type: 'scatter', mode: 'lines+markers', yaxis: left ? 'y' : 'y2', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
       meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: rank(n) < S + 2 * M ? true : 'legendonly',
       // spend: a step line (it changes when an order comes in), dashed, in the site's gold
-      line: spend ? { width: 3, dash: 'dash', shape: 'hv', color: '#f4a261' }
-        : { width: left ? 3 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
-      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' } : { size: spend ? 4 : 5 },
+      // the left-scale lines (Collection, spend) a little heavier, their points outlined: gold on the
+      // Collection, light on the (gold) spend line so it stands out
+      line: spend ? { width: 4, dash: 'dash', shape: 'hv', color: '#f4a261' }
+        : { width: left ? 4 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
+      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' }
+        : left ? { size: 8, line: { width: 1.5, color: spend ? '#e8eef8' : '#ffd166' } } : { size: 5 },
       hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' };
   });
   const dates = names.flatMap(n => series.get(n).x).sort();
