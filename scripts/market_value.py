@@ -8,6 +8,11 @@ One row per series per night:  date,series,value,cards
   * one series per saved deck (saved_states/<name>.json, except default, collection and receiving)
     that has cards in its Deck: copies used from the collection (the deck entry's "alloc", by
     version) at that version's price, the rest at the standard version's price.
+  * "TCGPlayer Total Spend": what we've paid TCGplayer so far: every purchase line in
+    saved_states/receiving.json (all imported orders) that isn't cancelled / refunded, price x copies,
+    the same figure as "$ paid" in the Collection box. cards = copies bought. Only buying adds to it;
+    it goes down only when a line is marked removed (cancelled or refunded). Recorded from
+    the first nightly run after 2026-12-08 on (no earlier rows).
 Same pricing as index.html (priceOf / stdPrice / defaultVersion). Re-running on the same day
 replaces that day's rows, so a manual run never creates duplicates. History is kept forever; the
 page shows the last 3 months by default.
@@ -56,6 +61,7 @@ PRICES = Path("data/tcgplayer.json")
 STATES = Path("saved_states")
 OUT = Path("data/market_value.csv")
 FIELDS = ["date", "series", "value", "cards"]
+SPEND = "TCGPlayer Total Spend"   # never a deck name: saved state names have no spaces
 CARD_OUT = Path("data/card_prices.csv")
 CARD_FIELDS = ["date", "card", "pid", "price", "owned"]
 HOLDINGS_OUT = Path("data/holdings.json")
@@ -131,6 +137,25 @@ def version_price(cid, pid, by_pid, std):
     if pid and pid in by_pid:
         return by_pid[pid]
     return std.get(base_id(cid))
+
+
+def total_spend(recv):
+    """What we've paid TCGplayer: (dollars, copies) over every purchase line that isn't removed
+    (cancelled / refunded), unit price x copies; a line without a price adds its copies but no dollars.
+    Same lines and sum as the Collection box's "$ paid" (index.html, renderOwned)."""
+    total, cards = 0.0, 0
+    for p in recv.get("purchases") or []:
+        cid, pid, q = str(p.get("id") or ""), p.get("pid"), qty(p.get("qty"))
+        if p.get("removed") or not CARD_ID.match(cid) or q <= 0 or not isinstance(pid, int) or pid <= 0:
+            continue
+        cards += q
+        try:
+            price = float(p.get("price"))
+        except (TypeError, ValueError):
+            continue
+        if price == price and price >= 0:   # not NaN
+            total += price * q
+    return round(total, 2), cards
 
 
 def card_rows(today, owned, recv, decks, by_pid, std, std_pid, extra=(), arrived=None):
@@ -435,11 +460,14 @@ def main():
     if col_file.exists() or recv_file.exists():
         value, cards = collection_value(owned, by_pid, std)
         rows.append({"date": today, "series": "Collection", "value": f"{value:.2f}", "cards": cards})
+    if recv_file.exists():
+        value, cards = total_spend(recv)
+        rows.append({"date": today, "series": SPEND, "value": f"{value:.2f}", "cards": cards})
     for name, state in decks.items():
         value, cards = deck_value(state.get("deck"), std, by_pid, arrived)
         if cards:
             rows.append({"date": today, "series": name, "value": f"{value:.2f}", "cards": cards})
-    write_csv(OUT, FIELDS, today, rows, lambda r: (r["date"], r["series"] != "Collection", r["series"]))
+    write_csv(OUT, FIELDS, today, rows, lambda r: (r["date"], {"Collection": 0, SPEND: 1}.get(r["series"], 2), r["series"]))
     for r in rows:
         print(f"{r['date']}  {r['series']:<20} ${r['value']:>10}  ({r['cards']} cards)")
 

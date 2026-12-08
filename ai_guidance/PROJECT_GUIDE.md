@@ -46,7 +46,7 @@ Everything else is a static file that the nightly job refreshes.
 | `data/rules/comprehensive_rules.{pdf,txt}` | **Source of truth for the official rules.** |
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
-| `data/market_value.csv` | Nightly total market value of the collection and of each saved deck (feeds the graph). |
+| `data/market_value.csv` | Nightly total market value of the collection and of each saved deck, plus the total paid to TCGplayer (feeds the graph). |
 | `data/card_prices.csv` | Nightly per-version price history: `date,card,pid,price,owned` for every version owned or still coming, plus the standard version of every saved-deck card. |
 | `data/holdings.json` | Nightly snapshot of what we hold now (collection and each saved deck, by version) with card / version names, colors and sets, for the Market page. |
 | `data/market_index.csv` | Nightly index of the whole OPTCG singles market (All, Standard, Alt art, each color, Multicolor). |
@@ -750,6 +750,12 @@ bookmarklet**. Every rule below protects that path.
   - Series: `Collection` (collection.json + arrived purchases from receiving.json), plus one per
     saved deck with cards (not `default`, `collection` or `receiving`), using the same pricing as
     the page (a deck's copies of ours at their versions, the rest standard).
+  - `TCGPlayer Total Spend` (`total_spend()`, from the first nightly run after 2026-12-08; no earlier
+    rows, never backfilled): what we've paid TCGplayer, i.e. every purchase line in receiving.json (all
+    imported orders) that isn't `removed`, unit price × copies, the same figure as "$ paid" in the
+    Collection box; `cards` = copies bought. It only goes up as orders come in; it drops only when a line
+    is marked cancelled / refunded (money back). The name has spaces, so it can never clash with a saved
+    deck's file name. Rows per night are ordered Collection, spend, then the decks A–Z.
   - Re-running on the same day replaces that day's rows. History is kept forever.
   - A new saved deck simply starts a new series. **A renamed deck** keeps its line: its file lists
     its earlier names (`renamedFrom`), and the graph joins their history to it (on the rename night
@@ -758,8 +764,14 @@ bookmarklet**. Every rule below protects that path.
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.
+- **Two $ scales** (since 2026-12-08): `LEFT_AXIS` (Collection and `SPEND_SERIES` = TCGPlayer Total
+  Spend) on the left y-axis, every deck on the right one (`yaxis2`, no grid of its own), so the decks
+  aren't flattened under the Collection's hundreds of dollars. Scale titles on desktop only (no room on
+  a phone; the note under the graph says which is which). The spend line is a dashed gold step line
+  (`shape: 'hv'`: it changes when an order comes in). Neither left-scale series is ever a mover; both are
+  in the data table's Decks view and pass the "deck still exists" filter.
 - **Which lines show** (`PLOT_SHOWN`, next to `renderValuePlot()`): the graph always opens with
-  Collection, karoo and 2UPERFREAK (since 2026-12-07; an entry is a series name, any capitals, or a
+  Collection, TCGPlayer Total Spend, karoo and 2UPERFREAK (since 2026-12-07; spend since 2026-12-08; an entry is a series name, any capitals, or a
   Leader's card number: any deck it leads), plus the day's **top movers** below. Every other deck
   starts hidden (`visible: 'legendonly'`): greyed in the legend, click to show it, double-click to
   show only that one. Not remembered: each page load starts the same way. Many saved decks are

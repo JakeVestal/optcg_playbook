@@ -4325,6 +4325,10 @@ function loadPlotly() {
 const PLOT_MOVERS = 3;                       // deck gainers and losers highlighted on the graph
 const CARD_MOVER_DAYS = 3, CARD_MOVER_N = 5, CARD_MOVER_MIN = 1;   // card movers: window, how many, $1+ on either day
 const VOL_DAYS = 7;                          // volatility window
+// Not decks: the Collection (cards in the house) and what we've paid TCGplayer so far (the nightly
+// "TCGPlayer Total Spend" row). Never movers; on the graph they share the left axis, the decks the right.
+const SPEND_SERIES = 'TCGPlayer Total Spend';
+const LEFT_AXIS = ['Collection', SPEND_SERIES];
 const moverMode = { deck: 'pct', card: 'pct' };   // rank the movers by % or by $ (the % / $ switches)
 let marketData = null, marketLoading = null;
 const isoShift = (iso, days) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
@@ -4394,7 +4398,7 @@ async function buildMarketData() {
     const d = r[iD], raw = r[iS], v = Number(r[iV]);
     if (!ISO_DATE.test(d || '') || !/^[A-Za-z0-9_ -]{1,64}$/.test(raw || '') || !Number.isFinite(v)) return;
     const name = alias[raw] || raw;
-    if (known && name !== 'Collection' && !sharedFiles.decks[name]) return;
+    if (known && !LEFT_AXIS.includes(name) && !sharedFiles.decks[name]) return;
     if (!points.has(name)) points.set(name, new Map());
     const m = points.get(name), own = name === raw;
     if (!m.has(d) || (own && !m.get(d).own)) m.set(d, { v, own });   // the rename night: the current name wins
@@ -4440,8 +4444,8 @@ function rankMovers(rows, absKey, pctKey, mode, n) {
   return { gainers: live.filter(r => r[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n),
     losers: live.filter(r => r[k] < 0).sort((a, b) => a[k] - b[k]).slice(0, n) };
 }
-// The Collection isn't a deck (buying and selling move it), so it's never a mover.
-const deckMovers = () => rankMovers(marketData.decks.filter(r => r.n !== 'Collection'), 'dayAbs', 'dayPct', moverMode.deck, PLOT_MOVERS);
+// The Collection and the total spend aren't decks (buying and selling move them), so they're never movers.
+const deckMovers = () => rankMovers(marketData.decks.filter(r => !LEFT_AXIS.includes(r.n)), 'dayAbs', 'dayPct', moverMode.deck, PLOT_MOVERS);
 const cardMovers = () => rankMovers(marketData.cards.filter(r => r.now != null && r.winAbs != null && Math.max(r.now, r.now - r.winAbs) >= CARD_MOVER_MIN),
   'winAbs', 'winPct', moverMode.card, CARD_MOVER_N);
 // The % / $ switch next to each movers section
@@ -4506,11 +4510,13 @@ function drawValuePlot() {
   };
   const badge = n => { const m = mover.get(n); return m ? `${m.dayAbs > 0 ? '▲' : '▼'} ${moverMode.deck === 'abs' ? moneySigned(m.dayAbs) : pctText(m.dayPct)}` : ''; };
   const traces = names.map(n => {
-    const m = mover.get(n), b = badge(n);
-    return { type: 'scatter', mode: 'lines+markers', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
+    const m = mover.get(n), b = badge(n), left = LEFT_AXIS.includes(n), spend = n === SPEND_SERIES;
+    return { type: 'scatter', mode: 'lines+markers', yaxis: left ? 'y' : 'y2', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
       meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: rank(n) < S + 2 * M ? true : 'legendonly',
-      line: { width: n === 'Collection' ? 3 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
-      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' } : { size: 5 },
+      // spend: a step line (it changes when an order comes in), dashed, in the site's gold
+      line: spend ? { width: 3, dash: 'dash', shape: 'hv', color: '#f4a261' }
+        : { width: left ? 3 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
+      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' } : { size: spend ? 4 : 5 },
       hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' };
   });
   const dates = names.flatMap(n => series.get(n).x).sort();
@@ -4522,7 +4528,7 @@ function drawValuePlot() {
   el.style.height = `${plotH + legendH}px`;   // the graph keeps its size; the legend adds its own room
   const layout = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e8eef8', size: 12 },
-    margin: { l: phone ? 48 : 60, r: phone ? 8 : 16, t: 10, b: 44 + legendH }, hovermode: 'x unified',   // 44: the date labels (2 lines)
+    margin: { l: phone ? 52 : 72, r: phone ? 52 : 72, t: 10, b: 44 + legendH }, hovermode: 'x unified',   // 44: the date labels (2 lines)
     // on a phone the graph doesn't pan or zoom, so a swipe over it scrolls the page; a tap shows the values
     dragmode: phone ? false : 'pan',
     // the hover box like the rest of the site: light text on the dark panel (Plotly's default is white
@@ -4532,13 +4538,20 @@ function drawValuePlot() {
       entrywidth: 1 / cols, entrywidthmode: 'fraction', itemwidth: 30, tracegroupgap: 0, font: { size: 10 },
       bgcolor: 'rgba(0,0,0,0)', itemdoubleclick: 'toggleothers', maxheight: legendH + 40 },   // no scrolling legend
     xaxis: { type: 'date', gridcolor: '#2a3650', range: first < startIso ? [startIso, last] : undefined, fixedrange: phone },
-    yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero', fixedrange: phone },
+    // two $ scales: the Collection and the total spend (hundreds of dollars and up) on the left, the
+    // decks on the right, so the decks' lines aren't flattened at the bottom (scale titles on desktop
+    // only: the phone has no room; the note under the graph says which is which)
+    yaxis: { tickprefix: '$', gridcolor: '#2a3650', rangemode: 'tozero', fixedrange: phone, automargin: true,
+      title: { text: phone ? '' : 'Collection & TCGplayer spend', font: { size: 11, color: '#8b9bb4' }, standoff: 6 } },
+    yaxis2: { tickprefix: '$', overlaying: 'y', side: 'right', showgrid: false, zeroline: false, rangemode: 'tozero', fixedrange: phone,
+      automargin: true, title: { text: phone ? '' : 'Decks', font: { size: 11, color: '#8b9bb4' }, standoff: 6 } },
   };
   el.style.display = '';
   Plotly.react(el, traces, layout, { responsive: true, displaylogo: false, scrollZoom: !phone, displayModeBar: phone ? false : 'hover',
     modeBarButtonsToRemove: ['select2d', 'lasso2d'] });
-  note.textContent = `Total market value each night (TCGplayer market prices). Collection = cards in the house; ` +
-    `each saved deck at standard-version prices. ▲ / ▼ = the day's top deck gainers / losers (shown). ` +
+  note.textContent = `Total market value each night (TCGplayer market prices). Left scale: Collection = cards in the house, ` +
+    `and TCGPlayer Total Spend = what we've paid TCGplayer so far (all orders, less cancelled / refunded lines). ` +
+    `Right scale: each saved deck at standard-version prices. ▲ / ▼ = the day's top deck gainers / losers (shown). ` +
     `${phone ? 'Tap' : 'Click'} a name in the legend to show or hide it (greyed = hidden), double-${phone ? 'tap' : 'click'} to show only that one. ` +
     `${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
@@ -4546,7 +4559,7 @@ function drawValuePlot() {
 // The graph's lines always shown when it opens: "Collection", deck file names (any capitals), or a
 // Leader's card number (any deck led by it, whatever its name). The day's top PLOT_MOVERS gainers and
 // losers are shown too; every other deck starts hidden and is one click away in the legend.
-const PLOT_SHOWN = ['Collection', 'karoo', '2UPERFREAK'];
+const PLOT_SHOWN = ['Collection', SPEND_SERIES, 'karoo', '2UPERFREAK'];
 
 // The scanner above the graph: top gainers | top losers among the decks, last two days of history.
 function renderDeckMovers() {
