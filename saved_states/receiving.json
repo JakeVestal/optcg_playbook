@@ -101,9 +101,9 @@
       "pid": 619200,
       "qty": 2,
       "price": 2.5,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:35:35.824Z"
     },
     {
       "key": "2d8e3874918d28e7:685429:0",
@@ -114,9 +114,9 @@
       "pid": 685429,
       "qty": 1,
       "price": 37.49,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:35:21.232Z"
     },
     {
       "key": "3095c9900ca2f7e9:656463:0",
@@ -127,9 +127,9 @@
       "pid": 656463,
       "qty": 1,
       "price": 21.99,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:34:56.320Z"
     },
     {
       "key": "3a83d0dece6a4908:732969:0",
@@ -179,9 +179,9 @@
       "pid": 629131,
       "qty": 1,
       "price": 30,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:31:39.233Z"
     },
     {
       "key": "5f1bc607517c7ad6:731759:0",
@@ -244,9 +244,9 @@
       "pid": 629110,
       "qty": 1,
       "price": 21.7,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:31:27.228Z"
     },
     {
       "key": "93237cd8ba49c4b5:629110:0",
@@ -452,9 +452,9 @@
       "pid": 672782,
       "qty": 1,
       "price": 5,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:36:01.523Z"
     },
     {
       "key": "2efea1041197414f:558098:0",
@@ -465,9 +465,9 @@
       "pid": 558098,
       "qty": 4,
       "price": 0.25,
-      "arrived": false,
+      "arrived": true,
       "removed": false,
-      "changedAt": ""
+      "changedAt": "2026-12-12T14:31:56.853Z"
     },
     {
       "key": "3897fb918655ca57:732982:0",
@@ -1931,5 +1931,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-12T14:31:14.404Z"
+  "updatedAt": "2026-12-12T14:36:39.208Z"
 }
