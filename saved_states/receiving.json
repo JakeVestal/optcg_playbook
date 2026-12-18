@@ -453,7 +453,7 @@
       "qty": 2,
       "price": 35.58,
       "arrived": false,
-      "removed": false,
+      "removed": true,
       "changedAt": "2026-12-06T00:06:12.424Z"
     },
     {
@@ -2000,5 +2000,5 @@
     "fd7c8eff174738cc",
     "fd9582e6d415fd7a"
   ],
-  "updatedAt": "2026-12-18T11:42:30.100Z"
+  "updatedAt": "2026-12-18T11:52:18.313Z"
 }
