@@ -781,8 +781,9 @@ bookmarklet**. Every rule below protects that path.
 - **Two $ scales** (since 2026-12-08): `LEFT_AXIS` (Collection and `SPEND_SERIES` = TCGPlayer Total
   Spend) on the left y-axis, every deck on the right one (`yaxis2`, no grid of its own), so the decks
   aren't flattened under the Collection's hundreds of dollars. Scale titles on desktop only (no room on
-  a phone; the note under the graph says which is which). Both are heavier (width 4, 8px points outlined: gold on the Collection, light on spend). The spend line is a dashed gold step line
-  (`shape: 'hv'`: it changes when an order comes in). Neither left-scale series is ever a mover; both are
+  a phone; the note under the graph says which is which). Both are heavier (width 4, 8px points outlined: gold on the Collection, light on spend). The spend line is a dashed gold line, straight from point to point
+  like the decks (until 2026-12-18 a step line, `shape: 'hv'`: held flat to the night of a change, then a
+  short drop into the point, partly under the point and in a dash gap, so it looked like it missed it). Neither left-scale series is ever a mover; both are
   in the data table's Decks view and pass the "deck still exists" filter.
 - **Which lines show** (`PLOT_SHOWN`, next to `renderValuePlot()`): the graph always opens with
   Collection, TCGPlayer Total Spend, karoo and 2UPERFREAK (since 2026-12-07; spend since 2026-12-08; an entry is a series name, any capitals, or a

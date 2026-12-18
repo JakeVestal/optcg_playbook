@@ -4559,10 +4559,11 @@ function drawValuePlot() {
       line: { width: at.map(c => c ? 1.5 : 0), color: '#e8eef8' } } : baseMarker;
     return { type: 'scatter', mode: 'lines+markers', yaxis: left ? 'y' : 'y2', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
       meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: rank(n) < S + 2 * M ? true : 'legendonly',
-      // spend: a step line (it changes when an order comes in), dashed, in the site's gold
+      // spend: dashed, in the site's gold, straight from point to point like the decks (a step line
+      // held flat to the night of a change, then dropped into the point: it looked like it missed it)
       // the left-scale lines (Collection, spend) a little heavier, their points outlined: gold on the
       // Collection, light on the (gold) spend line so it stands out
-      line: spend ? { width: 4, dash: 'dash', shape: 'hv', color: '#f4a261' }
+      line: spend ? { width: 4, dash: 'dash', color: '#f4a261' }
         : { width: left ? 4 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
       marker, text: at ? at.map(c => c ? (phone ? `<br>◆ card list changed: ${listChangeText(c, 0)}` : `<br>◆ card list changed (the step is the list, not prices)<br>${listChangeText(c)}`) : '') : undefined,
       hovertemplate: '%{meta}: $%{y:,.2f}' + (at ? '%{text}' : '') + '<extra></extra>' };
