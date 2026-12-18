@@ -28,7 +28,7 @@
   if (v === 'mobile' || (v !== 'desktop' && phone)) document.documentElement.classList.add('m-on');
 })();
 </script>
-<link rel="stylesheet" href="mobile.css?v=4">
+<link rel="stylesheet" href="mobile.css?v=5">
 <style>
 :root {
   --bg: #0b1220;
@@ -129,6 +129,7 @@ a:hover { text-decoration: underline; }
   padding: 3px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .scan-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scan-row .v { color: var(--muted); }
+.lc-tag { font-size: 0.85em; color: var(--muted); }   /* a deck mover whose card list changed that night */
 .up { color: #3fb950; }
 .down { color: #f85149; }
 .scan-none { color: var(--muted); padding: 3px 6px; }
@@ -429,6 +430,12 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
 .list-row button { padding: 1px 6px; font-size: 0.85em; border-radius: 8px; }
 .leader-row { color: var(--gold); font-weight: 600; }
 .side-item.can-use { background: rgba(63,185,80,0.10); border-left: 3px solid #3fb950; padding-left: 6px; }
+/* copies of this card still in the mail for this deck (purple = the site's mail color); a row that is both splits the bar */
+.side-item.in-mail { background: rgba(199,146,234,0.10); border-left: 3px solid #c792ea; padding-left: 6px; }
+.side-item.can-use.in-mail { border-left: 0; padding-left: 9px; background-repeat: no-repeat; background-size: 3px 100%, 100% 100%;
+  background-image: linear-gradient(#3fb950 50%, #c792ea 50%), linear-gradient(90deg, rgba(63,185,80,0.10), rgba(199,146,234,0.10)); }
+.side-item .mail-note { color: #c792ea; }
+.mv-sub .mail-key { display: inline-block; width: 3px; height: 0.9em; background: #c792ea; vertical-align: -1px; margin-right: 5px; }
 .use-mine { padding: 0 7px; font-size: 0.85em; border-radius: 8px; border-color: #3fb950; color: #3fb950; margin-left: 4px; }
 .use-all { margin-left: 0; padding: 6px 12px; font-size: 0.85em; border-radius: 16px; background: rgba(63,185,80,0.10); }
 .unalloc { padding: 0 7px; font-size: 0.85em; border-radius: 8px; margin-left: 4px; color: var(--muted); background: transparent; }
@@ -2129,10 +2136,13 @@ function renderDeck() {
   const claimN = claimMailTotal(), claimBtn = document.getElementById('claim-mail-btn');   // "Claim from mail": only when something can be claimed
   if (claimBtn) { claimBtn.style.display = claimN ? '' : 'none'; claimBtn.textContent = `Claim from mail ×${claimN}`; }
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id)));
+  const status = deckEntryStatus();   // per row: copies in the mail for this deck (claimed, then unclaimed ones it needs)
   document.getElementById('deck-list').innerHTML = sorted.map(d => {
     const c = cardById(d.id);
-    const lead = isLeader(c);
-    return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}" data-hover-id="${esc(d.id)}" onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}${sumClaims(d) ? ` <span class="meta">· ${sumClaims(d)} claimed from the mail</span>` : ''}` +
+    const lead = isLeader(c), st = status.get(d) || {}, mailN = st.inMail || 0;
+    // "in the mail" (purple): this deck has copies of the card on their way, the same count as the Deck box's In the mail line
+    const mailNote = st.mailFree ? ` <span class="meta mail-note">· ${st.mailFree} ${sumClaims(d) ? 'more ' : ''}in the mail</span>` : '';
+    return `<div class="side-item${lead ? ' leader-row' : ''}${useMine(d) ? ' can-use' : ''}${mailN ? ' in-mail' : ''}" data-hover-id="${esc(d.id)}"${mailN ? ` title="${mailN} cop${mailN === 1 ? 'y' : 'ies'} of this card on ${mailN === 1 ? 'its' : 'their'} way (In the mail)"` : ''} onclick="removeFromDeck('${esc(d.id)}')">${lead ? 'Leader: ' : ''}${d.qty}x ${esc(d.id)} ${c ? esc(c.name) : ''}${sumAlloc(d) ? ` <span class="meta">· ${sumAlloc(d)} from collection</span>` : ''}${sumClaims(d) ? ` <span class="meta${mailN ? ' mail-note' : ''}">· ${sumClaims(d)} claimed from the mail</span>` : ''}${mailNote}` +
       (useMine(d) ? ` <button class="use-mine" onclick="event.stopPropagation(); useFromCollection('${esc(d.id)}')" title="You own copies of this card that aren't in a deck: use them instead of card-list copies">use mine ×${useMine(d)}</button>` : '') +
       (sumAlloc(d) ? ` <button class="unalloc" onclick="event.stopPropagation(); unallocate('${esc(d.id)}')" title="Stop using one of our copies in this deck: the card stays here as a card to get, and after Save changes that copy is free for another deck (use mine there)">un-allocate</button>` +
         (isDefaultName(currentStateName) ? '' : `<button class="unalloc" onclick="event.stopPropagation(); reassignCard('${esc(d.id)}')" title="Move one of our copies to another saved deck: pick the deck; Save changes writes both decks. It stays here as a card to get.">reassign…</button>`) : '') + `</div>`;
@@ -2147,7 +2157,7 @@ function renderDeck() {
   document.getElementById('deck-value').innerHTML = deck.length && tcgData
     ? `<div title="Our copies at the versions we have, the rest at standard-version prices">Market value: ${money(dv.total)}${dv.unpriced ? ` (+${dv.unpriced} without a price)` : ''}</div>` +
       `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)} <span class="meta">at the versions we have</span></div>` +
-      `<div class="mv-sub" title="This deck's cards on their way: the ones it claimed, plus copies no deck has claimed yet (Claim from mail reserves those)">In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}${bd.nClaimed ? ` <span class="meta">(${bd.nClaimed} claimed)</span>` : ''}</div>` +
+      `<div class="mv-sub" title="This deck's cards on their way: the ones it claimed, plus copies no deck has claimed yet (Claim from mail reserves those). Their rows in the deck list are marked in purple">${bd.nMail ? '<i class="mail-key"></i>' : ''}In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}${bd.nClaimed ? ` <span class="meta">(${bd.nClaimed} claimed)</span>` : ''}</div>` +
       (bd.nMiss ? `<div class="mv-sub mv-miss" title="Logged as missing from an order: not counted as still to buy until marked Refunded">Missing (following up): ${money(bd.miss)} · ${cnt(bd.nMiss)}</div>` : '') +
       `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
   updateShopButtons();
@@ -2576,7 +2586,7 @@ function entryValue(d) {
 // claimed, capped at what the deck still needs), and the rest (still to buy), those at standard-version prices. The parts add up to the
 // deck's value (deckValue()).
 // Per deck entry: how its copies are covered -> Map(entry -> { owned, inMail, missing, toBuy,
-// claimed }), in the deck's order. Owned = copies allocated from the collection; then copies on their
+// claimed, mailFree }), in the deck's order (mailFree: the in-the-mail copies no deck has claimed). Owned = copies allocated from the collection; then copies on their
 // way: the ones this deck claimed, then copies no deck has claimed, capped at what the entry still
 // needs (each copy counted for one entry only); the rest is still to buy.
 function deckEntryStatus() {
@@ -2588,8 +2598,9 @@ function deckEntryStatus() {
     let left = d.qty - owned, inMail = 0, missing = 0, claimed = 0;
     const take = (p, n) => { n = Math.min(n, left); if (n <= 0) return 0; left -= n; if (p.missingAt) missing += n; else inMail += n; return n; };
     Object.entries(d.mail || {}).forEach(([k, n]) => { const p = byKey.get(k); if (p) claimed += take(p, n); });
+    const claimedMail = inMail;   // in the mail that this deck claimed; the rest of inMail is unclaimed copies it needs
     comingLinesFor(baseId(d.id)).forEach(p => { free[p.key] -= take(p, free[p.key] || 0); });
-    out.set(d, { owned, inMail, missing, toBuy: left, claimed });
+    out.set(d, { owned, inMail, missing, toBuy: left, claimed, mailFree: inMail - claimedMail });
   });
   return out;
 }
@@ -4376,10 +4387,11 @@ function loadMarketData() {
   return marketLoading;
 }
 async function buildMarketData() {
-  const [vRows, pRows, hold] = await Promise.all([
+  const [vRows, pRows, hold, dChg] = await Promise.all([
     fetchOr('data/market_value.csv', async r => parseCSV(await r.text()), []),
     fetchOr('data/card_prices.csv', async r => parseCSV(await r.text()), []),
-    fetchOr('data/holdings.json', r => r.json(), {})]);
+    fetchOr('data/holdings.json', r => r.json(), {}),
+    fetchOr('data/deck_changes.json', r => r.json(), {})]);
   // decks: a renamed deck's earlier names (renamedFrom in its file) join its line; decks that no longer
   // exist are left out (only when the saved decks are known: not on the site's-copy fallback)
   const [vh, ...vData] = vRows;
@@ -4402,7 +4414,19 @@ async function buildMarketData() {
   points.forEach((m, name) => { const ds = [...m.keys()].sort(); series.set(name, { x: ds, y: ds.map(d => m.get(d).v) }); });
   const vDays = [...new Set([...series.values()].flatMap(s => s.x))].sort();
   const deckDays = { now: vDays[vDays.length - 1] || '', prev: vDays[vDays.length - 2] || '' };
-  const decks = [...series].map(([n, s]) => ({ n, label: n.replace(/_/g, ' '), ...histStats(s.x, s.y, deckDays.now, deckDays.prev, null) }));
+  // deck list changes (data/deck_changes.json, nightly): name -> date -> {card: +copies / -copies}, under
+  // the deck's current name like its line; only dates the line has a point on
+  const listChanges = new Map();
+  ((dChg && Array.isArray(dChg.changes)) ? dChg.changes : []).forEach(c => {
+    const name = alias[c && c.deck] || (c && c.deck), s = series.get(name);
+    if (!s || !s.x.includes(c.date) || !c.diff || typeof c.diff !== 'object') return;
+    if (!listChanges.has(name)) listChanges.set(name, new Map());
+    const m = listChanges.get(name), diff = m.get(c.date) || {};
+    Object.entries(c.diff).forEach(([card, n]) => { if (VALID_ID.test(card) && Number.isInteger(n) && n) diff[card] = (diff[card] || 0) + n; });
+    if (Object.keys(diff).length) m.set(c.date, diff);
+  });
+  const decks = [...series].map(([n, s]) => ({ n, label: n.replace(/_/g, ' '), ...histStats(s.x, s.y, deckDays.now, deckDays.prev, null),
+    listChange: (listChanges.get(n) && listChanges.get(n).get(deckDays.now)) || null }));   // its list changed on the last night
   // cards: one row per version ("card|pid"; no pid = the standard price)
   const [ph, ...pData] = pRows;
   const pc = n => (ph || []).indexOf(n);
@@ -4430,7 +4454,25 @@ async function buildMarketData() {
       set: (v && v.set) || '', alt: !!(v && v.alt), owned: h.own.get(cNow) || 0,
       ...histStats(xs, xs.map(d => h.at.get(d)), cNow, cardDays.prev, cardDays.win) });
   });
-  return { series, decks, deckDays, cards, cardDays };
+  return { series, decks, deckDays, cards, cardDays, listChanges };
+}
+// A deck list change for the graph's hover and the movers: "in: 4× OP15-069 Name, … · out: …"
+// (at most `max` cards a side, then "+N more"; max 0: only the counts, "in 6 · out 6"). html: lines
+// for the graph's hover box, else one line of plain text.
+function listChangeText(diff, max = 4, html = true) {
+  const nm = num => { const c = cardById(mainIdByBase[num]) || cardById(num); return c ? `${num} ${c.name}` : num; };
+  const side = (list, word) => {
+    if (!list.length) return '';
+    const n = list.reduce((s, [, k]) => s + Math.abs(k), 0);
+    if (!max) return `${word} ${n}`;
+    // Plotly's hover text decodes only &amp; &lt; &gt; (not &quot;)
+    const pe = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const shown = list.slice(0, max).map(([num, k]) => `${Math.abs(k)}× ${html ? pe(nm(num)) : nm(num)}`).join(', ');
+    return `${word} (${n}): ${shown}${list.length > max ? `, +${list.length - max} more` : ''}`;
+  };
+  const e = Object.entries(diff || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]));
+  const parts = [side(e.filter(x => x[1] > 0), 'in'), side(e.filter(x => x[1] < 0), 'out')].filter(Boolean);
+  return parts.join(html && max ? '<br>' : ' · ') + (max ? '' : ' cards');
 }
 // Gainers / losers from stats rows, by % or by $ (mode). Only changes that round to something count.
 function rankMovers(rows, absKey, pctKey, mode, n) {
@@ -4504,8 +4546,16 @@ function drawValuePlot() {
     return id && id.length + 4 < room ? t.slice(0, room - id.length - 1).trimEnd() + '…' + id : t.slice(0, room - 1).trimEnd() + '…';
   };
   const badge = n => { const m = mover.get(n); return m ? `${m.dayAbs > 0 ? '▲' : '▼'} ${moverMode.deck === 'abs' ? moneySigned(m.dayAbs) : pctText(m.dayPct)}` : ''; };
+  // a night the deck's card list changed: a light-outlined diamond on its line, and the cards in / out in
+  // the hover, so a step from the list isn't read as prices moving
+  const LC_SYMBOL = 'diamond', LC_SIZE = 11, lcAll = marketData.listChanges || new Map();
   const traces = names.map(n => {
     const m = mover.get(n), b = badge(n), left = LEFT_AXIS.includes(n), spend = n === SPEND_SERIES;
+    const lc = lcAll.get(n), xs = series.get(n).x, at = lc ? xs.map(d => lc.get(d) || null) : null;
+    const baseMarker = m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' }
+      : left ? { size: 8, line: { width: 1.5, color: spend ? '#e8eef8' : '#ffd166' } } : { size: 5 };
+    const marker = at ? { ...baseMarker, size: at.map(c => c ? LC_SIZE : baseMarker.size), symbol: at.map(c => c ? LC_SYMBOL : (baseMarker.symbol || 'circle')),
+      line: { width: at.map(c => c ? 1.5 : 0), color: '#e8eef8' } } : baseMarker;
     return { type: 'scatter', mode: 'lines+markers', yaxis: left ? 'y' : 'y2', name: b ? `${b} ${shortName(n, Math.max(6, maxChars - b.length - 3))}` : shortName(n, maxChars),
       meta: n.replace(/_/g, ' ') + (b ? ` (${b})` : ''), x: series.get(n).x, y: series.get(n).y, visible: rank(n) < S + 2 * M ? true : 'legendonly',
       // spend: a step line (it changes when an order comes in), dashed, in the site's gold
@@ -4513,9 +4563,8 @@ function drawValuePlot() {
       // Collection, light on the (gold) spend line so it stands out
       line: spend ? { width: 4, dash: 'dash', shape: 'hv', color: '#f4a261' }
         : { width: left ? 4 : 2, dash: m && m.dayAbs < 0 ? 'dot' : 'solid' },
-      marker: m ? { size: 8, symbol: m.dayAbs > 0 ? 'triangle-up' : 'triangle-down' }
-        : left ? { size: 8, line: { width: 1.5, color: spend ? '#e8eef8' : '#ffd166' } } : { size: 5 },
-      hovertemplate: '%{meta}: $%{y:,.2f}<extra></extra>' };
+      marker, text: at ? at.map(c => c ? (phone ? `<br>◆ card list changed: ${listChangeText(c, 0)}` : `<br>◆ card list changed (the step is the list, not prices)<br>${listChangeText(c)}`) : '') : undefined,
+      hovertemplate: '%{meta}: $%{y:,.2f}' + (at ? '%{text}' : '') + '<extra></extra>' };
   });
   const dates = names.flatMap(n => series.get(n).x).sort();
   const first = dates[0], last = dates[dates.length - 1];
@@ -4550,6 +4599,7 @@ function drawValuePlot() {
   note.textContent = `Total market value each night (TCGplayer market prices). Left scale: Collection = cards in the house, ` +
     `and TCGPlayer Total Spend = what we've paid TCGplayer so far (all orders, less cancelled / refunded lines). ` +
     `Right scale: each saved deck at standard-version prices. ▲ / ▼ = the day's top deck gainers / losers (shown). ` +
+    (lcAll.size ? `◆ (outlined) = that night the deck's card list changed, so its step comes from the cards in / out, not from prices (${phone ? 'tap' : 'hover'} it to see what changed). ` : '') +
     `${phone ? 'Tap' : 'Click'} a name in the legend to show or hide it (greyed = hidden), double-${phone ? 'tap' : 'click'} to show only that one. ` +
     `${new Set(dates).size} day${new Set(dates).size > 1 ? 's' : ''} of history` +
     (first < startIso ? '; showing the last 3 months (drag to see older).' : '.');
@@ -4566,8 +4616,9 @@ function renderDeckMovers() {
   const abs = moverMode.deck === 'abs', { gainers, losers } = deckMovers();
   const rows = (list, up) => list.map(m => {
     const c = up ? 'up' : 'down', a = m.now - m.dayAbs;
-    return `<div class="scan-row" title="${esc(m.label)}: ${esc(money(a))} on ${esc(shortDay(prev))} → ${esc(money(m.now))} on ${esc(shortDay(now))}">` +
-      `<span class="${c}">${up ? '▲' : '▼'}</span><span class="nm">${esc(m.label)}</span>` +
+    const lc = m.listChange ? `. Its card list changed: ${listChangeText(m.listChange, 6, false)}` : '';
+    return `<div class="scan-row" title="${esc(m.label)}: ${esc(money(a))} on ${esc(shortDay(prev))} → ${esc(money(m.now))} on ${esc(shortDay(now))}${esc(lc)}">` +
+      `<span class="${c}">${up ? '▲' : '▼'}</span><span class="nm">${esc(m.label)}${m.listChange ? ' <span class="lc-tag">◆ list changed</span>' : ''}</span>` +
       `<span class="v">${esc(money(a))} → ${esc(money(m.now))}</span>` +
       `${abs ? '<b' : '<span'} class="${c}">${esc(moneySigned(m.dayAbs))}${abs ? '</b>' : '</span>'}` +
       `${abs ? '<span' : '<b'} class="${c}">${esc(pctText(m.dayPct))}${abs ? '</span>' : '</b>'}</div>`;
@@ -5503,7 +5554,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=10"></script>
+<script src="mobile.js?v=11"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

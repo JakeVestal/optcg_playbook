@@ -43,6 +43,7 @@ Everything else is a static file that the nightly job refreshes.
 | `data/rules/rule-changes-log.txt` | Append-only log of rule text changes (timestamp, old/new hash, URL). |
 | `data/block_exceptions.json` | Official rotation exceptions, refreshed nightly from Bandai's "Overview of Cards Subject to Block Number Updates" page. |
 | `data/market_value.csv` | Nightly total market value of the collection and of each saved deck, plus the total paid to TCGplayer (feeds the graph). |
+| `data/deck_changes.json` | Nightly: each saved deck's card list as of the last run (`lists`) and a log of list changes by date (`changes`), marked on the value graph (§11). |
 | `data/card_prices.csv` | Nightly per-version price history: `date,card,pid,price,owned` for every version owned or still coming, plus the standard version of every saved-deck card. |
 | `data/holdings.json` | Nightly snapshot of what we hold now (collection and each saved deck, by version) with card / version names, colors and sets, for the Market page. |
 | `data/market_index.csv` | Nightly index of the whole OPTCG singles market (All, Standard, Alt art, each color, Multicolor). |
@@ -657,6 +658,13 @@ bookmarklet**. Every rule below protects that path.
   - **Missing (following up):** only when some are logged as missing from an order.
   - **Still to buy ≈** value − owned − in the mail − missing: roughly what the shopping list would
     cost.
+- **In-the-mail highlight** (since 2026-12-18): a Deck row with copies on their way for this deck
+  (`deckEntryStatus()`'s `inMail`, the same count as the In the mail line: its claimed copies, then
+  unclaimed ones it needs) gets a purple tint and left bar (`.in-mail`, the site's mail color `#c792ea`),
+  a tooltip with the count, and "· N in the mail" for unclaimed copies (`mailFree`; claimed ones already
+  read "N claimed from the mail"). A row that also has "use mine" gets a split green / purple bar. The
+  In the mail line carries a purple key. Missing copies aren't highlighted. On the phone's Deck screen:
+  a purple bar and "N in the mail" on the row (`.m-inmail`, `.m-mail`).
 - **Collection table** (hand-built, no library): the columns are image, Qty, MktVal (one card),
   Card Name (the version), Card Number, Color, MktVal_tot (MktVal × Qty), and an unlabeled column
   of + / − / ↩ buttons.
@@ -748,6 +756,25 @@ bookmarklet**. Every rule below protects that path.
     its earlier names (`renamedFrom`), and the graph joins their history to it (on the rename night
     the current name's point wins). **A deleted deck** leaves the legend (only when the saved decks
     are known, not on the site's-copy fallback); its rows stay in the CSV.
+- **Deck list changes** (since 2026-12-18, `deck_changes_update()` in `market_value.py`, step 1b, after
+  `market_value.csv`): each night every saved deck's card list (card numbers, alt-art ids as their card,
+  the Leader included; `deck_list()`) is compared with `data/deck_changes.json`'s `lists` (the last
+  run's), and a deck whose list differs gets `{date, deck, diff: {card: ±copies}}` in `changes`, dated
+  like `market_value.csv` (the run date), so the mark sits on the first point with the new list. Only
+  the list counts: using our copies, other versions or claiming from the mail is not a change. A
+  same-day re-run nets into that day's entry; a new deck gets none (its line just starts); a renamed
+  deck is compared with its `renamedFrom` list; a deck file that can't be read keeps its last list. A
+  failure here is reported but doesn't stop the price-history step. The 11 changes from 2026-11-30 to
+  2026-12-08 were seeded once from git history (each nightly commit's saved states; marks only, no
+  value rows touched).
+  - **On the graph:** that point of the deck's own line is a larger diamond outlined in light
+    (`#e8eef8`; per-point `marker` arrays, so it shows / hides and colors with the line), and the hover
+    adds "◆ card list changed (the step is the list, not prices)" with the cards in / out (4 a side,
+    then "+N more"; on a phone only the counts: "in 6 · out 6 cards"; `listChangeText()`). The note
+    under the graph explains the ◆ while any deck has one. A deck mover whose list changed on the last
+    night reads "◆ list changed" in the movers scanner, with the cards in its tooltip
+    (`marketData.decks[].listChange`). Read in `buildMarketData()` (`marketData.listChanges`, under the
+    deck's current name like its line).
 - **The graph:** Plotly's **basic** bundle, pinned (`plotly.js-basic-dist-min@2.35.2`) with an SRI
   hash. It's loaded on demand from cdn.jsdelivr.net, which is allowed in the CSP `script-src`.
   The view starts at the last 3 months; drag or zoom for older data.

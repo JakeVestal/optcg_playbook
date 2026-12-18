@@ -499,10 +499,11 @@ function mDeckRows() {
   if (!deck.length) return '<p class="m-note">The deck is empty.</p>';
   const sorted = [...deck].sort((a, b) => isLeader(cardById(b.id)) - isLeader(cardById(a.id))
     || mCost(cardById(a.id)) - mCost(cardById(b.id)) || a.id.localeCompare(b.id));
+  const status = deckEntryStatus();   // copies in the mail for this deck (as on the desktop Deck box)
   return sorted.map(d => {
-    const c = cardById(d.id), lead = isLeader(c), ours = sumAlloc(d);
-    return mRow('d:' + d.id, { qty: `${d.qty}×`, title: (lead ? 'Leader: ' : '') + (c ? c.name : d.id), cls: lead ? 'leader' : '',
-      sub: `${esc(d.id)}${c && !lead ? ` · ${esc(c.cost || '—')} cost` : ''} · ${esc(mCat(c))}${ours ? ` · <span class="m-mine">${ours} ours</span>` : ''}`,
+    const c = cardById(d.id), lead = isLeader(c), ours = sumAlloc(d), mail = (status.get(d) || {}).inMail || 0;
+    return mRow('d:' + d.id, { qty: `${d.qty}×`, title: (lead ? 'Leader: ' : '') + (c ? c.name : d.id), cls: [lead ? 'leader' : '', mail ? 'm-inmail' : ''].filter(Boolean).join(' '),
+      sub: `${esc(d.id)}${c && !lead ? ` · ${esc(c.cost || '—')} cost` : ''} · ${esc(mCat(c))}${ours ? ` · <span class="m-mine">${ours} ours</span>` : ''}${mail ? ` · <span class="m-mail">${mail} in the mail</span>` : ''}`,
       right: tcgData ? money(stdPrice(baseId(d.id))) : '' }, () => mDeckCardDetail(d));
   }).join('');
 }

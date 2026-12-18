@@ -50,6 +50,15 @@ The whole market -> data/market_index.csv:  date,group,index,value,products,up,d
   chain from the day before again). data/market_movers.json: the day's biggest risers and fallers
   among versions worth $1+ on both days.
 
+Deck list changes -> data/deck_changes.json:  {"lists": {deck: {card: copies}}, "changes": [...]}
+  "lists" is each saved deck's card list as of the last run (card numbers, alt arts counted as their
+  card, the Leader included). Each night the decks are compared with it; a deck whose list differs
+  gets a change {"date", "deck", "diff": {card: +copies / -copies}} dated like market_value.csv, so the
+  value graph can mark that the step in its line came from the list, not from prices. A same-day re-run
+  adds to that day's change. Only card lists count: using our own copies (versions) or claiming from
+  the mail is not a list change. A new deck has nothing to compare with (its line just starts); a
+  renamed deck is compared with its old name's list ("renamedFrom").
+
 python3 scripts/market_value.py --backfill first replays every past tcgplayer.json in git history
 (with the saved states of that commit) into card_prices.csv and the market files, then runs as usual.
 """
@@ -397,6 +406,60 @@ def price_day(doc, col, recv, deck_states, cinfo, extra=()):
     return asof, tables, owned, crows
 
 
+DECK_CHANGES = Path("data/deck_changes.json")
+
+
+def deck_list(deck):
+    """{card number: copies} of a deck's Deck (the Leader included; alt-art ids count as their card)."""
+    out = {}
+    for d in deck or []:
+        cid, q = str((d or {}).get("id") or ""), qty((d or {}).get("qty"))
+        if CARD_ID.match(cid) and q > 0:
+            out[base_id(cid)] = out.get(base_id(cid), 0) + q
+    return out
+
+
+def list_diff(before, now):
+    """{card: copies now - copies before}, only the cards that changed."""
+    return {c: now.get(c, 0) - before.get(c, 0) for c in sorted(set(before) | set(now)) if now.get(c, 0) != before.get(c, 0)}
+
+
+def deck_changes_update(doc, today, decks, unread=()):
+    """Compare every saved deck's card list with the last run's (doc["lists"]) and log the ones that
+    changed under today's date. decks: {name: state}; unread: decks whose file couldn't be read
+    tonight (their last list is kept). Returns the new doc and the changes logged."""
+    lists = doc.get("lists") if isinstance(doc.get("lists"), dict) else {}
+    changes = [c for c in doc.get("changes", []) if isinstance(c, dict)]
+    now, logged = {n: lists[n] for n in unread if n in lists}, []
+    for name, state in decks.items():
+        cur = deck_list(state.get("deck"))
+        if not cur:
+            continue
+        now[name] = cur
+        before = lists.get(name)
+        if before is None:   # renamed: compare with the list under its earlier name
+            olds = state.get("renamedFrom") if isinstance(state.get("renamedFrom"), list) else []
+            before = next((lists[o] for o in reversed(olds) if isinstance(o, str) and o in lists), None)
+        if before is None:
+            continue   # a new deck: its line just starts
+        diff = list_diff(before, cur)
+        if not diff:
+            continue
+        same = next((c for c in changes if c.get("date") == today and c.get("deck") == name), None)
+        if same:   # a second change on the same day: one mark, the day's net change
+            merged = dict(same.get("diff") or {})
+            for c, n in diff.items():
+                merged[c] = merged.get(c, 0) + n
+            same["diff"] = {c: n for c, n in sorted(merged.items()) if n}
+            if not same["diff"]:
+                changes.remove(same)
+        else:
+            changes.append({"date": today, "deck": name, "diff": diff})
+        logged.append((name, diff))
+    changes.sort(key=lambda c: (c.get("date", ""), c.get("deck", "")))
+    return {"lists": now, "changes": changes}, logged
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
@@ -443,7 +506,7 @@ def main():
     except (OSError, ValueError) as e:
         report("market_value", False, f"could not read the collection or receiving file: {e}")
         return 1
-    decks = {}
+    decks, unread = {}, []
     for f in sorted(STATES.glob("*.json")):
         if not is_deck_state(f.stem):
             continue
@@ -451,6 +514,7 @@ def main():
             decks[f.stem] = json.loads(f.read_text(encoding="utf-8"))
         except Exception as e:
             print(f"::warning title=Market value::skipped saved state {f.stem}: {e}")
+            unread.append(f.stem)
     owned, arrived = owned_versions(col, recv), arrived_lines(recv)
 
     # 1. data/market_value.csv (the value graph), dated by the run, written first so a problem in
@@ -471,6 +535,20 @@ def main():
     for r in rows:
         print(f"{r['date']}  {r['series']:<20} ${r['value']:>10}  ({r['cards']} cards)")
 
+    # 1b. deck list changes (marked on the value graph); a problem here never costs the graph its point
+    try:
+        if DECK_CHANGES.exists():
+            dc_doc = json.loads(DECK_CHANGES.read_text(encoding="utf-8"))   # unreadable: fail, don't start over
+        else:
+            dc_doc = {}
+        dc_doc, logged = deck_changes_update(dc_doc, today, decks, unread)
+        write_json(DECK_CHANGES, dc_doc)
+        for name, diff in logged:
+            print(f"{today}  {name}: card list changed " + ", ".join(f"{n:+d} {c}" for c, n in diff.items()))
+        dc_error = None
+    except Exception as e:
+        dc_error = f"value graph updated, but the deck list changes failed: {e!r}"
+
     # 2. price history, holdings and the market (the Market page)
     try:
         if "--backfill" in sys.argv[1:]:
@@ -483,6 +561,9 @@ def main():
         report("market_value", False, f"value graph updated, but the price history / market files failed: {e!r}")
         return 1
     print(f"prices of {asof}: {len(crows)} cards/versions -> {CARD_OUT}, {HOLDINGS_OUT}, market index")
+    if dc_error:
+        report("market_value", False, dc_error)
+        return 1
     report("market_value", True)
     return 0
 

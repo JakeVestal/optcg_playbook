@@ -64,6 +64,8 @@ select.m-input { padding: 9px 10px; }
 .m-right { flex-shrink: 0; font-size: 0.85em; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
 .m-item.leader .m-name { color: var(--gold); }
 .m-mine { color: #3fb950; }
+.m-mail { color: #c792ea; }
+.m-item.m-inmail { box-shadow: inset 3px 0 0 #c792ea; }   /* deck card with copies in the mail */
 .m-detail { padding: 2px 4px 14px; }
 .m-ver { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .m-ver-txt { flex: 1; min-width: 0; font-size: 0.9em; display: flex; flex-direction: column; gap: 3px; }
