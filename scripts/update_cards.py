@@ -193,13 +193,13 @@ p.rule {{ margin-left:18px; }}
 <body>
 <h1>One Piece TCG Comprehensive Rules</h1>
 <p class="note">Official rules text, displayed as stored from the Bandai Comprehensive Rules PDF. Formatting is for readability only; wording is unchanged.</p>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a> <a href="rotation.html">Rotation</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="rotation.html">Rotation</a></p>
 {body}
 <div class="changelog">
 <strong>Rule changes log</strong><br>
 {log_escaped}
 </div>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="playbooks/bonney.html">Bonney</a> <a href="playbooks/zoro.html">Zoro</a> <a href="playbooks/brook.html">Brook</a> <a href="playbooks/franky.html">Franky</a> <a href="playbooks/karoo.html">Karoo</a> <a href="rotation.html">Rotation</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="rotation.html">Rotation</a></p>
 <script src="status-banner.js"></script>
 </body>
 </html>

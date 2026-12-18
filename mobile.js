@@ -9,7 +9,7 @@
 // Rows are compact; tapping one opens it (pictures, prices, actions). Pop-ups (version picker,
 // shopping list, alt arts, Load Deck...) are the desktop ones, which fill the screen on phones.
 // Made to work as a home-screen web app (Safari: Share > Add to Home Screen > Open as Web App), which
-// has no address bar, Back or reload button: ‹ goes back, other pages (playbooks, rules) open on top
+// has no address bar, Back or reload button: ‹ goes back, other pages (Market, Rules, Rotation) open on top
 // in their own window so the app keeps its place and unsaved changes, and coming back to the app
 // checks GitHub for anything saved elsewhere ("Coming back to the app" below).
 // Styles: mobile.css. Every card id / purchase key put inside onclick="..." is validated by the main
@@ -220,8 +220,6 @@ function mHomeHTML() {
   const task = (key, title, sub, stat) => `<button class="m-task" onclick="mGo('${key}')">` +
     `<span class="m-task-text"><span class="m-task-title">${title}</span><span class="m-task-sub">${sub}</span>` +
     `<span class="m-task-stat">${stat}</span></span><span class="m-chev" aria-hidden="true">›</span></button>`;
-  const playbooks = [...document.querySelectorAll('.subtitle a[href^="playbooks/"]')]
-    .map(a => `<a href="${esc(a.getAttribute('href'))}" target="_blank" rel="noopener">${esc(a.textContent)}</a>`).join(' · ');
   return mStatusHTML() + `<div class="m-tasks">` +
     task('collection', 'Collection', 'Check what we own, add a card', `${mPlural(copies, 'card')}${cv ? ' · ' + money(cv.total) : ''}`) +
     task('receiving', 'Receiving', 'Mark cards that arrived', (mailN ? `${mailN} in the mail` : 'Nothing in the mail') +
@@ -229,7 +227,7 @@ function mHomeHTML() {
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
       : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) +
     task('market', 'Market value', 'Gainers, losers and the value graph', mMarketStat()) + `</div>` +
-    `<div class="m-links">` + (playbooks ? `<div>Playbooks: ${playbooks}</div>` : '') +
+    `<div class="m-links">` +
     `<div><a href="market.html" target="_blank" rel="noopener">Market</a> · <a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
     `<div class="m-foot"><a href="#" onclick="mLoadLatest(); return false;" title="Load the latest from GitHub">Refresh</a> · ` +
     `<a href="#" onclick="switchSite('desktop'); return false;">Desktop site</a></div>`;

@@ -9,12 +9,9 @@ A static website (GitHub Pages: https://jakevestal.github.io/optcg_playbook/) fo
 
 1. **Utility Cards tool (`index.html`)**: a searchable, filterable card database for finding and
    identifying cards while building **competitive 50-card tournament decks** (plus 1 Leader).
-2. **Playbooks (`playbooks/{bonney,zoro,franky,brook,karoo}.html`)**: matchup guides. Each page is written **from
-   the point of view of the Leader named in its title**. Each `<h2>` section names an **opponent**
-   Leader/deck and gives advice *for the page's Leader* when facing that opponent.
-   - Example: the "Rocks D. Xebec" section on `playbooks/franky.html` tells a **Franky player** how
-     to play against a **Rocks opponent**. It is not general advice about Rocks, and it is not
-     advice for the Rocks player.
+2. **Playbooks: removed 2026-12-09.** The five matchup pages (`playbooks/*.html`) were deleted,
+   with every link to them, because their advice was not accurate enough. The owner wants a
+   different approach for matchup pages; do not recreate the old ones. They are in git history.
 3. **Rules page (`rules.html`)**: the official Bandai Comprehensive Rules, rendered from stored
    text, plus a log of rule changes.
 
@@ -34,7 +31,6 @@ Everything else is a static file that the nightly job refreshes.
 | `index.html` | Utility Cards tool (the main page). Loads `data/cards.csv` at runtime. |
 | `mobile.js`, `mobile.css` | The mobile site (§16): phone screens on top of `index.html`'s script. Loaded by `index.html` on every device; active only with `<html class="m-on">`. Bump their `?v=` in `index.html` when you change them. |
 | `manifest.json`, `icons/` | Home-screen web app: name, colors and icons (`apple-touch-icon.png` 180px, 192px, 512px). |
-| `playbooks/{bonney,zoro,brook,franky,karoo}.html` | The five Leader playbooks, one page each. |
 | `rotation.html` | Reference page: official rotation exceptions (cards from rotated-out blocks that are still legal), rendered from `data/block_exceptions.json`. |
 | `status-banner.js` | Loaded by `index.html`, `rotation.html`, `rules.html` and `market.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
 | `market.html` | The Market page (§11): gainers / losers, momentum and volatility for our cards, decks and the whole OPTCG market, from the nightly price files. Static: reads only `data/`. |
@@ -483,22 +479,13 @@ Everything else is a static file that the nightly job refreshes.
   `cleanList()`, because ids are placed inside `onclick="..."` attributes.
 - The page must stay usable on narrow screens: the grid collapses to one column below 1100px.
 
-## 6. Playbook pages: content rules
+## 6. Playbook pages (removed)
 
-- Structure: an `<h1>` with the Leader's color, name and card id (e.g. "Green Jewelry Bonney
-  Playbook (OP07-019)"), then a `.general` box ("Your
-  plan"), then one `.matchup` block per opponent. Each block has an `<h2>` naming the opponent, a
-  `.card-row` of the opponent's key cards (proxy images with labels), and these fields: Win
-  condition, Effect KO, Key turn, Disrupt, Your plan, Priority targets, and Nasty tricks, plus
-  optional `.swing` and `.note` boxes.
-- **All advice must be from the perspective of the page's Leader**, and must use that Leader's real
-  card text and engine. Example: Franky's +3000 counter on Stages in hand.
-- Card ids, names and effects mentioned in a playbook must match `data/cards.csv`. Check them
-  against the CSV and do not rely on memory, because OPTCG cards change often.
-- Rules claims must agree with `data/rules/comprehensive_rules.txt`.
-- Keep the nav bar consistent on every page: Utility Cards, all the other playbooks, Rotation and Rules. Each page leaves out its own link. When you add
-  a playbook, update the nav in **every** page **and** in the `rules.html` template inside
-  `update_cards.py`.
+The playbook pages were removed on 2026-12-09 (see §1). If matchup pages come back, agree the new
+approach with the owner first. Any card ids, names and effects on a page must match
+`data/cards.csv`, and rules claims must agree with `data/rules/comprehensive_rules.txt`.
+The nav bar on `rotation.html`, `rules.html` (template in `update_cards.py`) and `market.html`
+links Utility Cards plus the other top-level pages; keep them consistent.
 
 ## 7. Nightly pipeline: invariants
 
@@ -528,7 +515,7 @@ Everything else is a static file that the nightly job refreshes.
 
 - Plain HTML, CSS and vanilla JS only, with no dependencies. Keep each page self-contained.
 - The site is dark-themed. Reuse each page's existing CSS variables.
-- Pages are served from GitHub Pages, so use relative paths (`../` from inside `playbooks/`).
+- Pages are served from GitHub Pages, so use relative paths.
 - Don't hand-edit generated files (`rules.html`, `data/cards.csv`).
 - The user often delivers changes as `optcg-NNN-*.patch` files applied by
   `scripts/apply-latest-patch.sh`.
@@ -1162,7 +1149,7 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
   Plotly) waits until the desktop site is shown (`valuePlotPending`).
 - **Screens** (URL hash, so the phone's Back button works; ‹ in the top bar goes back):
   - **Home** `#/`: four big buttons (Collection, Receiving, Deck, Market value) with a count each; quieter links
-    to the playbooks (read from the desktop header), Rules & Regulations and Rotation (they open in
+    to Market, Rules & Regulations and Rotation (they open in
     their own window, so the app keeps its place); "Refresh" and "Desktop site" at the bottom.
   - **Collection** `#/collection`: "Our cards" = one compact row per card number (copies, number,
     color, versions, value of our copies), search (name, number, color) and a sort menu. "Add a
