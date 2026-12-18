@@ -658,6 +658,9 @@ bookmarklet**. Every rule below protects that path.
   - **Missing (following up):** only when some are logged as missing from an order.
   - **Still to buy ≈** value − owned − in the mail − missing: roughly what the shopping list would
     cost.
+  - **✓ 100% Sourced** (green, since 2026-12-18) replaces Still to buy when nothing is left to buy and
+    nothing is logged missing: every card is ours or in the mail (the tooltip says how many are on the
+    way). The phone's deck value line shows the same in place of "to buy ≈".
 - **In-the-mail highlight** (since 2026-12-18): a Deck row with copies on their way for this deck
   (`deckEntryStatus()`'s `inMail`, the same count as the In the mail line: its claimed copies, then
   unclaimed ones it needs) gets a purple tint and left bar (`.in-mail`, the site's mail color `#c792ea`),

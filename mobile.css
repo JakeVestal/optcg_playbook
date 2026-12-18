@@ -104,6 +104,7 @@ select.m-input { padding: 9px 10px; }
 .m-step button:disabled { opacity: 0.35; }
 .m-deckname { font-size: 1.15em; font-weight: 700; }
 .m-okline { color: #3fb950; font-size: 0.88em; margin: 6px 2px; }
+.m-sourced { color: #3fb950; font-weight: 600; }   /* deck value line: nothing left to buy */
 .m-warnline { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 0; padding: 6px 2px; color: var(--gold); font-size: 0.88em; }
 .m-warns { margin: 0 0 6px; padding-left: 20px; color: var(--gold); font-size: 0.82em; line-height: 1.5; }
 .m-value { margin: 4px 2px 2px; font-size: 0.88em; font-weight: 600; color: var(--gold); }

@@ -467,7 +467,8 @@ function mDeckHTML() {
   if (deck.length && tcgData) {
     const dv = deckValue(), bd = deckBreakdown();
     h += `<div class="m-value">Market value ${money(dv.total)}<span class="meta"> · ours ${money(bd.own)} · in the mail ${money(bd.mail)}` +
-      `${bd.nMiss ? ` · <span class="m-miss">missing ${money(bd.miss)}</span>` : ''} · to buy ≈ ${money(bd.buy)}</span></div>`;
+      `${bd.nMiss ? ` · <span class="m-miss">missing ${money(bd.miss)}</span>` : ''}` +
+      (!bd.nBuy && !bd.nMiss ? ` · <span class="m-sourced">✓ 100% Sourced</span>` : ` · to buy ≈ ${money(bd.buy)}`) + `</span></div>`;
   }
   const tabs = [['deck', 'Deck', deck.reduce((s, d) => s + d.qty, 0)], ['table', 'Table', table.length], ['setAside', 'Set Aside', setAside.size]];
   h += `<div class="m-seg">` + tabs.map(([k, label, n]) =>

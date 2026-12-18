@@ -28,7 +28,7 @@
   if (v === 'mobile' || (v !== 'desktop' && phone)) document.documentElement.classList.add('m-on');
 })();
 </script>
-<link rel="stylesheet" href="mobile.css?v=5">
+<link rel="stylesheet" href="mobile.css?v=6">
 <style>
 :root {
   --bg: #0b1220;
@@ -222,6 +222,8 @@ a:hover { text-decoration: underline; }
 @media (max-width: 900px) { .changes-cols { grid-template-columns: minmax(0, 1fr); } }
 .mv-line .mv-sub { font-weight: 500; color: var(--muted); font-size: 0.95em; }
 .mv-line .mv-buy { color: var(--gold); font-weight: 600; }
+.mv-line .mv-sourced { color: #3fb950; font-weight: 600; }   /* nothing left to buy: owned or on its way */
+.mv-line .mv-sourced::before { content: "✓ "; }
 .own-thumb { width: 22px; height: 31px; object-fit: cover; border-radius: 3px; flex-shrink: 0; border: 1px solid var(--border); }
 /* hover preview for Set Aside / Deck / In the mail / Table entries */
 /* main card list: hovering a card image shows its alternate arts */
@@ -2159,7 +2161,10 @@ function renderDeck() {
       `<div class="mv-sub">Owned (from collection): ${money(bd.own)} · ${cnt(bd.nOwn)} <span class="meta">at the versions we have</span></div>` +
       `<div class="mv-sub" title="This deck's cards on their way: the ones it claimed, plus copies no deck has claimed yet (Claim from mail reserves those). Their rows in the deck list are marked in purple">${bd.nMail ? '<i class="mail-key"></i>' : ''}In the mail: ${money(bd.mail)} · ${cnt(bd.nMail)}${bd.nClaimed ? ` <span class="meta">(${bd.nClaimed} claimed)</span>` : ''}</div>` +
       (bd.nMiss ? `<div class="mv-sub mv-miss" title="Logged as missing from an order: not counted as still to buy until marked Refunded">Missing (following up): ${money(bd.miss)} · ${cnt(bd.nMiss)}</div>` : '') +
-      `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>` : '';
+      // every card owned or in the mail (none to buy, none missing): "✓ 100% Sourced" in place of Still to buy
+      (!bd.nBuy && !bd.nMiss
+        ? `<div class="mv-sub mv-sourced" title="Every card in the deck is ours${bd.nMail ? ` or in the mail (${cnt(bd.nMail)} on the way)` : ''}: nothing left to buy">100% Sourced</div>`
+        : `<div class="mv-sub mv-buy" title="Market value − owned − in the mail − missing, at standard-version prices: roughly what buying the rest on TCGplayer costs">Still to buy ≈ ${money(bd.buy)} · ${cnt(bd.nBuy)}</div>`) : '';
   updateShopButtons();
 }
 
@@ -5556,7 +5561,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=11"></script>
+<script src="mobile.js?v=12"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>
