@@ -3512,6 +3512,7 @@ function removePurchase(key) {
   const p = purchases.find(x => x.key === key);
   if (!p || !confirm('Remove this purchase (for example, a cancelled or refunded order)?')) return;
   p.removed = true;
+  p.changedAt = new Date().toISOString();   // like every other status change (undo puts the saved time back: settleReceiving)
   collectionChanged([p.id]);
 }
 // Refunded (or not coming) on a Missing line: it leaves the Missing list; the record stays.
