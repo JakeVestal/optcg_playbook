@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://optcg-api.arjunbansal-ai.workers.dev https://en.onepiece-cardgame.com; connect-src 'self' https://optcg-state.46jwnf9v56.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Deck Lab</title>
+<!--
+  Deck Lab (PROJECT_GUIDE.md §18): how the cards in a deck interact, where the deck is strong and
+  weak, and which legal cards would fit. Desktop feature (a big monitor); phones get a list view.
+  Data: data/card_effects.json (scripts/parse_effects.py); edges and metrics: deck-lab-engine.js.
+  Every card id, name and quote shown comes from data/cards.csv through card_effects.json.
+-->
+<style>
+:root { --bg:#0b1220; --panel:#121a2b; --panel-2:#1a2438; --text:#e8eef8; --muted:#8b9bb4; --gold:#f4a261; --border:#2a3650;
+  --grid:#223049; --axis:#3a4a66; --green:#3fb950; --red:#f85149; --link:#7eb8ff;
+  /* edge types: the dark categorical slots, validated on #121a2b (dataviz validator, adjacent pairs) */
+  --t-state:#338ced; --t-cheat:#e76624; --t-tutor:#00a888; --t-enable:#d28e05; --t-leader:#e24d8b; --t-fuel:#0aac23; --t-named:#9887ef; --t-anti:#eb6263; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); margin: 0 auto; padding: 16px; max-width: 1900px; line-height: 1.45; }
+h1 { color: var(--gold); margin: 0 0 4px; font-size: 1.6em; }
+h2 { color: var(--gold); margin: 0 0 8px; font-size: 1.05em; }
+h3 { color: var(--text); margin: 12px 0 6px; font-size: 0.95em; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.nav { margin: 6px 0 4px; color: var(--muted); font-size: 0.9em; }
+.nav a { margin-right: 10px; }
+.intro, .meta, .note { color: var(--muted); font-size: 0.85em; }
+.intro { max-width: 1100px; margin: 4px 0 10px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--link); }
+button.on { background: #22406e; border-color: var(--link); }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.bar label { color: var(--muted); font-size: 0.88em; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+#status { color: var(--muted); font-size: 0.85em; }
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 12px; align-items: start; }
+.gctl { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 0.85em; }
+.chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; user-select: none; }
+.chip.off { opacity: 0.4; }
+.chip .sw { width: 18px; height: 0; border-top: 3px solid; display: inline-block; }
+.chip .sw.dash { border-top-style: dashed; }
+#graph-wrap { position: relative; }
+#graph { width: 100%; height: 680px; display: block; background: #0e1626; border-radius: 10px; border: 1px solid var(--border); cursor: default; }
+#graph-tip { position: absolute; pointer-events: none; background: #1a2438; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.8em; max-width: 340px; display: none; z-index: 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.78em; color: var(--muted); margin-top: 8px; }
+.legend b { color: var(--text); font-weight: 600; }
+.ring { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 3px solid; vertical-align: -2px; margin-right: 3px; }
+#side { position: sticky; top: 60px; max-height: calc(100vh - 76px); overflow: auto; font-size: 0.88em; }
+#side img.card { width: 180px; border-radius: 8px; float: right; margin: 0 0 8px 10px; cursor: zoom-in; }
+.ab { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; margin: 6px 0; }
+.ab .tm { color: var(--gold); font-size: 0.8em; font-weight: 600; }
+.cl { border-bottom: 2px solid rgba(126,184,255,0.45); }
+.cl.cond { border-bottom-color: rgba(244,162,97,0.6); }
+.cl.cost { border-bottom-color: rgba(152,135,239,0.7); }
+.unp { background: rgba(248,81,73,0.18); border-bottom: 2px dashed var(--red); }
+.kinds { color: var(--muted); font-size: 0.8em; margin-top: 3px; }
+.edge { border-left: 4px solid; padding: 4px 8px; margin: 6px 0; background: var(--panel-2); border-radius: 0 8px 8px 0; }
+.edge.anti { border-left-style: dashed; }
+.edge .hd { font-weight: 600; }
+.edge q { display: block; color: var(--muted); font-size: 0.92em; margin-top: 2px; quotes: "«" "»"; }
+.dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { background: var(--panel-2); border-radius: 8px; padding: 6px 10px; min-width: 92px; }
+.tile .v { font-size: 1.35em; font-weight: 700; }
+.tile .l { color: var(--muted); font-size: 0.75em; }
+table { border-collapse: collapse; width: 100%; font-size: 0.82em; }
+th, td { padding: 3px 6px; border-bottom: 1px solid var(--grid); text-align: right; }
+th { color: var(--muted); font-weight: 600; }
+td.l, th.l { text-align: left; }
+.ids { cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.ids:hover { color: var(--link); }
+.warn { color: #ffb86b; }
+.ok { color: var(--green); }
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { padding: 5px 0; border-bottom: 1px solid var(--grid); }
+.why { color: var(--muted); font-size: 0.9em; }
+.mini { width: 34px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+#seed-bar, #paste-box { margin-bottom: 12px; }
+#seed-results { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#seed-results button { font-size: 0.82em; }
+.seedchip { display: inline-flex; gap: 6px; align-items: center; background: #22406e; border-radius: 14px; padding: 2px 10px; margin-right: 6px; }
+#tip { position: fixed; pointer-events: none; background: #1a2438; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.8em; max-width: 360px; display: none; z-index: 1001; color: var(--text); }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; }
+.modal.open { display: flex; }
+.modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+svg text { fill: var(--muted); font-size: 11px; }
+.phone-only { display: none; }
+@media (max-width: 1100px) { .lab { grid-template-columns: 1fr; } #side { position: static; max-height: none; } }
+/* phones: the graph needs a big screen; the edges show as a list instead (§18) */
+@media (max-width: 700px) { #graph-wrap, .gctl .gonly, #t-list { display: none; } .bar { position: static; } .phone-only { display: block; } .dash { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Deck Lab</h1>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="market.html">Market</a> <a href="rotation.html">Rotation</a> <a href="rules.html">Rules</a></p>
+<p class="intro">How the cards in a deck work together, where it's strong and weak, and which legal cards would fit. Every link between two
+  cards quotes the card text it comes from. Strengths are <b>heuristics read from the card text</b> (see “How this works” at the bottom), not
+  measured win rates; anything that looks like a stat budget is inferred from the card list, not a Bandai formula. Best on a big screen.</p>
+
+<div class="bar">
+  <span class="seg" role="group" aria-label="View">
+    <button id="v-deck" class="on" title="A deck: its interaction graph and metrics">Deck</button><button id="v-seed" title="Start from one card or a combo and see what clusters around it, and which Leaders support it">Seed</button>
+  </span>
+  <label>Deck <select id="deck-select" title="A saved deck (yours, or a tracked list)"></select></label>
+  <button id="paste-btn" title="Paste a deck list in OPTCGSim form (4xOP15-083 …)">Paste list…</button>
+  <label>Format <select id="format" title="Which cards count as legal for suggestions and the legality check">
+    <option value="standard">Standard (Blocks 2–5, X)</option><option value="extra">Extra (every block)</option></select></label>
+  <span id="status">Loading the card data…</span>
+</div>
+
+<div id="paste-box" class="panel" hidden>
+  <textarea id="paste-text" rows="8" style="width:100%" placeholder="1xOP18-021&#10;4xOP18-075&#10;…" title="One card per line, the same forms as Paste deck list on the Utility Cards page"></textarea>
+  <div style="margin-top:6px"><button id="paste-go" title="Show this list in Deck Lab (nothing is saved)">Show this deck</button> <button id="paste-close" title="Close the paste box">Close</button> <span id="paste-msg" class="meta"></span></div>
+</div>
+
+<div id="seed-bar" class="panel" hidden>
+  <label>Seed cards <input id="seed-q" size="34" placeholder="Search a card name or number (2+ letters)" title="Pick 1–3 cards to start from"></label>
+  <span id="seed-chips"></span>
+  <div id="seed-results"></div>
+  <p class="meta" style="margin:6px 0 0">Exploration only: the graph shows the legal cards that link most strongly to the seeds (by edge weight), and the side panel ranks the Leaders that support them. Nothing here builds a deck.</p>
+</div>
+
+<div class="lab">
+  <section class="panel">
+    <div class="gctl">
+      <span id="type-chips"></span>
+      <label class="gonly" title="Hide links lighter than this (deck weight: edge weight × √(copies A × copies B) ÷ 4)">Min weight <input id="minw" type="range" min="0" max="1" step="0.05" value="0.1"> <span id="minw-v">0.10</span></label>
+      <button id="t-chains" class="gonly" title="Highlight the strongest combo lines (2–3 linked cards); the side panel lists them">Show chains</button>
+      <button id="t-clusters" class="gonly" title="Tint groups of cards that link mostly to each other (label propagation)">Cluster tint</button>
+      <button id="t-ghosts" class="gonly" title="Show the strongest possible additions as faint nodes linked into the deck">Possible additions</button>
+      <button id="t-list" title="Show the links as a list instead of the graph">Show as a list</button>
+    </div>
+    <div id="graph-wrap"><canvas id="graph" aria-label="Card interaction graph"></canvas><div id="graph-tip"></div></div>
+    <div id="edge-list" class="phone-only"></div>
+    <div class="legend">
+      <span><b>Node</b>: size = copies · fill = card color · ring = role · B# = block · gold = Leader</span>
+      <span id="role-legend"></span>
+      <span><b>Hover</b> a card to see its links · <b>click</b> for its text and every link · <b>drag</b> to move</span>
+    </div>
+  </section>
+  <aside id="side" class="panel"><p class="meta">Loading…</p></aside>
+</div>
+
+<div id="dash" class="dash"></div>
+
+<section class="panel" style="margin-top:12px">
+  <h2>How this works</h2>
+  <div class="meta" id="how"></div>
+</section>
+
+<div class="modal" id="modal"><img id="modal-img" src="" alt=""></div>
+<div id="tip"></div>
+
+<script src="deck-list.js"></script>
+<script src="deck-lab-engine.js"></script>
+<script>
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location.href; } catch (e) {} }
+'use strict';
+const DL = window.DeckLab;
+const VALID_ID = /^[A-Z]{1,4}\d{0,3}-\d{1,4}$/;
+const DECK_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+const RESERVED = ['default', 'collection', 'receiving'];
+const WORKER = 'https://optcg-state.46jwnf9v56.workers.dev';
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const proxyImg = id => `https://optcg-api.arjunbansal-ai.workers.dev/images/${id}`;
+const officialImg = id => `https://en.onepiece-cardgame.com/images/cardlist/card/${id}.png`;
+const $ = id => document.getElementById(id);
+const pct = p => `${Math.round(p * 100)}%`;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TYPE_COLOR = Object.fromEntries(DL.EDGE_TYPES.map(t => [t, css('--t-' + t)]));
+const TYPE_HELP = {
+  state: 'A produces a game state that B uses (Camie rests a Character → Megalo K.O.s rested ones)',
+  cheat: 'A plays B for free (from hand, trash, deck or Life)',
+  tutor: 'A searches for B (or adds it back from the trash)',
+  enable: 'A gives B a keyword, DON!!, a restand or a lower cost that B has a use for',
+  leader: 'The Leader\'s text covers the card, or the card\'s condition needs this Leader',
+  fuel: 'A pays a cost B asks for (the right fodder, DON!!, a K.O. that sets off [On K.O.])',
+  named: 'B\'s text names A (or a {Type} A has), with no stronger link between them',
+  anti: 'A and B work against each other (dashed): Life conditions, shared fodder, "cannot", a Leader condition that\'s never met',
+};
+const CARD_COLOR = { Red: '#d64545', Green: '#2f9e57', Blue: '#3b7dd8', Purple: '#8e5cc8', Black: '#6b7280', Yellow: '#d8b52b' };
+const ROLES = ['removal', 'searcher', 'engine', 'finisher', 'blocker', 'counter', 'body'];
+const ROLE_COLOR = { removal: '#ff7b72', searcher: '#56d4dd', engine: '#e3b341', finisher: '#f778ba', blocker: '#a5d6ff', counter: '#7ee787', body: '#8b9bb4' };
+const ROLE_HELP = { removal: 'removes, rests or weakens opposing Characters', searcher: 'looks for cards (or gets them back from the trash)', engine: 'draws, plays cards for free, adds or gives DON!!, restands', finisher: 'Rush, Double Attack, Banish, Unblockable, 9000+ power, or trashes opposing Life', blocker: '[Blocker]', counter: '2000 Counter, or a Counter Event', body: 'a Character with none of the above' };
+
+let IR = null, POOL = null, CURVE = null, NAMES = [], FALLBACK = {};
+let format = 'standard', view = 'deck';
+let deck = { name: '', qty: {}, leader: null }, edges = [], M = null, ghosts = [], cuts = [], chainList = [];
+let seeds = [], seedInfo = null;
+let showChains = false, showClusters = false, showGhosts = false, showList = false, minW = 0.1;
+const typeOn = Object.fromEntries(DL.EDGE_TYPES.map(t => [t, true]));
+let selected = null, hover = null, highlight = null, chainHL = null;
+
+// ---------------------------------------------------------------- loading
+async function fetchJSON(url) { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }
+const isoToday = () => new Date().toISOString().slice(0, 10);
+
+async function boot() {
+  try {
+    const [eff, exc, lists] = await Promise.all([fetchJSON('data/card_effects.json'), fetchJSON('data/block_exceptions.json').catch(() => ({})),
+      fetchJSON('data/deck_changes.json').catch(() => ({}))]);
+    IR = eff.cards;
+    // legality follows every printing's block icon plus unexpired official exceptions (as on the Utility Cards page)
+    const ex = (exc && exc.cards) || {}, today = isoToday();
+    for (const [id, c] of Object.entries(IR)) {
+      c.legalBlocks = [...(c.blocks || [])];
+      const e = ex[id];
+      if (e && /^(X|\d{1,2})$/.test(String(e.block)) && !(e.until && today > e.until) && !c.legalBlocks.includes(String(e.block))) c.legalBlocks.push(String(e.block));
+    }
+    POOL = new DL.Pool(IR);
+    CURVE = DL.statCurve(IR);
+    FALLBACK = (lists && lists.lists) || {};
+    $('how').innerHTML = howText(eff.coverage);
+  } catch (e) {
+    $('status').textContent = 'The card data could not be loaded: ' + e.message;
+    return;
+  }
+  NAMES = await listDecks();
+  $('deck-select').innerHTML = '<option value="">(pick a deck)</option>' + NAMES.map(n => `<option value="${esc(n)}">${esc(n.replace(/_/g, ' '))}</option>`).join('');
+  renderTypeChips();
+  $('role-legend').innerHTML = ROLES.map(r => `<span data-tip="${esc(ROLE_HELP[r])}"><span class="ring" style="border-color:${ROLE_COLOR[r]}"></span>${r}</span>`).join(' ');
+  fromHash();
+}
+// deck names: the Worker's "versions" call (no password; lists the files on GitHub), else last night's list
+async function listDecks() {
+  try {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'versions' }), signal: ctl.signal });
+    clearTimeout(timer);
+    const d = await r.json();
+    if (r.ok && d && d.files) return Object.keys(d.files).filter(n => DECK_NAME.test(n) && !RESERVED.includes(n)).sort((a, b) => a.localeCompare(b));
+  } catch (e) { /* fall back */ }
+  return Object.keys(FALLBACK).filter(n => DECK_NAME.test(n) && !RESERVED.includes(n)).sort((a, b) => a.localeCompare(b));
+}
+function addCard(qty, id, n) {
+  const base = String(id).replace(/_[pr]\d+$/, '');
+  n = Math.floor(Number(n));
+  if (!VALID_ID.test(base) || !IR[base] || !(n > 0 && n < 100)) return false;
+  qty[base] = (qty[base] || 0) + n;
+  return true;
+}
+async function loadSaved(name) {
+  if (!DECK_NAME.test(name)) return;
+  $('status').textContent = `Loading ${name}…`;
+  const qty = {};
+  let ok = false;
+  try {
+    const st = await fetchJSON(`saved_states/${name}.json`);
+    if (st && Array.isArray(st.deck)) { st.deck.forEach(e => addCard(qty, e && e.id, e && e.qty)); ok = true; }
+  } catch (e) { /* fall back to last night's list */ }
+  if (!ok && FALLBACK[name]) Object.entries(FALLBACK[name]).forEach(([id, n]) => addCard(qty, id, n));
+  setDeck(name, qty);
+}
+
+// ---------------------------------------------------------------- deck
+function setDeck(name, qty) {
+  view = 'deck'; syncView();
+  const t0 = performance.now();
+  const ids = Object.keys(qty);
+  const leader = ids.find(i => IR[i].cat === 'LEADER') || null;
+  deck = { name, qty, leader };
+  selected = null; highlight = null; chainHL = null;
+  edges = DL.build(POOL, ids);
+  M = DL.metrics(IR, qty, leader, edges, CURVE);
+  chainList = DL.chains(edges, ids, 12);
+  computeGhosts();
+  computeCuts();
+  buildGraph();
+  renderSide();
+  renderDash();
+  const n = ids.filter(i => i !== leader).reduce((s, i) => s + qty[i], 0);
+  $('status').textContent = `${name ? name.replace(/_/g, ' ') + ' · ' : ''}${leader ? leader + ' ' + IR[leader].name + ' · ' : 'no Leader · '}${n} cards · ${edges.length} links · ${Math.round(performance.now() - t0)} ms`;
+  if (name && $('deck-select').value !== name) $('deck-select').value = name;
+}
+function legalHere(c) {
+  return format === 'extra' || (c.legalBlocks || []).some(b => DL.STANDARD_BLOCKS.includes(b));
+}
+// candidates a deck could add: legal, the Leader's colors, allowed by the Leader's deck rules
+function candidatePool(leader, extraOk = () => true) {
+  const L = leader ? IR[leader] : null;
+  const rules = DL.deckRules(L);
+  return POOL.ids.filter(i => {
+    const c = IR[i];
+    if (c.cat === 'LEADER' || !legalHere(c) || !extraOk(c)) return false;
+    if (L && !(c.colors || []).some(x => L.colors.includes(x))) return false;
+    if (rules.onlyTypes && !(c.types || []).some(t => rules.onlyTypes.includes(t))) return false;
+    if (rules.maxCost != null && (c.cost || 0) > rules.maxCost) return false;
+    if (rules.maxEventCost != null && c.cat === 'EVENT' && (c.cost || 0) > rules.maxEventCost) return false;
+    return true;
+  });
+}
+// which radar axis a card helps (for the "fills a weak spot" bonus)
+function axesOf(c) {
+  const r = c.roles || [], out = [];
+  if (r.includes('removal')) out.push('Removal reach');
+  if (r.includes('searcher')) out.push('Consistency');
+  if (r.includes('engine')) out.push('Card advantage');
+  if (r.includes('finisher')) out.push('Reach / finish');
+  if (r.includes('blocker') || r.includes('counter')) out.push('Defense');
+  if (c.cat === 'CHARACTER' && (c.cost || 0) <= 4) out.push('Early pressure');
+  if (DL.abilities(c).some(a => a.timing.includes('on_ko'))) out.push('Resilience');
+  return out;
+}
+// possible additions: summed deck weight of each outside card's links into the deck (as if it were a
+// 4-of), anti links subtracted, + 0.5 if it helps the deck's weakest radar axis
+function computeGhosts() {
+  ghosts = [];
+  const ids = Object.keys(deck.qty);
+  if (!ids.length) return;
+  const cand = candidatePool(deck.leader, c => !deck.qty[c.id]);
+  const ext = DL.build(POOL, [...cand, ...ids], ids);
+  const weakest = Object.entries(M.radar).sort((a, b) => a[1] - b[1])[0][0];
+  const by = new Map();
+  const q4 = { ...deck.qty };
+  for (const e of ext) {
+    const out = !deck.qty[e.a] ? e.a : !deck.qty[e.b] ? e.b : null;
+    if (!out) continue;
+    q4[out] = 4;
+    if (!by.has(out)) by.set(out, []);
+    by.get(out).push(e);
+  }
+  for (const [id, es] of by) {
+    const dw = es.map(e => ({ e, w: DL.deckWeight(e, q4, IR) }));
+    const pos = dw.filter(x => x.w > 0).reduce((s, x) => s + x.w, 0), neg = dw.filter(x => x.w < 0).reduce((s, x) => s + x.w, 0);
+    const bonus = axesOf(IR[id]).includes(weakest) ? 0.5 : 0;
+    const score = pos + neg + bonus;
+    if (pos <= 0) continue;
+    ghosts.push({ id, score, pos, neg, bonus, weakest, edges: dw.sort((a, b) => Math.abs(b.w) - Math.abs(a.w)) });
+  }
+  ghosts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  ghosts = ghosts.slice(0, 15);
+}
+// cut candidates: links within the deck (positive − anti, deck weights) + 0.5 × (stat percentile − 0.5)
+function computeCuts() {
+  const conn = {};
+  for (const e of edges) {
+    const w = DL.deckWeight(e, deck.qty, IR);
+    conn[e.a] = (conn[e.a] || 0) + w; conn[e.b] = (conn[e.b] || 0) + w;
+  }
+  cuts = Object.keys(deck.qty).filter(i => i !== deck.leader).map(i => {
+    const p = CURVE.percentile(IR[i]);
+    const c = conn[i] || 0;
+    return { id: i, conn: c, pct: p ? p.pct : null, score: c + 0.5 * ((p ? p.pct : 0.5) - 0.5) };
+  }).sort((a, b) => a.score - b.score).slice(0, 6);
+}
+
+// ---------------------------------------------------------------- graph
+const cv = $('graph'), ctx = cv.getContext('2d');
+let nodes = [], links = [], alpha = 0, running = false, drag = null, W = 0, H = 0;
+function deckLinks() {
+  if (view === 'seed') return seedInfo ? seedInfo.links : [];
+  const ls = edges.map(e => ({ e, w: DL.deckWeight(e, deck.qty, IR) }));
+  if (showGhosts) {
+    const q4 = { ...deck.qty };
+    ghosts.slice(0, 10).forEach(g => { q4[g.id] = 4; });
+    ghosts.slice(0, 10).forEach(g => g.edges.slice(0, 4).forEach(x => ls.push({ e: x.e, w: DL.deckWeight(x.e, q4, IR), ghost: true })));
+  }
+  return ls;
+}
+function nodeIds() {
+  if (view === 'seed') return seedInfo ? seedInfo.ids : [];
+  const ids = Object.keys(deck.qty);
+  if (showGhosts) ghosts.slice(0, 10).forEach(g => ids.push(g.id));
+  return ids;
+}
+function buildGraph() {
+  sizeCanvas();
+  const keep = new Map(nodes.map(n => [n.id, n]));
+  const ids = nodeIds();
+  const pinned = view === 'seed' ? new Set(seeds) : new Set(deck.leader ? [deck.leader] : []);
+  nodes = ids.map((id, k) => {
+    const old = keep.get(id);
+    const ang = 2 * Math.PI * k / Math.max(1, ids.length);
+    const ghost = view === 'deck' && !deck.qty[id];
+    const q = view === 'seed' ? (seedInfo.size.get(id) || 1) : (deck.qty[id] || 0);
+    return { id, ghost, pinned: pinned.has(id), q,
+      r: IR[id].cat === 'LEADER' ? 22 : view === 'seed' ? 8 + 10 * q : 8 + 3.2 * Math.min(4, q || 1),
+      x: old ? old.x : W / 2 + (pinned.has(id) ? 0 : (ghost ? 300 : 180) * Math.cos(ang)), y: old ? old.y : H / 2 + (pinned.has(id) ? 0 : (ghost ? 260 : 160) * Math.sin(ang)), vx: 0, vy: 0 };
+  });
+  if (view === 'seed' && seeds.length > 1) seeds.forEach((s, k) => { const n = nodes.find(x => x.id === s); if (n) { n.x = W / 2 + (k - (seeds.length - 1) / 2) * 120; n.y = H / 2; } });
+  else nodes.filter(n => n.pinned).forEach(n => { n.x = W / 2; n.y = H / 2; });
+  refreshLinks();
+  alpha = 1;
+  if (!running) { running = true; requestAnimationFrame(tick); }
+  renderEdgeList();
+}
+function refreshLinks() {
+  const idx = new Map(nodes.map(n => [n.id, n]));
+  const pairCount = new Map();
+  links = deckLinks().filter(l => idx.has(l.e.a) && idx.has(l.e.b)).map(l => {
+    const k = [l.e.a, l.e.b].sort().join('|');
+    pairCount.set(k, (pairCount.get(k) || 0) + 1);
+    return { ...l, s: idx.get(l.e.a), t: idx.get(l.e.b), bend: pairCount.get(k) - 1 };
+  });
+  clusterOf = showClusters ? DL.communities(nodes.map(n => n.id), links.map(l => ({ ...l.e, w: l.w }))) : null;
+}
+let clusterOf = null;
+const visible = l => typeOn[l.e.t] && Math.abs(l.w) >= minW;
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  W = cv.clientWidth || 900; H = cv.clientHeight || 680;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+// a hand-written force layout (Fruchterman–Reingold): every pair repels by k²/d, positive links pull by
+// d²/k (heavier = stronger), a weak pull to the center keeps it on screen; each step moves a node at most
+// "temp", which cools until it settles. The Leader (or the seeds) stay pinned.
+function tick() {
+  const n = nodes.length;
+  if (!n) { draw(); running = false; return; }
+  const k = 0.85 * Math.sqrt(W * H / n), temp = Math.max(1.5, alpha * Math.min(W, H) / 8);
+  nodes.forEach(nd => { nd.dx = 0; nd.dy = 0; });
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const a = nodes[i], b = nodes[j];
+    let dx = a.x - b.x, dy = a.y - b.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 0.5) { dx = (i - j) * 0.3; dy = 0.5; d = Math.sqrt(dx * dx + dy * dy); }
+    let f = k * k / d;
+    if (d < a.r + b.r + 26) f += (a.r + b.r + 26 - d) * 4;   // no overlaps (room for the labels)
+    a.dx += f * dx / d; a.dy += f * dy / d; b.dx -= f * dx / d; b.dy -= f * dy / d;
+  }
+  // dense graphs (seed clusters: 25 cards, 150+ links) would collapse into a ball: scale springs by the average degree
+  const live = links.filter(l => visible(l) && l.w > 0), soft = Math.min(1, 6 / Math.max(1, 2 * live.length / n));
+  for (const l of live) {
+    const dx = l.s.x - l.t.x, dy = l.s.y - l.t.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const f = d * d / k * (0.25 + Math.min(1, l.w)) * (l.ghost ? 0.4 : 1) * soft;
+    l.s.dx -= f * dx / d; l.s.dy -= f * dy / d; l.t.dx += f * dx / d; l.t.dy += f * dy / d;
+  }
+  for (const nd of nodes) {
+    if (nd.pinned || nd === drag) continue;
+    nd.dx += (W / 2 - nd.x) * k * 0.004; nd.dy += (H / 2 - nd.y) * k * 0.004;
+    const m = Math.sqrt(nd.dx * nd.dx + nd.dy * nd.dy) || 1, step = Math.min(m, temp);
+    nd.x = Math.max(nd.r + 40, Math.min(W - nd.r - 40, nd.x + nd.dx / m * step));
+    nd.y = Math.max(nd.r + 16, Math.min(H - nd.r - 20, nd.y + nd.dy / m * step));
+  }
+  alpha *= 0.975;
+  draw();
+  if (alpha > 0.01 || drag) requestAnimationFrame(tick); else running = false;
+}
+function neighborhood(id) {
+  const s = new Set([id]);
+  links.forEach(l => { if (!visible(l)) return; if (l.e.a === id) s.add(l.e.b); if (l.e.b === id) s.add(l.e.a); });
+  return s;
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const focusId = hover || selected;
+  const near = focusId ? neighborhood(focusId) : null;
+  const lit = id => (!near || near.has(id)) && (!highlight || highlight.has(id)) && (!chainHL || chainHL.cards.includes(id));
+  const chainEdge = l => chainHL && chainHL.edges.some(e => e.t === l.e.t && e.a === l.e.a && e.b === l.e.b);
+  // cluster tint
+  if (clusterOf) {
+    const labels = [...new Set(nodes.map(n => clusterOf.get(n.id)))];
+    const tint = ['rgba(51,140,237,0.13)', 'rgba(231,102,36,0.13)', 'rgba(0,168,136,0.13)', 'rgba(210,142,5,0.13)', 'rgba(226,77,139,0.13)', 'rgba(152,135,239,0.13)'];
+    nodes.forEach(nd => {
+      const k = labels.indexOf(clusterOf.get(nd.id));
+      if (labels.length < 2 || k >= tint.length) return;
+      ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r + 26, 0, 2 * Math.PI); ctx.fillStyle = tint[k]; ctx.fill();
+    });
+  }
+  // links
+  for (const l of links) {
+    if (!visible(l)) continue;
+    const on = (focusId ? (l.e.a === focusId || l.e.b === focusId) : true) && (!highlight || (highlight.has(l.e.a) && highlight.has(l.e.b))) && (!chainHL || chainEdge(l));
+    ctx.globalAlpha = on ? (l.ghost ? 0.55 : 0.9) : 0.07;
+    ctx.strokeStyle = TYPE_COLOR[l.e.t];
+    ctx.lineWidth = 0.8 + 4 * Math.min(1, Math.abs(l.w)) + (chainEdge(l) ? 2 : 0);
+    ctx.setLineDash(l.e.t === 'anti' ? [6, 5] : l.ghost ? [2, 3] : []);
+    const { x: x1, y: y1 } = l.s, { x: x2, y: y2 } = l.t;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const off = (l.bend % 2 ? 1 : -1) * Math.ceil(l.bend / 2) * 16;
+    const cx = mx - dy / d * off, cy = my + dx / d * off;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(cx, cy, x2, y2); ctx.stroke();
+    // arrowhead at the target's edge
+    const tx = x2 - cx, ty = y2 - cy, td = Math.sqrt(tx * tx + ty * ty) || 1;
+    const ax = x2 - tx / td * (l.t.r + 3), ay = y2 - ty / td * (l.t.r + 3);
+    ctx.setLineDash([]); ctx.beginPath();
+    ctx.moveTo(ax, ay); ctx.lineTo(ax - tx / td * 9 - ty / td * 4.5, ay - ty / td * 9 + tx / td * 4.5); ctx.lineTo(ax - tx / td * 9 + ty / td * 4.5, ay - ty / td * 9 - tx / td * 4.5);
+    ctx.closePath(); ctx.fillStyle = TYPE_COLOR[l.e.t]; ctx.fill();
+  }
+  ctx.setLineDash([]);
+  // nodes
+  for (const nd of nodes) {
+    const c = IR[nd.id];
+    ctx.globalAlpha = (lit(nd.id) ? 1 : 0.15) * (nd.ghost ? 0.5 : 1);
+    const cols = (c.colors || []).length ? c.colors : ['Black'];
+    cols.forEach((col, k) => {
+      ctx.beginPath(); ctx.moveTo(nd.x, nd.y);
+      ctx.arc(nd.x, nd.y, nd.r, -Math.PI / 2 + 2 * Math.PI * k / cols.length, -Math.PI / 2 + 2 * Math.PI * (k + 1) / cols.length);
+      ctx.closePath(); ctx.fillStyle = CARD_COLOR[col] || '#6b7280'; ctx.fill();
+    });
+    const role = c.cat === 'LEADER' ? null : (c.roles || [])[0];
+    ctx.lineWidth = c.cat === 'LEADER' ? 4 : 3;
+    ctx.strokeStyle = c.cat === 'LEADER' ? css('--gold') : role ? ROLE_COLOR[role] : '#8b9bb4';
+    if (nd.ghost) ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r + 2, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    if (nd.id === selected) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r + 7, 0, 2 * Math.PI); ctx.stroke(); }
+    // copies in the node, block badge, name under it
+    ctx.fillStyle = '#0b1220'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (view === 'deck' && !nd.ghost && c.cat !== 'LEADER') { ctx.fillStyle = '#ffffff'; ctx.fillText('×' + nd.q, nd.x, nd.y); }
+    const blk = (c.legalBlocks || c.blocks || []).filter(b => b).join('/');
+    ctx.font = '600 9px system-ui'; ctx.fillStyle = '#c9d4e6';
+    if (blk) ctx.fillText('B' + blk, nd.x + nd.r + 4, nd.y - nd.r - 2);
+    ctx.font = '11px system-ui'; ctx.fillStyle = '#e8eef8';
+    const label = (nd.ghost ? '+ ' : '') + (c.name.length > 22 ? c.name.slice(0, 21) + '…' : c.name);
+    ctx.fillText(label, nd.x, nd.y + nd.r + 11);
+  }
+  ctx.globalAlpha = 1;
+}
+function nodeAt(x, y) {
+  for (let i = nodes.length - 1; i >= 0; i--) { const n = nodes[i]; if ((n.x - x) ** 2 + (n.y - y) ** 2 <= (n.r + 4) ** 2) return n; }
+  return null;
+}
+const pos = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+let downAt = null;
+cv.addEventListener('mousemove', ev => {
+  const [x, y] = pos(ev);
+  if (drag) { drag.x = x; drag.y = y; drag.moved = true; alpha = Math.max(alpha, 0.3); if (!running) { running = true; requestAnimationFrame(tick); } return; }
+  const n = nodeAt(x, y);
+  const id = n ? n.id : null;
+  if (id !== hover) { hover = id; draw(); }
+  const tip = $('graph-tip');
+  if (n) {
+    const c = IR[n.id];
+    const outs = links.filter(l => visible(l) && (l.e.a === n.id || l.e.b === n.id));
+    tip.innerHTML = `<b>${esc(n.id)} ${esc(c.name)}</b>${n.ghost ? ' <span class="meta">(possible addition)</span>' : ''}<br><span class="meta">${esc(c.cat)}${c.cost != null ? ' · cost ' + c.cost : ''}${c.power != null ? ' · ' + c.power + ' power' : ''}${c.counter ? ' · +' + c.counter + ' counter' : ''} · ${esc((c.roles || []).join(', ') || '—')}</span><br>` +
+      `${outs.length} link${outs.length === 1 ? '' : 's'} shown · click for details`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(x + 14, W - 340) + 'px'; tip.style.top = (y + 14) + 'px';
+    cv.style.cursor = 'pointer';
+  } else { tip.style.display = 'none'; cv.style.cursor = 'default'; }
+});
+cv.addEventListener('mouseleave', () => { hover = null; $('graph-tip').style.display = 'none'; draw(); });
+cv.addEventListener('mousedown', ev => { const [x, y] = pos(ev); const n = nodeAt(x, y); downAt = [x, y]; if (n) { drag = n; drag.moved = false; } });
+window.addEventListener('mouseup', ev => {
+  if (drag) {
+    const n = drag; drag = null;
+    if (!n.moved) { selected = n.id === selected ? null : n.id; renderSide(); draw(); }
+  } else if (downAt && ev.target === cv) { selected = null; highlight = null; chainHL = null; renderSide(); draw(); }
+  downAt = null;
+});
+window.addEventListener('resize', () => { sizeCanvas(); draw(); });
+
+function renderTypeChips() {
+  $('type-chips').innerHTML = DL.EDGE_TYPES.map(t => `<span class="chip${typeOn[t] ? '' : ' off'}" data-type="${t}" data-tip="${esc(TYPE_HELP[t])}. Click to show or hide.">` +
+    `<span class="sw${t === 'anti' ? ' dash' : ''}" style="border-color:${TYPE_COLOR[t]}"></span>${t} <span class="meta" id="cnt-${t}"></span></span>`).join('');
+}
+function updateCounts() {
+  DL.EDGE_TYPES.forEach(t => { const el = $('cnt-' + t); if (el) el.textContent = links.filter(l => l.e.t === t && Math.abs(l.w) >= minW).length; });
+}
+$('type-chips').addEventListener('click', ev => {
+  const chip = ev.target.closest('.chip'); if (!chip) return;
+  const t = chip.dataset.type; typeOn[t] = !typeOn[t]; chip.classList.toggle('off', !typeOn[t]);
+  alpha = Math.max(alpha, 0.4); if (!running) { running = true; requestAnimationFrame(tick); }
+  renderEdgeList();
+});
+$('minw').addEventListener('input', ev => { minW = +ev.target.value; $('minw-v').textContent = minW.toFixed(2); updateCounts(); draw(); renderEdgeList(); });
+$('t-chains').addEventListener('click', () => { showChains = !showChains; $('t-chains').classList.toggle('on', showChains); if (!showChains) chainHL = null; renderSide(); draw(); });
+$('t-clusters').addEventListener('click', () => { showClusters = !showClusters; $('t-clusters').classList.toggle('on', showClusters); refreshLinks(); draw(); });
+$('t-ghosts').addEventListener('click', () => { showGhosts = !showGhosts; $('t-ghosts').classList.toggle('on', showGhosts); buildGraph(); });
+$('t-list').addEventListener('click', () => {
+  showList = !showList; $('t-list').classList.toggle('on', showList);
+  $('t-list').textContent = showList ? 'Show the graph' : 'Show as a list';
+  $('edge-list').classList.toggle('phone-only', !showList); $('graph-wrap').style.display = showList ? 'none' : '';
+  if (!showList) { sizeCanvas(); draw(); }
+});
+
+// the same links as a table: the graph's text equivalent, and the phone view
+function renderEdgeList() {
+  updateCounts();
+  const ls = links.filter(visible).sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+  $('edge-list').innerHTML = ls.length ? ls.map(l => edgeHTML(l.e, l.w, true)).join('') : '<p class="meta">No links at these settings.</p>';
+}
+function edgeHTML(e, w, both) {
+  const A = IR[e.a], B = IR[e.b];
+  return `<div class="edge ${e.t}" style="border-left-color:${TYPE_COLOR[e.t]}">` +
+    `<div class="hd"><span style="color:${TYPE_COLOR[e.t]}">${e.t}</span> ${w >= 0 ? '+' : ''}${w.toFixed(2)} · <span class="ids" data-ids="${esc(e.a)}">${esc(A.name)}</span> → <span class="ids" data-ids="${esc(e.b)}">${esc(B.name)}</span></div>` +
+    `<div>${esc(e.why)}</div>` +
+    `<q>${esc(A.name)}: ${esc(e.qa)}</q><q>${esc(B.name)}: ${esc(e.qb)}</q>` +
+    `<div class="meta" data-tip="weight = base for the type × specificity × overlap = ${e.c.map(x => x.toFixed(2)).join(' × ')} = ${e.w.toFixed(3)}${both ? '; in this deck × √(copies A × copies B) ÷ 4' : ''}. Measured: none yet (reserved for simulation).">weight ${e.c.map(x => x.toFixed(2)).join(' × ')} = ${e.w.toFixed(2)}</div></div>`;
+}
+
+// ---------------------------------------------------------------- side panel
+function cardTextHTML(c) {
+  // each ability's own text, with every parsed clause underlined (and its kind on hover) and every
+  // unparsed phrase marked red
+  return DL.abilities(c).map(a => {
+    const q = a.q;
+    const marks = [];
+    let cur = 0;
+    // clause offsets ("at") are into the card's text field, like the ability's own
+    const find = (r, cls, tip) => {
+      const s = r.at ? r.at[0] - a.at[0] : q.indexOf(r.q), e = r.at ? r.at[1] - a.at[0] : s + r.q.length;
+      if (s >= 0 && e <= q.length && q.slice(s, e) === r.q) marks.push([s, e, cls, tip]);
+    };
+    (a.conditions || []).forEach(r => find(r, 'cl cond', 'condition: ' + r.k));
+    (a.costs || []).forEach(r => find(r, 'cl cost', 'cost: ' + r.k));
+    (a.effects || []).forEach(r => find(r, 'cl', 'effect: ' + r.k + (r.f && DL.informative(r.f) ? ' [' + DL.rng(r.f) + ']' : '')));
+    (c.unparsed || []).filter(u => u.f === a.f && u.at[0] >= a.at[0] && u.at[1] <= a.at[1]).forEach(u => find(u, 'unp', 'not parsed: no pattern covers this phrase yet'));
+    marks.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+    let html = '';
+    for (const [s, e, cls, tip] of marks) {
+      if (s < cur) continue;
+      html += esc(q.slice(cur, s)) + `<span class="${cls}" data-tip="${esc(tip)}">${esc(q.slice(s, e))}</span>`;
+      cur = e;
+    }
+    html += esc(q.slice(cur));
+    const g = a.gates || {};
+    const tm = a.timing.join(' / ').replace(/_/g, ' ') + (g.don ? ` · DON!! x${g.don}` : '') + (g.once_per_turn ? ' · once per turn' : '');
+    const toks = [...(a.produces || []).map(t => '→ ' + t.t), ...(a.consumes || []).map(t => '← ' + t.t)];
+    return `<div class="ab"><div class="tm">${esc(tm)}${a.f === 't' ? ' (Trigger)' : ''}</div>${html}${toks.length ? `<div class="kinds" data-tip="Game-state tokens this ability produces (→) and uses (←): what links it to other cards">${esc([...new Set(toks)].join(' · '))}</div>` : ''}</div>`;
+  }).join('');
+}
+function renderSide() {
+  const side = $('side');
+  if (!IR) return;
+  if (selected) {
+    const c = IR[selected];
+    const inDeck = view === 'deck' && deck.qty[selected];
+    const ls = (view === 'seed' ? seedInfo.all : view === 'deck' && !inDeck ? (ghosts.find(g => g.id === selected) || { edges: [] }).edges : deckLinks())
+      .filter(l => l.e.a === selected || l.e.b === selected).sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+    const p = CURVE.percentile(c);
+    side.innerHTML = `<img class="card" src="${proxyImg(selected)}" alt="${esc(c.name)}" data-fallback="${officialImg(selected)}">` +
+      `<h2>${esc(selected)} ${esc(c.name)}</h2>` +
+      `<div class="meta">${esc(c.cat)} · ${esc((c.colors || []).join('/'))}${c.cost != null ? ' · cost ' + c.cost : ''}${c.power != null ? ' · ' + c.power + ' power' : ''}${c.counter ? ' · +' + c.counter + ' counter' : ''}${c.life ? ' · ' + c.life + ' Life' : ''}<br>` +
+      `${esc((c.types || []).map(t => '{' + t + '}').join(' '))} · Block ${esc((c.legalBlocks || c.blocks || []).join('/'))}${inDeck ? ' · ×' + deck.qty[selected] + ' in the deck' : ''}<br>` +
+      `Roles: ${esc((c.roles || []).join(', ') || '—')} · parsed ${pct(c.conf)} of its text` +
+      (p ? `<br><span data-tip="Power percentile among the ${p.n} Characters with cost ${c.cost} and a ${c.counter || 0} counter (median ${p.median}). Inferred from the card list, not a Bandai formula.">Stats: ${pct(p.pct)} percentile for cost ${c.cost} / counter ${c.counter || 0}</span>` : '') + `</div>` +
+      `<div style="clear:both"></div>${cardTextHTML(c)}` +
+      `<h3>${ls.length} link${ls.length === 1 ? '' : 's'}${view === 'deck' && !inDeck ? ' into the deck' : ''}</h3>` + (ls.map(l => edgeHTML(l.e, l.w, true)).join('') || '<p class="meta">No links.</p>') +
+      `<p><button id="side-close" title="Back to the deck summary">Close</button></p>`;
+    return;
+  }
+  if (view === 'seed') { side.innerHTML = seedSideHTML(); return; }
+  if (!Object.keys(deck.qty).length) { side.innerHTML = '<p class="meta">Pick a saved deck, or paste a list, to see its graph. Or switch to Seed to start from one card.</p>'; return; }
+  const warn = DL.legality(IR, deck.qty, deck.leader, format, null);
+  let html = `<h2>${esc(deck.name ? deck.name.replace(/_/g, ' ') : 'Pasted deck')}</h2>`;
+  html += `<h3>Legality (${format === 'standard' ? 'Standard' : 'Extra'})</h3>` + (warn.length ? `<ul class="plain">${warn.map(w => `<li class="${/not checked/.test(w) ? 'meta' : 'warn'}">${esc(w)}</li>`).join('')}</ul>` : '<p class="ok">✓ No problems found.</p>');
+  if (M.rules.notes.length) html += `<p class="meta">Leader rules: ${M.rules.notes.map(esc).join(' · ')}</p>`;
+  if (highlight) html += `<h3>Highlighted (${highlight.size})</h3><p>${[...highlight].map(i => `<span class="ids" data-ids="${esc(i)}">${esc(i)} ${esc(IR[i].name)}</span>`).join(', ')} <button id="hl-clear" title="Show every card again">Clear</button></p>`;
+  html += `<h3>Combo lines</h3>` + (showChains ? '' : '<p class="meta">“Show chains” highlights one on the graph when you click it here.</p>') +
+    (chainList.length ? `<ul class="plain">${chainList.map((ch, k) => `<li class="ids" data-chain="${k}" data-tip="score = geometric mean of the link weights × (1 + 0.25 per extra step) = ${ch.score}">${ch.cards.map(i => esc(IR[i].name)).join(' → ')} <span class="meta">(${esc(ch.types.join(' → '))})</span></li>`).join('')}</ul>` : '<p class="meta">No chains of 2–3 linked cards.</p>');
+  html += `<h3>Cards with no positive link</h3>`;
+  const lonely = Object.keys(deck.qty).filter(i => !edges.some(e => e.w > 0 && (e.a === i || e.b === i)));
+  html += lonely.length ? `<p>${lonely.map(i => `<span class="ids" data-ids="${esc(i)}">${esc(IR[i].name)}</span>`).join(', ')}</p>` : '<p class="meta">None: every card links to another.</p>';
+  side.innerHTML = html;
+}
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.id === 'side-close') { selected = null; renderSide(); draw(); return; }
+  if (t.id === 'hl-clear') { highlight = null; renderSide(); draw(); return; }
+  if (t.matches && t.matches('#side img.card')) { openModal(t.src); return; }
+  const ch = t.closest && t.closest('[data-chain]');
+  if (ch) { const k = +ch.dataset.chain; chainHL = chainHL === chainList[k] ? null : chainList[k]; if (chainHL && !showChains) { showChains = true; $('t-chains').classList.add('on'); } draw(); return; }
+  const el = t.closest && t.closest('[data-ids]');
+  if (el) {
+    const ids = el.dataset.ids.split(',').filter(i => VALID_ID.test(i) && IR[i]);
+    if (!ids.length) return;
+    if (ids.length === 1 && nodes.some(n => n.id === ids[0])) { selected = ids[0]; highlight = null; }
+    else if (ids.length === 1) { selected = ids[0]; }
+    else { highlight = new Set(ids); selected = null; }
+    renderSide(); draw();
+    ($('graph-wrap').offsetParent ? $('graph') : $('side')).scrollIntoView({ behavior: 'smooth', block: $('graph-wrap').offsetParent ? 'center' : 'start' });
+  }
+  const add = t.closest && t.closest('[data-seed]');
+  if (add && VALID_ID.test(add.dataset.seed)) { addSeed(add.dataset.seed); }
+  const rm = t.closest && t.closest('[data-unseed]');
+  if (rm) { seeds = seeds.filter(s => s !== rm.dataset.unseed); runSeed(); }
+});
+document.addEventListener('error', ev => { const im = ev.target; if (im.tagName === 'IMG' && im.dataset.fallback && im.src !== im.dataset.fallback) im.src = im.dataset.fallback; }, true);
+function openModal(src) { $('modal-img').src = src; $('modal').classList.add('open'); }
+$('modal').addEventListener('click', () => $('modal').classList.remove('open'));
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('modal').classList.remove('open'); });
+// one tooltip for everything with data-tip (formulas, definitions)
+document.addEventListener('mouseover', ev => {
+  const el = ev.target.closest && ev.target.closest('[data-tip]');
+  const tip = $('tip');
+  if (!el) { tip.style.display = 'none'; return; }
+  tip.textContent = el.dataset.tip; tip.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  tip.style.left = Math.min(r.left, window.innerWidth - 370) + 'px'; tip.style.top = (r.bottom + 6) + 'px';
+});
+
+// ---------------------------------------------------------------- dashboard
+const ids2 = list => esc(list.join(','));
+function renderDash() {
+  if (view !== 'deck' || !M) { $('dash').innerHTML = view === 'seed' ? '' : ''; return; }
+  $('dash').innerHTML = [curvePanel(), defensePanel(), radarPanel(), removalPanel(), consistencyPanel(), comboPanel(), addPanel(), cutPanel(), statsPanel()].join('');
+}
+function curvePanel() {
+  const costs = [...Array(11).keys()];
+  const max = Math.max(1, ...costs.map(c => M.curveCounts[c] || 0));
+  const bw = 34, gap = 2, h = 150, x0 = 30;
+  const firstTurn = (c, first) => { for (let t = 1; t <= 10; t++) if (DL.donBy(t, first, M.rules.donCap) >= c) return t; return null; };
+  const bars = costs.map((c, k) => {
+    const v = M.curveCounts[c] || 0, bh = v / max * (h - 20);
+    const cards = Object.keys(deck.qty).filter(i => i !== deck.leader && (IR[i].cost || 0) === c);
+    const tf = firstTurn(c, true), ts = firstTurn(c, false);
+    return `<g class="ids" data-ids="${ids2(cards)}" data-tip="Cost ${c}: ${v} cards (${esc(cards.map(i => IR[i].name).join(', ') || 'none')}). First playable: turn ${tf ?? '—'} going first, turn ${ts ?? '—'} going second (rules 6-4-1).">` +
+      `<rect x="${x0 + k * (bw + gap)}" y="${h - bh}" width="${bw}" height="${Math.max(0, bh)}" rx="4" fill="#338ced"></rect>` +
+      (v ? `<text x="${x0 + k * (bw + gap) + bw / 2}" y="${h - bh - 4}" text-anchor="middle" style="fill:#e8eef8">${v}</text>` : '') +
+      `<text x="${x0 + k * (bw + gap) + bw / 2}" y="${h + 14}" text-anchor="middle">${c}</text>` +
+      `<text x="${x0 + k * (bw + gap) + bw / 2}" y="${h + 28}" text-anchor="middle">T${tf ?? '—'}/${ts ?? '—'}</text></g>`;
+  }).join('');
+  const svg = `<svg viewBox="0 0 ${x0 + 11 * (bw + gap) + 4} ${h + 36}" width="100%" role="img" aria-label="Cards by cost"><line x1="${x0}" y1="${h}" x2="${x0 + 11 * (bw + gap)}" y2="${h}" stroke="#3a4a66"></line><text x="0" y="${h + 14}">cost</text><text x="0" y="${h + 28}">turn</text>${bars}</svg>`;
+  const don = `<table><tr><th class="l">Your turn</th>${M.turns.map(t => `<th>${t}</th>`).join('')}</tr>` +
+    `<tr><td class="l">DON!! going first</td>${M.don.first.map(v => `<td>${v}</td>`).join('')}</tr><tr><td class="l">DON!! going second</td>${M.don.second.map(v => `<td>${v}</td>`).join('')}</tr></table>`;
+  // attack thresholds: DON!! needed for each body to hit a 5000 Leader / force 1k, 2k, 4k
+  const bodies = [...new Map(M.bodies.map(b => [b.power, b])).values()].sort((a, b) => b.power - a.power);
+  const need = (p, target) => Math.max(0, Math.ceil((target - p) / 1000));
+  const thr = `<table><tr><th class="l" data-tip="An attack wins when its power is greater than or equal to the target's (rule 7-1-4-1); each DON!! given is +1000 on your turn (6-5-5-2). To force k counter, the attacker needs 5000 + k against a 5000 Leader.">Power</th>${M.thresholds.map(t => `<th>${t.force ? 'force ' + t.force / 1000 + 'k' : 'hit 5000'}</th>`).join('')}</tr>` +
+    bodies.map(b => { const cards = M.bodies.filter(x => x.power === b.power).map(x => x.id); return `<tr><td class="l ids" data-ids="${ids2(cards)}" data-tip="${esc(cards.map(i => IR[i].name).join(', '))}">${b.power}${cards.includes(deck.leader) ? ' (Leader)' : ''}</td>${M.thresholds.map(t => `<td>${need(b.power, t.need)} DON!!</td>`).join('')}</tr>`; }).join('') + '</table>';
+  return `<section class="panel"><h2>Curve vs DON!!</h2>${svg}<p class="meta">Under each cost: the first turn you can play it, going first / going second${M.rules.donCap !== 10 ? ` (DON!! deck of ${M.rules.donCap}, Leader rule)` : ''}.</p>${don}<h3>Attack thresholds against a 5000 Leader</h3>${thr}</section>`;
+}
+function defensePanel() {
+  const c = M.counters, ids = Object.keys(deck.qty).filter(i => i !== deck.leader);
+  const pick = f => ids2(ids.filter(i => f(IR[i])));
+  const tiles = [
+    ['2000 counters', c.c2000, pick(x => x.cat === 'CHARACTER' && x.counter === 2000), 'Copies of Characters with a 2000 Counter'],
+    ['1000 counters', c.c1000, pick(x => x.cat === 'CHARACTER' && x.counter === 1000), 'Copies of Characters with a 1000 Counter'],
+    ['Counter Events', c.events, pick(x => x.cat === 'EVENT' && x.counter), 'Copies of Events with a [Counter] power boost (counterValue)'],
+    ['Total counter', (c.total / 1000).toFixed(0) + 'k', pick(x => x.counter), 'Σ copies × counter value (Characters\' Counter + Counter Events\' boost)'],
+    ['Blockers', c.blockers, pick(x => (x.keywords || []).includes('Blocker')), 'Copies with a printed [Blocker]'],
+    ['Life', M.life, deck.leader ? esc(deck.leader) : '', 'The Leader\'s Life'],
+    ['Triggers', M.triggers.count, pick(x => x.has_trigger), 'Copies with a [Trigger]'],
+    ['Triggers in Life', M.triggers.inLife.toFixed(1), pick(x => x.has_trigger), `Expected [Trigger] cards among your ${M.life} Life cards = Life × triggers ÷ ${M.N}`],
+  ];
+  const hand = `<table><tr><th class="l" data-tip="Expected counter value in hand = total counter × cards seen ÷ ${M.N} (cards seen: 5 + draws; no draw on the first player's turn 1, rule 6-3-1). Ignores cards played or used.">Expected counter in hand</th>${M.counterInHand.map(x => `<th>T${x.t}</th>`).join('')}</tr>` +
+    `<tr><td class="l">going first</td>${M.counterInHand.map(x => `<td>${(x.first / 1000).toFixed(1)}k</td>`).join('')}</tr><tr><td class="l">going second</td>${M.counterInHand.map(x => `<td>${(x.second / 1000).toFixed(1)}k</td>`).join('')}</tr></table>`;
+  return `<section class="panel"><h2>Defense, counters and triggers</h2><div class="tiles">${tiles.map(([l, v, ids, tip]) => `<div class="tile ids" data-ids="${ids}" data-tip="${esc(tip)}"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div><h3>Counter in hand by turn</h3>${hand}</section>`;
+}
+function radarPanel() {
+  const axes = Object.keys(M.radar), n = axes.length, cx = 170, cy = 150, R = 105;
+  const pt = (k, v) => [cx + R * v / 100 * Math.sin(2 * Math.PI * k / n), cy - R * v / 100 * Math.cos(2 * Math.PI * k / n)];
+  const rings = [25, 50, 75, 100].map(v => `<polygon points="${axes.map((_, k) => pt(k, v).join(',')).join(' ')}" fill="none" stroke="#223049"></polygon>`).join('');
+  const spokes = axes.map((_, k) => `<line x1="${cx}" y1="${cy}" x2="${pt(k, 100)[0]}" y2="${pt(k, 100)[1]}" stroke="#223049"></line>`).join('');
+  const poly = `<polygon points="${axes.map((a, k) => pt(k, M.radar[a]).join(',')).join(' ')}" fill="rgba(51,140,237,0.25)" stroke="#338ced" stroke-width="2"></polygon>`;
+  const dots = axes.map((a, k) => { const [x, y] = pt(k, M.radar[a]); return `<circle cx="${x}" cy="${y}" r="5" fill="#338ced" stroke="#121a2b" stroke-width="2" data-tip="${esc(a)}: ${M.radar[a]} / 100. ${esc(DL.RADAR_HELP[a])}"></circle>`; }).join('');
+  const labels = axes.map((a, k) => { const [x, y] = pt(k, 122); return `<text x="${x}" y="${y}" text-anchor="${Math.abs(x - cx) < 10 ? 'middle' : x > cx ? 'start' : 'end'}" dominant-baseline="middle" data-tip="${esc(DL.RADAR_HELP[a])}" style="fill:#e8eef8">${esc(a)} ${M.radar[a]}</text>`; }).join('');
+  const weakest = axes.reduce((a, b) => M.radar[a] <= M.radar[b] ? a : b);
+  return `<section class="panel"><h2>Strengths and weaknesses</h2><svg viewBox="-60 0 460 300" width="100%" role="img" aria-label="Radar of seven deck axes">${rings}${spokes}${poly}${dots}${labels}</svg>` +
+    `<table><tr><th class="l">Axis</th><th>Score</th><th class="l">How it's worked out</th></tr>${axes.map(a => `<tr><td class="l">${esc(a)}</td><td>${M.radar[a]}</td><td class="l meta">${esc(DL.RADAR_HELP[a])}</td></tr>`).join('')}</table>` +
+    `<p class="meta">Weakest: <b>${esc(weakest)}</b> (suggested additions that help it get a bonus). Heuristics from the card text, not measured results; 100 is about the strongest of the saved decks on that axis.</p></section>`;
+}
+function removalPanel() {
+  const kinds = Object.keys(DL.REMOVAL).filter(k => M.removal.some(r => r.kind === k));
+  if (!kinds.length) return `<section class="panel"><h2>Removal coverage</h2><p class="meta">No removal found in this deck's text.</p></section>`;
+  const cols = [...Array(11).keys()];
+  const cell = (k, c) => M.removal.filter(r => r.kind === k && c <= r.costMax && c >= r.costMin);
+  const maxN = Math.max(1, ...kinds.flatMap(k => cols.map(c => new Set(cell(k, c).map(r => r.id)).size)));
+  const rows = kinds.map(k => `<tr><td class="l">${esc(DL.REMOVAL[k])}</td>${cols.map(c => {
+    const rs = cell(k, c), ids = [...new Set(rs.map(r => r.id))], cp = ids.reduce((s, i) => s + (i === deck.leader ? 1 : Math.min(4, deck.qty[i])), 0);
+    const tip = rs.map(r => `${IR[r.id].name} (play cost ${r.playCost ?? '—'}${r.donCost ? ', DON!! cost ' + r.donCost : ''}${r.gate ? ', needs DON!! x' + r.gate : ''}${r.rested ? ', rested only' : ''}${r.powerMax !== Infinity ? ', power ≤ ' + r.powerMax : ''})`).join('; ');
+    return `<td class="${ids.length ? 'ids' : ''}" data-ids="${ids2(ids)}" style="background:${ids.length ? `rgba(51,140,237,${0.15 + 0.6 * ids.length / maxN})` : 'transparent'}" data-tip="${esc(`Cost ${c} targets — ${ids.length} card${ids.length === 1 ? '' : 's'}, ${cp} copies: ${tip || 'none'}`)}">${cp || ''}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<section class="panel"><h2>Removal coverage</h2><table><tr><th class="l" data-tip="Each cell: copies in the deck whose effect can hit an opposing Character of that cost. Hover for each card's play cost, DON!! cost and limits (rested only, power ≤ N).">Opponent's cost →</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${rows}</table>` +
+    `<p class="meta">Power-limited effects (e.g. K.O. power ≤ 5000) count at every cost; the limit is in the hover. “Rest” and “Freeze” don't remove the Character.</p></section>`;
+}
+function consistencyPanel() {
+  const rows = M.searchers.flatMap(s => s.hits.map(h => `<tr><td class="l ids" data-ids="${esc(s.id)}">${esc(IR[s.id].name)} ×${s.copies}</td><td>${h.look}</td><td class="ids" data-ids="${ids2(h.hits)}" data-tip="${esc(h.hits.map(i => IR[i].name).join(', '))}">${h.K}</td><td data-tip="1 − C(49−K, N) ÷ C(49, N): at least one hit among N cards looked at, from the other 49 cards of the deck">${pct(h.p)}</td></tr>`));
+  const key = Object.keys(deck.qty).filter(i => i !== deck.leader).map(i => ({ i, d: edges.filter(e => e.w > 0 && (e.a === i || e.b === i)).reduce((s, e) => s + DL.deckWeight(e, deck.qty, IR), 0) }))
+    .sort((a, b) => b.d - a.d).slice(0, 6);
+  const open = key.map(({ i }) => { const k = Math.min(4, deck.qty[i]); return `<tr><td class="l ids" data-ids="${esc(i)}">${esc(IR[i].name)} ×${k}</td><td>${pct(DL.hyperAtLeast(50, k, 5, 1))}</td><td>${pct(DL.hyperAtLeast(50, k, DL.seenBy(3, true), 1))}</td><td>${pct(DL.hyperAtLeast(50, k, DL.seenBy(3, false), 1))}</td></tr>`; }).join('');
+  return `<section class="panel"><h2>Consistency</h2><table><tr><th class="l">Searcher</th><th data-tip="Cards looked at">Looks at</th><th data-tip="Copies in the deck that match its filter">Hits in deck</th><th>P(finds one)</th></tr>${rows.join('') || '<tr><td class="l meta" colspan="4">No searchers.</td></tr>'}</table>` +
+    `<h3>Key pieces (most linked)</h3><table><tr><th class="l">Card</th><th data-tip="P(at least one copy in the opening 5) — hypergeometric, no mulligan">Opening hand</th><th>By T3 first</th><th>By T3 second</th></tr>${open}</table></section>`;
+}
+function comboPanel() {
+  const pairs = chainList.slice(0, 6).map(ch => [ch.cards[0], ch.cards[ch.cards.length - 1], ch]);
+  const rows = pairs.map(([a, b, ch]) => {
+    const o = DL.comboOdds(IR, deck.qty, a, b, edges);
+    return `<tr><td class="l ids" data-ids="${ids2(ch.cards)}">${ch.cards.map(i => esc(IR[i].name)).join(' → ')}</td>${[2, 3, 4, 5].map(t => { const x = o.find(y => y.t === t); return `<td>${pct(x.first)} / ${pct(x.second)}</td>`; }).join('')}</tr>`;
+  }).join('');
+  return `<section class="panel"><h2>Combo assembly</h2><table><tr><th class="l" data-tip="The two ends of each combo line. P(at least one of each among the cards seen by that turn) = 1 − P(no A) − P(no B) + P(neither); a searcher that can find a piece adds its copies × its hit chance ÷ its number of possible hits as extra outs. A Leader is always there.">Combo (first → last)</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th></tr>${rows || '<tr><td class="l meta" colspan="5">No combo lines.</td></tr>'}</table><p class="meta">Going first / going second.</p></section>`;
+}
+function addPanel() {
+  const rows = ghosts.slice(0, 10).map(g => `<li><img class="mini" src="${proxyImg(g.id)}" data-fallback="${officialImg(g.id)}" alt="" loading="lazy"><span class="ids" data-ids="${esc(g.id)}">${esc(g.id)} ${esc(IR[g.id].name)}</span> <b data-tip="links into the deck (as a 4-of) ${g.pos.toFixed(2)}${g.neg ? ' − anti ' + (-g.neg).toFixed(2) : ''}${g.bonus ? ' + 0.5 for helping the weakest axis (' + g.weakest + ')' : ''}">${g.score.toFixed(2)}</b>` +
+    `<div class="why">${g.edges.slice(0, 3).map(x => `<span style="color:${TYPE_COLOR[x.e.t]}">${x.e.t}</span> ${esc(x.e.why)}`).join('<br>')}</div></li>`).join('');
+  return `<section class="panel"><h2>Possible additions</h2><p class="meta">Legal (${format === 'standard' ? 'Standard' : 'Extra'}) cards in the Leader's colors that link most strongly into this deck. Ranked by links, never by price. Leads to test, not proven upgrades.</p><ul class="plain">${rows || '<li class="meta">None found.</li>'}</ul></section>`;
+}
+function cutPanel() {
+  const rows = cuts.map(c => `<li><span class="ids" data-ids="${esc(c.id)}">${esc(c.id)} ${esc(IR[c.id].name)} ×${deck.qty[c.id]}</span> <span class="why">links ${c.conn.toFixed(2)}${c.pct != null ? ` · stats ${pct(c.pct)} percentile` : ''}</span></li>`).join('');
+  return `<section class="panel"><h2>Cut candidates</h2><p class="meta" data-tip="score = Σ deck-weighted links (anti subtracted) + 0.5 × (stat percentile − 0.5); non-Characters count as the 50th percentile">The fewest links and weakest stats for their cost. A card that's here may still be a tech choice the text can't show.</p><ul class="plain">${rows}</ul></section>`;
+}
+function statsPanel() {
+  const rows = M.stats.filter(s => s.pct != null).sort((a, b) => a.pct - b.pct).map(s => { const c = IR[s.id]; return `<tr><td class="l ids" data-ids="${esc(s.id)}">${esc(c.name)}</td><td>${c.cost}</td><td>${c.counter || 0}</td><td>${c.power}</td><td>${s.median}</td><td>${pct(s.pct)}</td></tr>`; }).join('');
+  return `<section class="panel"><h2>Stat efficiency (the “vanilla test”)</h2><table><tr><th class="l">Character</th><th>Cost</th><th>Counter</th><th>Power</th><th data-tip="Median power of every Character in the card list with the same cost and counter">Median</th><th data-tip="Share of those Characters with less power (ties count half)">Percentile</th></tr>${rows}</table>` +
+    `<p class="meta">The curve is <b>inferred from the card data</b>: power by cost, split by counter value. It isn't a Bandai formula, and a low-stat card usually pays for a strong effect.</p></section>`;
+}
+
+// ---------------------------------------------------------------- seed mode
+function seedSideHTML() {
+  if (!seeds.length) return '<p class="meta">Search for a card above and click it to start. Add up to 3 cards to explore a combo (e.g. Camie + Megalo).</p>';
+  if (!seedInfo) return '<p class="meta">Working…</p>';
+  const nb = seedInfo.rank.slice(0, 15).map(x => `<li><span class="ids" data-ids="${esc(x.id)}">${esc(x.id)} ${esc(IR[x.id].name)}</span> <b data-tip="Σ link weights to the seed cards">${x.w.toFixed(2)}</b><div class="why">${x.top.map(e => `<span style="color:${TYPE_COLOR[e.t]}">${e.t}</span> ${esc(e.why)}`).join('<br>')}</div></li>`).join('');
+  const ld = seedInfo.leaders.slice(0, 8).map(x => `<li><img class="mini" src="${proxyImg(x.id)}" data-fallback="${officialImg(x.id)}" alt="" loading="lazy"><span class="ids" data-ids="${esc(x.id)}">${esc(x.id)} ${esc(IR[x.id].name)}</span> <span class="meta">${esc(IR[x.id].colors.join('/'))}</span> <b data-tip="Leader links into the cluster − conditions it can't meet + 1 × the share of the cluster it can play (colors)">${x.score.toFixed(2)}</b><div class="why">${x.why.map(esc).join('<br>')}</div></li>`).join('');
+  return `<h2>Around ${seeds.map(s => esc(IR[s].name)).join(' + ')}</h2><h3>Leaders that support it</h3><ul class="plain">${ld || '<li class="meta">No legal Leader plays all the seed cards.</li>'}</ul><h3>Strongest links</h3><ul class="plain">${nb}</ul>`;
+}
+function addSeed(id) {
+  if (!IR[id] || seeds.includes(id) || seeds.length >= 3) return;
+  seeds.push(id);
+  $('seed-q').value = ''; $('seed-results').innerHTML = '';
+  runSeed();
+}
+function runSeed() {
+  view = 'seed'; syncView();
+  selected = null; highlight = null; chainHL = null;
+  $('seed-chips').innerHTML = seeds.map(s => `<span class="seedchip">${esc(IR[s].name)} <button data-unseed="${esc(s)}" title="Remove this seed">×</button></span>`).join('');
+  location.hash = 'seed=' + seeds.join(',');
+  if (!seeds.length) { seedInfo = null; nodes = []; links = []; draw(); renderSide(); renderDash(); return; }
+  const t0 = performance.now();
+  // legal cards a Leader could play next to every seed
+  const cand = POOL.ids.filter(i => IR[i].cat !== 'LEADER' && legalHere(IR[i]) && !seeds.includes(i) && seeds.every(s => POOL.compatible(s, i)));
+  const ext = DL.build(POOL, [...cand, ...seeds], seeds);
+  const by = new Map();
+  for (const e of ext) {
+    const o = seeds.includes(e.a) ? (seeds.includes(e.b) ? null : e.b) : e.a;
+    if (!o) continue;
+    if (!by.has(o)) by.set(o, []);
+    by.get(o).push(e);
+  }
+  const rank = [...by].map(([id, es]) => ({ id, w: es.reduce((s, e) => s + e.w, 0), top: es.sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, 3) }))
+    .filter(x => x.w > 0).sort((a, b) => b.w - a.w || (a.id < b.id ? -1 : 1));
+  const cluster = [...seeds, ...rank.slice(0, 24).map(x => x.id)];
+  const inner = DL.build(POOL, cluster);
+  const ppr = DL.personalizedPageRank(cluster, inner, seeds);
+  const maxP = Math.max(...ppr.values());
+  // Leaders: links from the Leader into the cluster, minus seed conditions it can't meet, plus color fit
+  const leaders = POOL.leaders.filter(l => legalHere(IR[l]) && seeds.every(s => POOL.compatible(l, s)));
+  const lEdges = DL.build(POOL, [...leaders, ...cluster], cluster).filter(e => leaders.includes(e.a));
+  const lead = leaders.map(l => {
+    const es = lEdges.filter(e => e.a === l);
+    const pos = es.filter(e => e.t === 'leader' && e.w > 0), neg = es.filter(e => e.t === 'anti' && seeds.includes(e.b));
+    const fit = cluster.filter(i => (IR[i].colors || []).some(c => IR[l].colors.includes(c))).length / cluster.length;
+    return { id: l, score: pos.reduce((s, e) => s + e.w, 0) + neg.reduce((s, e) => s + e.w, 0) + fit,
+      why: [...pos.sort((a, b) => b.w - a.w).slice(0, 2).map(e => e.why), ...neg.slice(0, 1).map(e => e.why), `plays ${Math.round(fit * 100)}% of the cluster's cards (colors)`] };
+  }).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  // the graph draws a backbone (links that touch a seed + each other card's 2 strongest), else a cluster of
+  // rest-producers and rested-users is a hairball; the side panel lists every link
+  const keepE = new Set(inner.filter(e => seeds.includes(e.a) || seeds.includes(e.b)));
+  for (const i of cluster) inner.filter(e => e.w > 0 && (e.a === i || e.b === i)).sort((x, y) => y.w - x.w || (x.a + x.b < y.a + y.b ? -1 : 1)).slice(0, 2).forEach(e => keepE.add(e));
+  seedInfo = { ids: cluster, links: inner.filter(e => keepE.has(e)).map(e => ({ e, w: e.w })), all: inner.map(e => ({ e, w: e.w })), size: new Map(cluster.map(i => [i, ppr.get(i) / maxP])), rank, leaders: lead };
+  nodes = [];
+  buildGraph(); renderSide(); renderDash();
+  $('status').textContent = `Seed: ${seeds.map(s => IR[s].name).join(' + ')} · ${cluster.length} cards · ${inner.length} links (${seedInfo.links.length} drawn) · node size = personalized PageRank from the seeds · ${Math.round(performance.now() - t0)} ms`;
+}
+$('seed-q').addEventListener('input', () => {
+  const q = $('seed-q').value.trim().toLowerCase();
+  if (q.length < 2) { $('seed-results').innerHTML = ''; return; }
+  const hits = POOL.ids.filter(i => IR[i].cat !== 'LEADER' && legalHere(IR[i]) && (i.toLowerCase().includes(q) || IR[i].name.toLowerCase().includes(q))).slice(0, 30);
+  $('seed-results').innerHTML = hits.map(i => `<button data-seed="${esc(i)}" title="${esc((IR[i].colors || []).join('/') + ' · ' + IR[i].cat + (IR[i].cost != null ? ' · cost ' + IR[i].cost : ''))}">${esc(i)} ${esc(IR[i].name)}</button>`).join('') || '<span class="meta">No legal card matches.</span>';
+});
+
+// ---------------------------------------------------------------- view switching, inputs
+function syncView() {
+  $('v-deck').classList.toggle('on', view === 'deck'); $('v-seed').classList.toggle('on', view === 'seed');
+  $('seed-bar').hidden = view !== 'seed';
+  ['t-chains', 't-ghosts'].forEach(id => { $(id).style.display = view === 'seed' ? 'none' : ''; });
+}
+$('v-deck').addEventListener('click', () => { if (view === 'deck') return; view = 'deck'; syncView(); nodes = []; if (Object.keys(deck.qty).length) { location.hash = deck.name ? 'deck=' + deck.name : ''; setDeck(deck.name, deck.qty); } else { buildGraph(); renderSide(); renderDash(); } });
+$('v-seed').addEventListener('click', () => { if (view === 'seed') return; view = 'seed'; syncView(); nodes = []; runSeed(); $('seed-q').focus(); });
+$('deck-select').addEventListener('change', ev => { const n = ev.target.value; if (!n) return; nodes = []; location.hash = 'deck=' + n; loadSaved(n); });
+$('format').addEventListener('change', ev => { format = ev.target.value; if (view === 'seed') runSeed(); else if (Object.keys(deck.qty).length) setDeck(deck.name, deck.qty); });
+$('paste-btn').addEventListener('click', () => { $('paste-box').hidden = !$('paste-box').hidden; if (!$('paste-box').hidden) $('paste-text').focus(); });
+$('paste-close').addEventListener('click', () => { $('paste-box').hidden = true; });
+$('paste-go').addEventListener('click', () => {
+  const { entries, bad } = parseDeckLines($('paste-text').value, id => /^[A-Z]{1,4}\d{0,3}-\d{1,4}(?:_[pr]\d{1,2})?$/.test(id));
+  const qty = {}, unknown = [];
+  entries.forEach(({ id, n }) => { if (!addCard(qty, id, n)) unknown.push(id); });
+  $('paste-msg').textContent = `${entries.length - unknown.length} cards read` + (bad.length ? ` · ${bad.length} lines skipped` : '') + (unknown.length ? ` · not in the card list: ${unknown.slice(0, 6).join(', ')}` : '');
+  if (!Object.keys(qty).length) return;
+  nodes = []; location.hash = '';
+  $('deck-select').value = '';
+  setDeck('', qty);
+});
+function fromHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  let m;
+  if ((m = h.match(/^seed=([A-Z0-9,_-]+)$/i))) { seeds = m[1].split(',').filter(i => VALID_ID.test(i) && IR[i]).slice(0, 3); view = 'seed'; syncView(); runSeed(); return; }
+  if ((m = h.match(/^deck=([A-Za-z0-9_-]{1,64})$/)) && NAMES.includes(m[1])) { loadSaved(m[1]); return; }
+  renderSide();
+  $('status').textContent = `${Object.keys(IR).length} cards loaded · pick a deck`;
+}
+
+function howText(cov) {
+  return `<p><b>The card text</b> is parsed every night (scripts/parse_effects.py) into abilities: timing, conditions, costs and effects, each kept with its exact text. ` +
+    `${cov ? `Right now ${(cov.chars * 100).toFixed(1)}% of all effect text is classified and ${cov.fully_parsed} of ${cov.cards} cards are fully parsed; ` : ''}` +
+    `a phrase no pattern covers is shown <span class="unp">like this</span> on the card and is never guessed.</p>` +
+    `<p><b>Links</b> (edges) come from what each ability produces and uses: e.g. Camie's “rest up to 1 … cost of 2 or less” produces a rested Character, which Megalo's “K.O. … rested Characters” uses. ` +
+    `Weight = base for the type (state 1, cheat 1, leader 0.8, tutor 0.7, enable 0.6, fuel 0.5, named 0.5, anti −0.6) × specificity (1 for a filter matching ≤ 4 cards, falling to 0.35 for broad ones) × overlap (the share of one card's targets the other can use). ` +
+    `In a deck it's × √(copies A × copies B) ÷ 4. The “measured” value is reserved for simulations later.</p>` +
+    `<p><b>Rules used</b> (data/rules/comprehensive_rules.txt): 5-1-2 (50 cards, 10 DON!!, the Leader's colors, 4 copies), 5-2-1-6 (opening hand of 5), 6-3-1 (no draw on the first player's turn 1), 6-4-1 (2 DON!! a turn, 1 on the first player's first turn), 6-5-5-2 (+1000 power per given DON!!), 7-1-4-1 (an attack wins at greater or equal power). ` +
+    `A Leader's own deck rules (e.g. a 6-card DON!! deck, “only {East Blue} cards”) and “any number of this card” are applied. The ban list is not checked yet.</p>` +
+    `<p><b>Bandai's lens</b>: they balance by Leader, and treat some <i>pairs</i> of cards as the unit of balance (banned pairs). That's why the links between cards, not single cards, are the main object here.</p>`;
+}
+boot();
+</script>
+<script src="status-banner.js"></script>
+</body>
+</html>

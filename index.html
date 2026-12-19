@@ -677,6 +677,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
 }
 </style>
+<script src="deck-list.js"></script>
 </head>
 <body>
 <h1>OPTCG Utility Cards</h1>
@@ -3295,16 +3296,11 @@ function copyDeck() {
 // Alt-art ids (OP15-083_p1) count as the card. Cards not in the card list, and lines that aren't a
 // card, are shown and left out. Nothing changes until Add / Replace; then it's ordinary Change Log
 // lines (Deck +4 …), so it can be undone like any other change.
-const DECK_LINE = /^(?:(\d{1,2})\s*[x×*]?\s*)?([A-Z]{1,4}\d{0,3}-\d{1,4}(?:_[PR]\d{1,2})?)(?![\w-])(?:\s*[x×*]\s*(\d{1,2})\b)?/i;
+// the line format (DECK_LINE, parseDeckLines) lives in deck-list.js, shared with deck-lab.html
 function parseDeckList(text) {
-  const qty = new Map(), bad = [], unknown = [];
-  String(text || '').split(/\r?\n/).forEach(raw => {
-    const line = raw.trim();
-    if (!line || /^(\/\/|#)/.test(line)) return;
-    const m = line.match(DECK_LINE);
-    const n = m ? Number(m[1] || m[3] || 1) : 0;
-    const id = m ? m[2].toUpperCase().replace(/_([PR])(\d+)$/, (_, a, d) => `_${a.toLowerCase()}${d}`) : '';
-    if (!m || !VALID_ID.test(id) || !(n > 0)) { bad.push(line.slice(0, 60)); return; }
+  const qty = new Map(), unknown = [];
+  const { entries, bad } = parseDeckLines(text, id => VALID_ID.test(id));
+  entries.forEach(({ id, n }) => {
     const num = baseId(id), main = mainIdByBase[num] || (cardById(num) ? num : null);
     if (!main) { if (!unknown.includes(num)) unknown.push(num); return; }
     qty.set(main, (qty.get(main) || 0) + n);

@@ -540,6 +540,39 @@ def fetch_optcgjson():
     return cards
 
 
+# Card text the source prints with the attribute name missing ("your attribute Characters", "has the
+# attribute"): the official list and TCGplayer both drop it on these cards. Each fix applies only while the
+# broken wording is still there, so a corrected source wins. Checked by the owner (2026-12-19): all <Slash>.
+TEXT_FIXES = {
+    "OP06-026": [("your attribute Characters", "your <Slash> attribute Characters")],
+    "ST32-003": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,"),
+                 ("or has the attribute from your hand", "or has the <Slash> attribute from your hand")],
+    "ST32-004": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,")],
+    "ST32-005": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,")],
+}
+# the gap itself, to list any other card that has it (a warning in the log, nothing changed)
+ATTR_GAP = re.compile(r"\b(?:your|the|1|an?) attribute\b|\bhas the attribute\b")
+
+
+def apply_text_fixes(by_id):
+    for cid, fixes in TEXT_FIXES.items():
+        for vid, c in by_id.items():
+            if vid == cid or vid.startswith(cid + "_"):
+                for old, new in fixes:
+                    if old in c.get("effect", ""):
+                        c["effect"] = c["effect"].replace(old, new)
+    # an alt-art printing with the gap whose base card prints the name: take the base text when the two
+    # are the same apart from the missing "<Slash> " (nothing is guessed)
+    for vid, c in by_id.items():
+        base = by_id.get(vid.split("_")[0])
+        if "_" in vid and base and ATTR_GAP.search(c.get("effect", "")):
+            if re.sub(r"[<＜][A-Za-z]+[>＞] ", "", base.get("effect", "")) == c["effect"]:
+                c["effect"] = base["effect"]
+    gaps = sorted(cid for cid, c in by_id.items() if ATTR_GAP.search(c.get("effect", "") + " " + c.get("trigger", "")))
+    if gaps:
+        print(f"WARNING: card text with a missing attribute name (add to TEXT_FIXES once checked): {', '.join(gaps)}")
+
+
 def main():
     os.makedirs("data", exist_ok=True)
     source = "official"
@@ -573,6 +606,8 @@ def main():
             by_id, source = {}, "none"
         for c in by_id.values():
             c["source"] = "optcgjson"
+
+    apply_text_fixes(by_id)
 
     # Safety guard: never replace a good CSV with an empty or badly shrunk one.
     old_rows = {}
