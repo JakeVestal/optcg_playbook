@@ -264,7 +264,8 @@ Everything else is a static file that the nightly job refreshes.
     own file):
     - `saved_states/collection.json` (version 3): `owned: [{id, pid?, qty}]`, manual changes from
       +Own and −. A missing pid means "version not specified". qty can be negative, e.g. a
-      purchased card that was traded away. Plus `version`, `updatedAt`.
+      purchased card that was traded away. Plus `trades` (the trade record, §17; written only once
+      there is a trade), `version`, `updatedAt`.
     - `saved_states/receiving.json` (version 1):
       `purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed, changedAt,
       missingAt?, from?, note?}]`, imported TCGplayer order lines with the **real price paid**
@@ -983,7 +984,7 @@ page loaded it, in which case the first save wins.
   | File | Changes box column | Holds |
   |---|---|---|
   | `<deck>.json` | Card Organization | `{version: 2, deck, table, setAside, renamedFrom?}` of one saved deck (§5 Load Deck) |
-  | `collection.json` | Collection | owned cards (manual changes) |
+  | `collection.json` | Collection | owned cards (manual changes) and the trade record (§17) |
   | `receiving.json` | Receiving | TCGplayer orders: purchase lines + imported order keys |
   | `default.json` | none | the default filters; never written by the page |
 
@@ -1056,7 +1057,9 @@ page loaded it, in which case the first save wins.
     standard)" when the versions of ours changed with the same count, or "<card>: another
     printing of the card (same copies)" when only its id did. (Checked 2026-12-01 for every
     operation on the page: each one shows a line, and undoing its lines leaves nothing unsaved.)
-  - **Collection** (`collectionChanges()`): owned +/− per card and version.
+  - **Collection** (`collectionChanges()`): owned +/− per card and version, and one "Trade: gave …;
+    got … · we paid $…" line per trade not saved yet (its cards are left out of the per-version lines,
+    so undoing the line takes the whole trade back out, `undoTrade()`).
   - **Receiving** (`receivingChanges()`; first `settleReceiving()`: a line that's back exactly as
     saved except its `changedAt`, e.g. Arrived then ↩, gets its saved `changedAt` back, so it's not
     "unsaved"): one "Imported from TCGplayer" line per order, Arrived,
@@ -1179,8 +1182,9 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
   the scraper banner) but keeps rendering, so switching shows it up to date. The value graph (and
   Plotly) waits until the desktop site is shown (`valuePlotPending`).
 - **Screens** (URL hash, so the phone's Back button works; ‹ in the top bar goes back):
-  - **Home** `#/`: four big buttons (Collection, Receiving, Deck, Market value) with a count each; quieter links
-    to Market, Rules & Regulations and Rotation (they open in
+  - **Home** `#/`: five big buttons (Collection, **Enter a trade** (§17; opens the trade pop-up, its line
+    says how many trades are recorded or what's entered and not accepted yet), Receiving, Deck, Market
+    value) with a count each; quieter links to Past trades, Market, Rules & Regulations and Rotation (they open in
     their own window, so the app keeps its place); "Refresh" and "Desktop site" at the bottom.
   - **Collection** `#/collection`: "Our cards" = one compact row per card number (copies, number,
     color, versions, value of our copies), search (name, number, color) and a sort menu. "Add a
@@ -1245,3 +1249,77 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
 - **Testing:** the Node page harness with `mobile.js` appended (routing, screens, saving, coming
   back to the app with two pages), and 390×844 screenshots through the iframe wrapper (§15) with
   `?view=mobile`.
+
+## 17. Trades (card shows)
+
+Added 2026-12-19. Jacob and Ana swap cards at a show: cards we own go out, cards we want come in, and
+cash makes up the difference. One pop-up serves both sites (`#trade-modal`, `openTrade()` in
+`index.html`): the Collection box's **Enter a trade** on the desktop, the home screen's **Enter a trade**
+block on the phone. **Past trades** (`#trades-modal`, `openTrades()`) is the record.
+
+- **Two sides:** **Outflow · we give** (red) and **Inflow · we get** (green), side by side; stacked when
+  the window is under 600px wide (a phone held upright). A phone held sideways (under 520px tall) keeps
+  them side by side, fills the screen clear of the notch (`env(safe-area-inset-*)`), drops the help
+  line and pins the cash row in one line at the bottom (`.tr-foot`, sticky everywhere).
+  - Each side lists its cards (picture, card, version and set, market price each and the line's total,
+    − / + copies, ×) with the side's copies and value in its header, and a search under it (2+ letters).
+  - **Outflow** searches only our collection, by version (`ownedMap()` keys, so an old "version not
+    specified" copy stored under an alt-art id comes out of that exact entry). Never more copies than we
+    have; a copy used in a deck asks first (`usedCopyNote()`, "Trade it anyway?").
+  - **Inflow** searches every card; a card with several TCGplayer versions shows them (picture, set,
+    price) to pick one, so an alt art goes in as that alt art. A card TCGplayer doesn't sell goes in
+    with no version.
+- **Calculate cash flow** (`calcTradeCash()`): value in − value out at TCGplayer market prices
+  (`priceOf()`: a version at its own price, no version at the standard version). Positive: we pay
+  them; negative: they pay us. It sets **We pay them / They pay us** and the amount, and says "At
+  market prices a fair trade means we pay them $0.53 ($31.28 − $30.75)". The amount stays editable (a
+  round number, or a straight swap at $0); the line then says how far the cash is from market. Changing
+  the cards afterwards says to calculate again. Cards with no market price count as $0, with a warning.
+- **Accept trade** (`acceptTrade()`; confirms with the full list and the cash) **saves at once** (the
+  owner's choice): it adds the trade to `collection.json`'s `trades`, takes the Outflow copies out of
+  the collection and puts the Inflow ones in as manual changes (`owned`: a copy that came from an order
+  goes negative there, which is what "qty can be negative" is for), then runs `saveAllChanges()` (the
+  password box if needed; other unsaved changes save with it; first save wins). Then:
+  - **saved:** the pop-up shows "✓ Trade saved" with the trade and empties for the next one;
+  - **not saved** (password cancelled, network): it stays a Change Log line ("Trade: …") and the
+    pop-up says so; Accept again replaces it (same `tradeKey`, never counted twice), or Save changes;
+  - **refused** (someone else saved the collection first): the usual "NOT saved" message, the page
+    shows their collection, and the trade stays filled in to accept again.
+- **Stored** in `collection.json`, so the record and the collection change are one file, one commit:
+  `trades: [{key, date, at, out: [{id, pid?, qty, price}], in: [...], cash, fair, note?}]` (`key`
+  `t-…`, `price` = one copy's market price that day or null, `cash` = what we paid, negative = they
+  paid us, `fair` = value in − value out that day, `note` = "With / where", ≤ 200 characters, public,
+  `reverses` = on a deletion, the key of the trade it deleted).
+  Validated on every load and draft restore (`cleanTrades()`); the draft (`optcg-draft`) carries it.
+  The record never changes the counts by itself: a trade's cards are already in `owned`.
+- **Delete a trade** (button in the trade pop-up and in Past trades; `#trade-del-modal`,
+  `openTradeDelete()`, `deleteSelectedTrades()`; asked for by the owner as "the most responsible way"):
+  a list of the saved trades that still count, each with a checkbox (when, note, gave, got, cash).
+  **OK: delete N trades** enters each one's **reverse trade** (`reverseOf()`: Outflow and Inflow swapped
+  at the deleted trade's prices, the cash turned around, `reverses` = its key, note "Deletes the trade
+  of …") and saves at once, like Accept; then Past trades opens. Nothing is erased: the deleted trade
+  stays in the record, marked.
+  - Not listed: deletions, trades already deleted, and trades not saved yet (undo those from the Change
+    Log; the dialog says so).
+  - A trade whose Inflow cards the collection no longer has (traded on, sold) is greyed out with the
+    reason (`tradeDelShort()`, checked again for the picked trades together); copies a deck uses ask
+    first (`usedCopyNote()`).
+  - Not saved / refused: as for Accept (a "Trade deleted (the one of …)" Change Log line that undoes, or
+    pick again).
+- **Past trades:** newest first: when, the note, Gave / Got with pictures, versions and that day's
+  prices, the cash, what market prices said, the **net for us that day** (value in − value out − cash
+  paid) and what both sides are worth today. A header adds up all trades (cards given / got, cash paid
+  / received). A trade not saved yet is marked. A deleted trade is dimmed and struck through ("deleted
+  <date> (reversed)"); its deletion is a dashed entry ("Deletion", Gave back / Got back, the cash turned
+  around). Totals and counts (`activeTrades()`: the header, the desktop's "Past trades (N)", the phone's
+  home block) leave out both.
+- **Not in the value graph's spend line** (the owner's choice): TCGPlayer Total Spend stays TCGplayer
+  orders only. The Collection line moves with the trade's cards, like any other collection change. The
+  nightly `market_value.py` reads only `owned` and ignores `trades`.
+- **Not built:** editing a saved trade (delete it and enter it again), per-card prices other than
+  TCGplayer market, and keeping a half-entered trade through the phone app being closed (it lives in page
+  memory until Accept; the owner is fine re-entering it).
+- **Testing:** a headless Chrome driven over the DevTools protocol (Node 24's built-in WebSocket) at
+  1400×900, 390×844 and 844×390, with `workerCall` and `getPassword` replaced in the page by stubs, so
+  nothing reaches GitHub: Accept saved, refused, and not saved then accepted again, plus undo from the
+  Change Log; Delete a trade saved, not saved then undone, and a trade whose card is gone greyed out.

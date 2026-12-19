@@ -490,6 +490,111 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 .pw-user { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .pw-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
+/* Enter a trade / Past trades. Under the other pop-ups (Save changes may ask about the deck) */
+.tr-modal { z-index: 990; }
+.tr-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-width: 1100px; width: 94%; box-sizing: border-box; }
+.tr-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.tr-top h3 { margin: 0; color: var(--gold); }
+.tr-top-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.tr-help { margin: 0 0 10px; }
+.tr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.tr-side { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--panel-2); }
+.tr-side h4 { margin: 0 0 6px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.tr-out { border-color: rgba(248, 81, 73, 0.55); } .tr-out h4 { color: #ff7b72; }
+.tr-in { border-color: rgba(63, 185, 80, 0.55); } .tr-in h4 { color: #3fb950; }
+.tr-tot { margin-left: auto; color: var(--gold); font-size: 0.9em; }
+.tr-empty { margin: 4px 0 8px; }
+.tr-pic { width: 40px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; background: #0b1220; flex-shrink: 0; cursor: zoom-in; max-width: none; max-height: none; }
+.tr-line, .th-line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.tr-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 0.88em; }
+.tr-txt .meta { font-size: 0.85em; }
+.tr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-step { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.tr-step button { min-width: 34px; min-height: 34px; padding: 0 8px; border-radius: 8px; }
+.tr-step b { min-width: 2ch; text-align: center; }
+.tr-step .tr-x { margin-left: 4px; }
+.tr-q, .tr-note input, .tr-cash input { box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font-size: 16px; }
+.tr-q { display: block; width: 100%; margin: 8px 0 4px; }
+.tr-res { display: flex; flex-direction: column; gap: 2px; }
+.tr-hit { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 6px; border-radius: 8px;
+  background: transparent; border: 1px solid transparent; color: var(--text); }
+.tr-hit:hover { background: var(--panel); border-color: var(--border); }
+.tr-hit > b { color: var(--gold); font-size: 0.9em; flex-shrink: 0; }
+.tr-vhead { margin: 6px 0; font-size: 0.9em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tr-vers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.tr-ver { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 8px; font-size: 0.78em; text-align: center;
+  background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+.tr-ver img { width: 100%; max-width: 110px; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; max-height: none; }
+.tr-ver b { color: var(--gold); }
+.tr-note { display: block; margin: 10px 0 0; font-size: 0.82em; color: var(--muted); }
+.tr-note input { display: block; width: 100%; margin-top: 4px; }
+.tr-foot { position: sticky; bottom: 0; z-index: 2; margin: 10px -16px -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel); border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; }
+.tr-vals { font-size: 0.92em; margin-bottom: 8px; }
+.tr-vals b { color: var(--gold); }
+.tr-cashrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tr-calc { font-weight: 600; }
+.tr-seg { display: flex; gap: 2px; padding: 2px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; }
+.tr-seg button { background: transparent; border: 0; border-radius: 7px; padding: 7px 10px; color: var(--muted); }
+.tr-seg button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.tr-cash { display: flex; align-items: center; gap: 4px; font-weight: 700; color: var(--gold); }
+.tr-cash input { width: 6.5em !important; min-width: 0; flex: 0 0 auto; font-weight: 600; }
+.tr-accept { margin-left: auto; font-weight: 700; padding: 9px 18px; }
+.tr-fair { margin-top: 6px; }
+.tr-warn { color: #d29922; }
+.tr-msg { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.88em; background: var(--panel-2); border: 1px solid var(--border); }
+.tr-msg.warn { background: #3a2a10; border-color: #d29922; color: #ffe2a8; }
+.tr-receipt { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #1e3a2f; border: 1px solid #3fb950; font-size: 0.9em; }
+.tr-receipt b { color: #3fb950; }
+.th-trade { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: var(--panel-2); }
+.th-trade.pending { border-color: #d29922; }
+.th-head { margin-bottom: 6px; }
+.th-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.th-side { min-width: 0; }
+.th-side h5 { margin: 0 0 2px; font-size: 0.9em; }
+.th-side.out h5 { color: #ff7b72; } .th-side.in h5 { color: #3fb950; }
+.th-line .tr-pic { width: 32px; }
+.th-cash { margin-top: 8px; font-size: 0.88em; }
+.th-trade.deleted { opacity: 0.55; }
+.th-trade.deleted .th-sides { text-decoration: line-through; text-decoration-color: rgba(230, 237, 243, 0.4); }
+.th-trade.reversal { border-style: dashed; }
+.th-why { margin: 0 0 6px; }
+.td-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.td-row input { width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; }
+.td-row.blocked { cursor: default; opacity: 0.7; }
+.td-row .tr-txt { gap: 3px; }
+.td-out { color: #ff7b72; font-weight: 600; } .td-in { color: #3fb950; font-weight: 600; }
+.td-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.td-foot button { padding: 9px 18px; }
+/* narrow, upright: the two sides stack (a phone held sideways keeps them side by side) */
+@media (max-width: 600px) {
+  .tr-sides { grid-template-columns: 1fr; }
+  .tr-accept { margin-left: 0; flex: 1 1 100%; padding: 12px; }
+  .tr-calc { flex: 1 1 100%; padding: 10px; }
+}
+@media (max-width: 480px) { .th-sides { grid-template-columns: 1fr; } }
+/* a phone held sideways (short screen): the pop-up fills the screen, clear of the notch, the help line
+   goes and the cash row stays on one line pinned at the bottom */
+@media (max-height: 520px) and (min-width: 601px) {
+  .tr-modal { padding-top: 0 !important; }
+  .tr-modal > .tr-box { width: 100% !important; max-width: none !important; min-height: 100%; border-radius: 0; border: 0;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); }
+  .tr-top { position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .tr-top h3 { font-size: 1em; }
+  .tr-help { display: none; }
+  .tr-foot { margin: 8px calc(-1 * max(12px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(12px, env(safe-area-inset-left, 0px)));
+    padding: 6px max(12px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); border-radius: 0; }
+  .tr-vals { margin-bottom: 4px; font-size: 0.85em; }
+  .tr-cashrow { flex-wrap: nowrap; gap: 6px; }
+  .tr-cashrow button, .tr-seg button { padding: 7px 9px; font-size: 0.85em; white-space: nowrap; }
+  .tr-cash input { width: 5.5em !important; }
+  .tr-fair { margin-top: 3px; font-size: 0.8em; }
+}
+/* phones: pop-ups fill the screen with 12px sides and 24px under (the phone rules below) */
+@media (max-width: 700px) {
+  .tr-foot { margin: 10px -12px -24px; padding-left: 12px; padding-right: 12px; border-radius: 0; }
+}
 /* ---------- Phones (max 700px wide) and touch screens. Wider screens keep the layout above. */
 .site-switch { display: none; }
 @media (pointer: coarse), (max-width: 700px) { .site-switch { display: inline; } }
@@ -794,6 +899,8 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <div class="btn-row">
         <button class="secondary" onclick="reloadCollection()" title="Load the latest Collection, orders and saved decks from GitHub, to see what was saved from another device (asks first if you have unsaved Collection or Receiving changes)">Reload</button>
         <button class="secondary" onclick="openViewCollection()" title="Every card you own as a picture grid, with how many and the market price">View collection</button>
+        <button class="secondary" onclick="openTrade()" title="At a card show: the cards we give, the cards we get, the fair cash at market prices; Accept saves it and updates the collection">Enter a trade</button>
+        <button class="secondary" id="trades-btn" onclick="openTrades()" title="Every trade we've recorded: what we gave, what we got, the cash and the market prices that day">Past trades</button>
         <button class="secondary" id="specify-btn" onclick="openSpecify()" title="Go through owned cards whose version (which art) isn't recorded yet and pick the ones you have">Specify versions</button>
         <a href="#" class="help-link" onclick="openImport(); return false;" title="Bookmark setup, or paste an import if the bookmark couldn't open this page">Import help / paste</a>
       </div>
@@ -997,6 +1104,85 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   </div>
 </div>
 
+<!-- Enter a trade (a card show): Outflow (we give) and Inflow (we get) side by side, cash, Accept -->
+<div class="modal tr-modal" id="trade-modal" onclick="closeTrade()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div class="tr-box" onclick="event.stopPropagation()">
+    <div class="tr-top">
+      <h3>Enter a trade</h3>
+      <div class="tr-top-btns">
+        <button class="secondary" onclick="clearTrade()" title="Empty both sides and the cash (nothing saved changes)">Clear</button>
+        <button class="secondary" onclick="openTrades()" title="Every trade we've recorded">Past trades</button>
+        <button class="secondary" onclick="openTradeDelete()" title="Pick saved trades to delete: each gets its reverse trade, saved at once">Delete a trade</button>
+        <button onclick="closeTrade()">Close</button>
+      </div>
+    </div>
+    <div id="tr-done"></div>
+    <p class="meta tr-help">Add what we give (Outflow) and what we get (Inflow), tap <b>Calculate cash flow</b>, change the cash if the
+      other side wants a round number, then <b>Accept trade</b>: it's saved at once and the collection is updated.</p>
+    <div class="tr-sides">
+      <section class="tr-side tr-out">
+        <h4>Outflow <span class="meta">· we give</span><span class="tr-tot" id="tr-out-tot"></span></h4>
+        <div id="tr-out-lines"></div>
+        <input id="tr-out-q" class="tr-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="renderTradeFind('out')"
+          placeholder="Add one of our cards: name or number" aria-label="Search our collection for a card we give">
+        <div id="tr-out-res" class="tr-res"></div>
+      </section>
+      <section class="tr-side tr-in">
+        <h4>Inflow <span class="meta">· we get</span><span class="tr-tot" id="tr-in-tot"></span></h4>
+        <div id="tr-in-lines"></div>
+        <input id="tr-in-q" class="tr-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="tradeVers = null; renderTradeFind('in')"
+          placeholder="Add any card: name or number" aria-label="Search every card for a card we get">
+        <div id="tr-in-res" class="tr-res"></div>
+      </section>
+    </div>
+    <label class="tr-note">With / where (optional, e.g. "vendor at table 12, Collect-A-Con"; saved in the public repo)
+      <input id="tr-note" type="text" maxlength="200" autocomplete="off" oninput="tradeDraft.note = this.value"></label>
+    <div class="tr-foot">
+      <div class="tr-vals" id="tr-vals"></div>
+      <div class="tr-cashrow">
+        <button class="tr-calc" onclick="calcTradeCash()" title="Work out the fair cash at TCGplayer market prices: what we get minus what we give">Calculate cash flow</button>
+        <div class="tr-seg" role="group" aria-label="Who pays the cash">
+          <button data-dir="pay" onclick="tradeSetDir('pay')" title="We pay the other side">We pay them</button>
+          <button data-dir="get" onclick="tradeSetDir('get')" title="The other side pays us">They pay us</button>
+        </div>
+        <label class="tr-cash">$<input id="tr-cash" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Cash amount" oninput="tradeCashInput()"></label>
+        <button class="active tr-accept" id="tr-accept" onclick="acceptTrade()" title="Record the trade, take the Outflow cards out of the collection, put the Inflow cards in, and save now">Accept trade</button>
+      </div>
+      <div class="tr-fair meta" id="tr-fair"></div>
+      <div id="tr-msg"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal tr-modal" id="trades-modal" onclick="closeTrades()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div class="tr-box" style="max-width:960px;" onclick="event.stopPropagation()">
+    <div class="tr-top">
+      <h3>Past trades</h3>
+      <div class="tr-top-btns">
+        <button class="secondary" onclick="closeTrades(); openTrade()" title="Record a new trade">Enter a trade</button>
+        <button class="secondary" onclick="openTradeDelete()" title="Pick saved trades to delete: each gets its reverse trade, saved at once">Delete a trade</button>
+        <button onclick="closeTrades()">Close</button>
+      </div>
+    </div>
+    <div id="trades-list"></div>
+  </div>
+</div>
+
+<div class="modal tr-modal" id="trade-del-modal" onclick="closeTradeDelete()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
+  <div class="tr-box" style="max-width:640px;" onclick="event.stopPropagation()">
+    <div class="tr-top">
+      <h3>Delete a trade</h3>
+      <div class="tr-top-btns"><button onclick="closeTradeDelete()">Cancel</button></div>
+    </div>
+    <p class="meta tr-help">Pick the trades to delete, then OK. Each one gets its <b>reverse trade</b>, saved at once: the cards we got
+      come back out of the collection, the cards we gave go back in, and the cash is turned around. Both stay in Past trades, marked.</p>
+    <div id="trade-del-list"></div>
+    <div id="trade-del-msg"></div>
+    <div class="td-foot"><button onclick="closeTradeDelete()">Cancel</button>
+      <button class="danger" id="trade-del-ok" onclick="deleteSelectedTrades()" disabled>OK</button></div>
+  </div>
+</div>
+
 <!-- Check in an order: how many of each card arrived; the rest is logged as Missing -->
 <div class="modal" id="checkin-modal" onclick="closeCheckIn()" style="overflow-y:auto; align-items:flex-start; padding-top:40px;">
   <div style="background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:640px; width:92%;" onclick="event.stopPropagation()">
@@ -1141,6 +1327,7 @@ let table = [];   // [{id, qty, pid?}] cards being considered; pid = a specific 
 let hideIn = new Set();   // 'deck' | 'table' | 'owned' | 'mail': hide cards already in those lists
 let mainIdByBase = {};    // base card number -> id of the card shown in the main list
 let owned = [];            // cards we own, manual changes [{id, pid?, qty}] (collection.json, see "Saved files")
+let trades = [];           // trades at card shows (collection.json `trades`, see "Trades")
 let purchases = [];        // imported TCGplayer order lines (receiving.json)
 let importedOrders = [];   // hashes of imported order numbers (receiving.json)
 let setAside = new Set();
@@ -2325,10 +2512,14 @@ function settleReceiving() {
   });
 }
 
+// A trade that isn't saved yet is one line ("Trade: gave …, got …"); its cards are left out of the
+// per-version lines, so undoing it takes the whole trade back out (pendingTradeDelta()).
 function collectionChanges() {
-  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned), out = [];
-  new Set([...Object.keys(B), ...Object.keys(M)]).forEach(k => {
-    const d = (M[k] || 0) - (B[k] || 0);
+  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned), T = pendingTradeDelta(), out = [];
+  pendingTrades().forEach(t => out.push({ cls: 'add', text: tradeLine(t), undo: () => undoTrade(t.key),
+    tip: 'takes this trade back out: its cards go back into (or out of) the collection, and its record goes' }));
+  new Set([...Object.keys(B), ...Object.keys(M), ...Object.keys(T)]).forEach(k => {
+    const d = (M[k] || 0) - (B[k] || 0) - (T[k] || 0);
     if (d) {
       const { id, pid } = splitKey(k);
       out.push({ cls: d > 0 ? 'add' : 'del', text: `${signed(d)} ${nameOf(id, pid)}${pid ? '' : ' (version not specified)'}`,
@@ -2413,9 +2604,10 @@ function restoreUpgrade(num, pid) {
   const saved = cleanOrg(orgBase.state).table.find(d => d.pid === pid && baseId(d.id) === num);
   table = table.filter(d => !(d.pid === pid && baseId(d.id) === num)).concat(saved ? [saved] : []);
 }
-function restoreOwned(k) {
-  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned);
-  if (B[k]) M[k] = B[k]; else delete M[k];
+function restoreOwned(k) {   // (keeping the copies an unsaved trade moved)
+  const B = keyMap(sharedFiles.collection.state.owned), M = keyMap(owned), T = pendingTradeDelta();
+  const want = (B[k] || 0) + (T[k] || 0);
+  if (want) M[k] = want; else delete M[k];
   owned = fromKeyMap(M);
 }
 // An order line back exactly as saved (status, copies, missing record, note); lines split off it that
@@ -2454,6 +2646,7 @@ function undoAll() {
   pendingRename = null; pendingDelete = false; reassigns = [];
   if (!collectionLoadError) {
     owned = deepCopy(sharedFiles.collection.state.owned);
+    trades = cleanTrades(sharedFiles.collection.state.trades);
     purchases = deepCopy(sharedFiles.receiving.state.purchases);
     importedOrders = deepCopy(sharedFiles.receiving.state.orders);
   }
@@ -2525,6 +2718,7 @@ function renderChanges() {
   lastChangeCount = n;
   renderDeckBanner();   // the Leader or the deck size may have changed
   draftSoon();          // keep this device's draft of unsaved changes current
+  tradesChanged();       // the trade pop-ups, if open, and "Past trades (N)"
   if (typeof mobileRender === 'function') mobileRender();   // the mobile site's screens (mobile.js)
 }
 // Asked when the Change Log shows a new change and no password is remembered (the first change, or
@@ -3336,6 +3530,9 @@ function renderLock() {
 //                    manual changes from +Own and −. pid is the TCGplayer product id of the version
 //                    (missing = "version not specified"). qty can be negative, e.g. a purchased card
 //                    that was later traded away.
+//                    + trades: [{key, date, at, out: [{id, pid?, qty, price}], in: [...], cash, fair?,
+//                    note?}], the record of every accepted trade (see "Trades"). A trade's cards are
+//                    already counted in owned (−qty for out, +qty for in); the record says why.
 //   receiving.json   { version: 1, purchases: [...], orders: [orderKey], updatedAt }   (Receiving)
 //                    purchases: [{key, order, date, est, id, pid, qty, price, arrived, removed,
 //                    changedAt, missingAt?, from?, note?}], imported TCGplayer order lines with the
@@ -3352,7 +3549,7 @@ const COLLECTION_NAME = 'collection', RECEIVING_NAME = 'receiving';
 const RESERVED_NAMES = ['default', COLLECTION_NAME, RECEIVING_NAME];
 const DECK_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 let sharedFiles = {
-  collection: { sha: null, state: { owned: [] } },
+  collection: { sha: null, state: { owned: [], trades: [] } },
   receiving: { sha: null, state: { purchases: [], orders: [] } },
   decks: {}   // name -> { sha, state: { deck, table, setAside } }
 };
@@ -3408,9 +3605,46 @@ function cleanPurchases(list) {
 }
 const cleanOrders = list => [...new Set((Array.isArray(list) ? list : [])
   .filter(k => typeof k === 'string' && /^[0-9a-z_-]{1,64}$/i.test(k)))].sort();
+// Trades (collection.json `trades`): validated like every saved file (keys go inside onclick).
+// out / in: [{id, pid?, qty, price}] (price = the market price of one copy when the trade was made,
+// null if TCGplayer had none); cash: what we paid the other side, negative = they paid us; fair: what
+// market prices said the cash should be (value in − value out), when it was calculated; reverses: this
+// record is the reverse trade that deleted the trade with that key ("Delete a trade").
+const TRADE_KEY = /^t-[0-9a-z]{4,40}$/;
+const TRADE_MAX_LINES = 60;
+const cents = v => Math.round(v * 100) / 100;
+const numOrNull = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+function cleanTradeSide(list) {
+  const out = [];
+  (Array.isArray(list) ? list : []).slice(0, TRADE_MAX_LINES).forEach(x => {
+    const id = String(x && x.id || ''), qty = Math.floor(Number(x && x.qty));
+    const pid = x && x.pid != null && /^\d{1,12}$/.test(String(x.pid)) ? Number(x.pid) : null;
+    const price = numOrNull(x && x.price);
+    if (!VALID_ID.test(id) || !(qty > 0 && qty <= 999)) return;
+    out.push({ id, ...(pid ? { pid } : {}), qty, price: price != null && price >= 0 ? cents(price) : null });
+  });
+  return out;
+}
+function cleanTrades(list) {
+  const out = new Map();
+  (Array.isArray(list) ? list : []).forEach(t => {
+    if (!t || typeof t.key !== 'string' || !TRADE_KEY.test(t.key)) return;
+    const o = cleanTradeSide(t.out), i = cleanTradeSide(t.in);
+    if (!o.length && !i.length) return;
+    const cash = numOrNull(t.cash), fair = numOrNull(t.fair);
+    out.set(t.key, { key: t.key, date: ISO_DATE.test(t.date) ? t.date : '',
+      at: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(t.at || '') ? t.at : '', out: o, in: i,
+      cash: cash != null && Math.abs(cash) < 1e7 ? cents(cash) : 0,
+      ...(fair != null && Math.abs(fair) < 1e7 ? { fair: cents(fair) } : {}),
+      ...(cleanNote(t.note) ? { note: cleanNote(t.note) } : {}),
+      ...(typeof t.reverses === 'string' && TRADE_KEY.test(t.reverses) && t.reverses !== t.key ? { reverses: t.reverses } : {}) });
+  });
+  return [...out.values()].sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date) || a.key.localeCompare(b.key));
+}
 
 // Unsaved Collection / Receiving changes: the page vs the file as loaded or last saved.
-const collectionDirty = () => JSON.stringify(cleanManual(owned)) !== JSON.stringify(cleanManual(sharedFiles.collection.state.owned));
+const collectionDirty = () => JSON.stringify([cleanManual(owned), cleanTrades(trades)]) !==
+  JSON.stringify([cleanManual(sharedFiles.collection.state.owned), cleanTrades(sharedFiles.collection.state.trades)]);
 const receivingDirty = () => JSON.stringify([cleanPurchases(purchases), cleanOrders(importedOrders)]) !==
   JSON.stringify([cleanPurchases(sharedFiles.receiving.state.purchases), cleanOrders(sharedFiles.receiving.state.orders)]);
 
@@ -3636,6 +3870,454 @@ const fmtDate = iso => {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 };
 const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+// ---------- Trades (at a card show): cards we give (Outflow) for cards we get (Inflow), plus cash.
+// "Enter a trade" (Collection box; the phone's home screen) opens the trade pop-up (#trade-modal): two
+// sides side by side (stacked on a narrow screen), each with its cards (− / + copies, ×) and a search
+// to add one. Outflow comes only from our collection (a version we have, never more copies than we
+// have; copies used in a deck ask first, usedCopyNote()); Inflow is any card, in the version picked
+// from its pictures and prices. "Calculate cash flow" works out the fair cash at TCGplayer market
+// prices (value in − value out: positive = we pay them) and fills the cash field, which stays editable
+// (the other side may want a round number, or a straight swap). Accept records the trade in
+// collection.json (`trades`), takes the Outflow copies out of the collection and puts the Inflow ones
+// in (manual changes, so cards that came from an order can leave too), and saves at once through Save
+// changes (the password box if needed; first save wins). Until it's saved it's one Change Log line that
+// undoes as a whole; a refused save leaves the trade filled in, to accept again. "Past trades" is the
+// record. Trade cash is not TCGplayer spend: the value graph's spend line leaves it out.
+const blankTrade = () => ({ out: [], in: [], dir: 'pay', cash: '', note: '' });
+let tradeDraft = blankTrade();   // what's entered: out / in lines {id, pid|null, qty}; kept when the pop-up closes
+let tradeCalc = null;            // { fair, sig }: the last "Calculate cash flow" (sig = the cards it was for)
+let tradeKey = null;             // the accepted trade while it isn't saved yet (Accept again replaces it)
+let tradeVers = null;            // Inflow: the card number whose versions are on show
+let tradeMsg = null;             // { cls, html }: how the last Accept went
+let tradeDone = null;            // the trade just saved: shown on top as a receipt
+
+const savedTradeKeys = () => new Set(cleanTrades(sharedFiles.collection.state.trades).map(t => t.key));
+function pendingTrades() { const saved = savedTradeKeys(); return cleanTrades(trades).filter(t => !saved.has(t.key)); }
+// key (card|version) -> copies the trade moves into (+) or out of (−) the collection
+function tradeDelta(t, m = {}) {
+  t.out.forEach(x => { const k = verKey(x.id, x.pid); m[k] = (m[k] || 0) - x.qty; });
+  t.in.forEach(x => { const k = verKey(x.id, x.pid); m[k] = (m[k] || 0) + x.qty; });
+  return m;
+}
+function pendingTradeDelta() {
+  const m = {};
+  pendingTrades().forEach(t => tradeDelta(t, m));
+  Object.keys(m).forEach(k => { if (!m[k]) delete m[k]; });
+  return m;
+}
+const tradeValue = side => side.reduce((s, x) => s + (x.price || 0) * x.qty, 0);
+const tradeCopies = side => side.reduce((s, x) => s + x.qty, 0);
+const tradeCashText = c => (Math.abs(c) < 0.005 ? 'no cash' : c > 0 ? `we paid ${money(c)}` : `they paid us ${money(-c)}`);
+function tradeLine(t) {
+  const side = ls => ls.map(x => `${x.qty}x ${nameOf(x.id, x.pid)}`).join(', ') || 'nothing';
+  if (t.reverses) {
+    const o = cleanTrades(trades).find(x => x.key === t.reverses);
+    return `Trade deleted${o ? ` (the one of ${fmtDate(o.date) || 'unknown date'})` : ''}: gave back ${side(t.out)}; got back ${side(t.in)} · ${tradeCashText(t.cash)}`;
+  }
+  return `Trade: gave ${side(t.out)}; got ${side(t.in)} · ${tradeCashText(t.cash)}`;
+}
+const tradeWhen = t => (t.at ? new Date(t.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : fmtDate(t.date) || 'Unknown date');
+const newTradeKey = () => 't-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// trade key -> the reverse trade that deleted it (saved or not)
+function reversedBy() {
+  const m = new Map();
+  cleanTrades(trades).forEach(t => { if (t.reverses) m.set(t.reverses, t); });
+  return m;
+}
+// the trades that count: not deleted, and not a deletion
+function activeTrades() { const rev = reversedBy(); return cleanTrades(trades).filter(t => !t.reverses && !rev.has(t.key)); }
+// An unsaved trade back out: its cards go back the way they were, and its record goes.
+function undoTrade(key) {
+  if (savedTradeKeys().has(key)) return;
+  const t = cleanTrades(trades).find(x => x.key === key);
+  if (!t) return;
+  const m = keyMap(owned);
+  Object.entries(tradeDelta(t)).forEach(([k, d]) => { m[k] = (m[k] || 0) - d; });
+  owned = fromKeyMap(m);
+  trades = trades.filter(x => x.key !== key);
+  if (tradeKey === key) tradeKey = null;
+}
+// What we have to give: the collection, before the trade being entered (if it was accepted but not saved)
+function tradeHaveMap() {
+  const m = ownedMap();
+  const t = tradeKey && pendingTrades().find(x => x.key === tradeKey);
+  if (t) Object.entries(tradeDelta(t)).forEach(([k, d]) => { m[k] = (m[k] || 0) - d; });
+  return m;
+}
+const tradePrice = x => (tcgData ? priceOf(baseId(x.id), x.pid) : null);
+const tradePriced = side => side.map(x => ({ ...x, price: tradePrice(x) }));
+const tradeSig = () => JSON.stringify([tradeDraft.out, tradeDraft.in]);
+const tradeOpen = () => document.getElementById('trade-modal').classList.contains('open');
+function tradeThumb(id, pid) {
+  if (pid) return `<img class="tr-pic" src="${tcgImg(pid)}" alt="" loading="lazy" onclick="event.stopPropagation(); openModal('${tcgImg(pid, true)}')">`;
+  const c = mainIdByBase[baseId(id)] || id;
+  return `<img class="tr-pic" src="${proxyImg(c)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(c)}'" onclick="event.stopPropagation(); openModal(this.src)">`;
+}
+const tradeFrom = num => { const ps = tcgVersions(num).map(v => v.price).filter(p => p != null); return ps.length ? 'from ' + money(Math.min(...ps)) : '—'; };
+const tradeCardName = id => (cardById(mainIdByBase[baseId(id)]) || cardById(id) || {}).name || baseId(id);
+function tradeVerText(id, pid) {
+  const v = pid && tcgByPid.get(pid);
+  return v ? `${v.name} · ${v.abbr}` : pid ? 'version ' + pid : 'version not specified (priced as the standard)';
+}
+
+async function openTrade() {
+  document.getElementById('trade-modal').classList.add('open');
+  tradeDone = null;
+  syncTradeInputs();
+  renderTrade();
+  await loadTcgData();
+  renderTrade();
+}
+function closeTrade() {
+  document.getElementById('trade-modal').classList.remove('open');
+  tradeDone = null;
+  if (typeof mobileRender === 'function') mobileRender();   // the phone's home block says what's entered
+}
+function clearTrade() {
+  const n = tradeCopies(tradeDraft.out) + tradeCopies(tradeDraft.in);
+  if (n && !confirm('Clear this trade? (Nothing is saved or changed: only what you entered here is cleared.)')) return;
+  tradeDraft = blankTrade(); tradeCalc = null; tradeVers = null; tradeMsg = null; tradeDone = null;
+  if (tradeKey) { undoTrade(tradeKey); tradeKey = null; collectionChanged([]); }
+  ['tr-out-q', 'tr-in-q'].forEach(id => { document.getElementById(id).value = ''; });
+  syncTradeInputs();
+  renderTrade();
+}
+function syncTradeInputs() {
+  document.getElementById('tr-cash').value = tradeDraft.cash;
+  document.getElementById('tr-note').value = tradeDraft.note;
+}
+// Add one copy to a side. Outflow: never more copies than we have.
+function tradeAdd(side, id, pid) {
+  if (!VALID_ID.test(id)) return;
+  pid = pid ? Number(pid) : null;
+  const ls = tradeDraft[side], line = ls.find(x => x.id === id && (x.pid || null) === pid);
+  const qty = (line ? line.qty : 0) + 1;
+  if (side === 'out') {
+    const have = tradeHaveMap()[verKey(id, pid)] || 0;
+    if (qty > have) { alert(`We have only ${have} of ${nameOf(id, pid)}, and ${have === 1 ? "it's" : "they're all"} in this trade already.`); return; }
+    const note = usedCopyNote(id, pid, qty, 'Trade it');
+    if (note && !confirm(note)) return;
+  }
+  if (line) line.qty = qty; else ls.push({ id, pid, qty: 1 });
+  if (side === 'in') tradeVers = null;
+  const q = document.getElementById(`tr-${side}-q`);
+  if (q) q.value = '';
+  tradeMsg = null; tradeDone = null;
+  renderTrade();
+}
+function tradeStep(side, i, delta) {
+  const x = tradeDraft[side][i];
+  if (!x) return;
+  if (delta > 0) { tradeAdd(side, x.id, x.pid); return; }
+  x.qty += delta;
+  if (x.qty <= 0) tradeDraft[side].splice(i, 1);
+  tradeMsg = null;
+  renderTrade();
+}
+function tradeRemove(side, i) { tradeDraft[side].splice(i, 1); tradeMsg = null; renderTrade(); }
+// Inflow: a card with several versions shows them (picture, set, price) to pick one.
+function tradePickCard(num) {
+  if (!VALID_ID.test(num)) return;
+  const vs = orderedVersions(num);
+  if (vs.length <= 1) { tradeAdd('in', num, vs[0] ? vs[0].pid : null); return; }
+  tradeVers = num;
+  renderTradeFind('in');
+}
+function tradeSetDir(d) { tradeDraft.dir = d === 'get' ? 'get' : 'pay'; renderTradeFoot(); }
+function tradeCashInput() { tradeDraft.cash = document.getElementById('tr-cash').value; renderTradeFoot(); }
+// "Calculate cash flow": value in − value out at market prices. Positive: we pay them.
+async function calcTradeCash() {
+  await loadTcgData();
+  if (!tradeDraft.out.length && !tradeDraft.in.length) { alert('Add the cards first: what we give (Outflow) and what we get (Inflow).'); return; }
+  const fair = cents(tradeValue(tradePriced(tradeDraft.in)) - tradeValue(tradePriced(tradeDraft.out)));
+  tradeCalc = { fair, sig: tradeSig() };
+  tradeDraft.dir = fair < 0 ? 'get' : 'pay';
+  tradeDraft.cash = Math.abs(fair).toFixed(2);
+  syncTradeInputs();
+  renderTradeFoot();
+}
+const tradeCashAmount = () => {   // the cash field as a number (blank = 0); NaN if it isn't one
+  const raw = String(tradeDraft.cash || '').replace(/[$,\s]/g, '');
+  if (!raw) return 0;
+  return /^\d*\.?\d*$/.test(raw) ? Number(raw) : NaN;
+};
+
+function renderTrade() {
+  if (!tradeOpen()) return;
+  const done = tradeDone;
+  document.getElementById('tr-done').innerHTML = done ? `<div class="tr-receipt"><b>✓ Trade saved</b> and the collection is updated. ` +
+    `${esc(tradeLine(done).replace(/^Trade: /, ''))}. <a href="#" onclick="openTrades(); return false;">See past trades</a></div>` : '';
+  ['out', 'in'].forEach(side => {
+    const ls = tradePriced(tradeDraft[side]);
+    document.getElementById(`tr-${side}-lines`).innerHTML = ls.length ? ls.map((x, i) =>
+      `<div class="tr-line">${tradeThumb(x.id, x.pid)}<div class="tr-txt"><div class="tr-name">${esc(baseId(x.id))} ${esc(tradeCardName(x.id))}</div>` +
+      `<div class="meta">${esc(tradeVerText(x.id, x.pid))}</div><div class="meta">${money(x.price)} each${x.qty > 1 && x.price != null ? ` · <b>${money(x.price * x.qty)}</b>` : ''}</div></div>` +
+      `<div class="tr-step"><button onclick="tradeStep('${side}', ${i}, -1)" aria-label="One fewer" title="One copy fewer">−</button><b>${x.qty}</b>` +
+      `<button onclick="tradeStep('${side}', ${i}, 1)" aria-label="One more" title="One copy more">+</button>` +
+      `<button class="tr-x" onclick="tradeRemove('${side}', ${i})" aria-label="Remove" title="Take this card off the trade">×</button></div></div>`).join('')
+      : `<p class="meta tr-empty">${side === 'out' ? 'No cards yet. Search our collection below.' : 'No cards yet. Search any card below.'}</p>`;
+    const n = tradeCopies(ls);
+    document.getElementById(`tr-${side}-tot`).textContent = n ? `${n} card${n > 1 ? 's' : ''} · ${money(tradeValue(ls))}` : '';
+    renderTradeFind(side);
+  });
+  renderTradeFoot();
+}
+function renderTradeFind(side) {
+  const el = document.getElementById(`tr-${side}-res`);
+  const q = (document.getElementById(`tr-${side}-q`).value || '').trim().toLowerCase();
+  if (side === 'in' && tradeVers) {
+    const num = tradeVers;
+    el.innerHTML = `<div class="tr-vhead"><span><b>${esc(num)} ${esc(tradeCardName(num))}</b>: which version do we get?</span>` +
+      `<button class="secondary" onclick="tradeVers = null; renderTradeFind('in')">Back</button></div><div class="tr-vers">` +
+      orderedVersions(num).map(v => `<button class="tr-ver" onclick="tradeAdd('in', '${esc(num)}', ${v.pid})" title="Add this version to what we get">` +
+        `<img src="${tcgImg(v.pid)}" alt="" loading="lazy"><span>${esc(v.name)}</span><span class="meta">${esc(v.abbr)}</span><b>${money(v.price)}</b></button>`).join('') + '</div>';
+    return;
+  }
+  if (q.length < 2) { el.innerHTML = ''; return; }
+  const LIMIT = 25;
+  let hits;
+  if (side === 'out') {
+    const have = tradeHaveMap();
+    hits = Object.entries(have).filter(([, n]) => n > 0).map(([k, n]) => ({ ...splitKey(k), n }))
+      .filter(h => `${baseId(h.id)} ${tradeCardName(h.id)} ${tradeVerText(h.id, h.pid)}`.toLowerCase().includes(q))
+      .sort((a, b) => a.id.localeCompare(b.id) || (a.pid || 0) - (b.pid || 0));
+    el.innerHTML = (hits.length ? '' : `<p class="meta">None of our cards match "${esc(q)}".</p>`) + hits.slice(0, LIMIT).map(h => {
+      const used = (tradeDraft.out.find(x => x.id === h.id && (x.pid || null) === h.pid) || {}).qty || 0;
+      return `<button class="tr-hit" onclick="tradeAdd('out', '${esc(h.id)}', ${h.pid || 'null'})" title="Add one copy to what we give">${tradeThumb(h.id, h.pid)}` +
+        `<span class="tr-txt"><span class="tr-name">${esc(baseId(h.id))} ${esc(tradeCardName(h.id))}</span><span class="meta">${esc(tradeVerText(h.id, h.pid))}</span>` +
+        `<span class="meta">we have ${h.n}${used ? ` · ${used} in this trade` : ''}</span></span><b>${money(tcgData ? priceOf(baseId(h.id), h.pid) : null)}</b></button>`;
+    }).join('');
+  } else {
+    hits = allCards.filter(c => `${c.id} ${c.name}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.id.toLowerCase().startsWith(q) - a.id.toLowerCase().startsWith(q)) || a.id.localeCompare(b.id));
+    const counts = byCard(ownedMap());
+    el.innerHTML = (hits.length ? '' : `<p class="meta">No card matches "${esc(q)}".</p>`) + hits.slice(0, LIMIT).map(c => {
+      const num = baseId(c.id), vs = tcgVersions(num).length;
+      return `<button class="tr-hit" onclick="tradePickCard('${esc(num)}')" title="${vs > 1 ? 'Pick the version we get' : 'Add one copy to what we get'}">${tradeThumb(num, null)}` +
+        `<span class="tr-txt"><span class="tr-name">${esc(num)} ${esc(c.name)}</span>` +
+        `<span class="meta">${vs > 1 ? `${vs} versions: tap to pick` : 'one version'}${counts[num] ? ` · we have ${counts[num]}` : ''}</span></span>` +
+        `<b>${vs > 1 ? tradeFrom(num) : money(tcgData ? stdPrice(num) : null)}</b></button>`;
+    }).join('');
+  }
+  if (hits.length > LIMIT) el.innerHTML += `<p class="meta">Showing ${LIMIT} of ${hits.length}: keep typing to narrow it down.</p>`;
+}
+function renderTradeFoot() {
+  if (!tradeOpen()) return;
+  const o = tradePriced(tradeDraft.out), i = tradePriced(tradeDraft.in);
+  const ov = tradeValue(o), iv = tradeValue(i);
+  const unpriced = [...o, ...i].filter(x => x.price == null).length;
+  document.getElementById('tr-vals').innerHTML = `We give <b>${money(ov)}</b> · we get <b>${money(iv)}</b>` +
+    (unpriced ? ` <span class="tr-warn">· ${unpriced} card${unpriced > 1 ? 's have' : ' has'} no market price (counted as $0)</span>` : '');
+  document.querySelectorAll('#trade-modal .tr-seg button').forEach(b => b.classList.toggle('on', b.dataset.dir === tradeDraft.dir));
+  const amt = tradeCashAmount();
+  let fair = '';
+  if (tradeCalc) {
+    const f = tradeCalc.fair, stale = tradeCalc.sig !== tradeSig();
+    fair = stale ? '<span class="tr-warn">The cards changed since the calculation: tap Calculate cash flow again.</span>'
+      : `At market prices a fair trade means ${Math.abs(f) < 0.005 ? 'no cash either way' : f > 0 ? `<b>we pay them ${money(f)}</b>` : `<b>they pay us ${money(-f)}</b>`}` +
+        ` (${money(iv)} − ${money(ov)}).`;
+    const cash = Number.isFinite(amt) ? (tradeDraft.dir === 'get' ? -amt : amt) : null;
+    if (!stale && cash != null && Math.abs(cash - f) >= 0.005)
+      fair += cash > f ? ` The cash entered gives them ${money(cash - f)} more than market.` : ` The cash entered puts us ${money(f - cash)} ahead of market.`;
+  }
+  if (!Number.isFinite(amt)) fair = '<span class="tr-warn">The cash amount isn\'t a number.</span> ' + fair;
+  document.getElementById('tr-fair').innerHTML = fair;
+  document.getElementById('tr-msg').innerHTML = tradeMsg ? `<div class="tr-msg ${tradeMsg.cls}">${tradeMsg.html}</div>` : '';
+  const btn = document.getElementById('tr-accept');
+  btn.disabled = savingAll || (!o.length && !i.length);
+  btn.textContent = savingAll ? 'Saving…' : 'Accept trade';
+}
+
+// Accept: record the trade, move the cards and save now.
+async function acceptTrade() {
+  if (savingAll) return;
+  if (collectionLoadError) { alert("The shared collection didn't load, so a trade can't be recorded yet. Reload it first (Collection box, or Refresh on the phone's home screen)."); return; }
+  const d = tradeDraft;
+  if (!d.out.length && !d.in.length) { alert('Add the cards first: what we give (Outflow) and what we get (Inflow).'); return; }
+  const amt = tradeCashAmount();
+  if (!Number.isFinite(amt) || amt >= 1e6) { alert("The cash amount isn't a number. Type it like 1.50, or leave it empty for no cash."); return; }
+  await loadTcgData();
+  const have = tradeHaveMap();
+  const short = d.out.filter(x => (have[verKey(x.id, x.pid)] || 0) < x.qty);
+  if (short.length) {
+    alert(`The collection no longer has enough of: ${short.map(x => nameOf(x.id, x.pid)).join(', ')} (it changed since you added ${short.length > 1 ? 'them' : 'it'}). Fix the Outflow side first.`);
+    renderTrade();
+    return;
+  }
+  const o = tradePriced(d.out), i = tradePriced(d.in);
+  const cash = cents(d.dir === 'get' ? -amt : amt);
+  const t = cleanTrades([{ key: tradeKey || newTradeKey(),
+    date: isoToday(), at: new Date().toISOString(), out: o, in: i, cash, fair: cents(tradeValue(i) - tradeValue(o)), note: d.note }])[0];
+  if (!t) return;
+  const list = ls => ls.map(x => `  • ${x.qty}x ${nameOf(x.id, x.pid)} (${money(x.price)}${x.qty > 1 ? ' each' : ''})`).join('\n') || '  • nothing';
+  if (!confirm(`Accept this trade?\n\nWe give:\n${list(t.out)}\n\nWe get:\n${list(t.in)}\n\nCash: ${tradeCashText(t.cash).replace(/^we paid/, 'we pay them').replace(/^they paid us/, 'they pay us')}\n\n` +
+    'This saves it now and updates the collection.')) return;
+  if (tradeKey) undoTrade(tradeKey);   // an earlier Accept of this trade that didn't save: replaced
+  const m = keyMap(owned);
+  Object.entries(tradeDelta(t)).forEach(([k, n]) => { m[k] = (m[k] || 0) + n; });
+  owned = fromKeyMap(m);
+  trades = cleanTrades([...trades, t]);
+  tradeKey = t.key;
+  tradeMsg = { cls: '', html: 'Saving…' };
+  collectionChanged([...t.out, ...t.in].map(x => baseId(x.id)));
+  renderTrade();
+  await saveAllChanges();
+  if (savedTradeKeys().has(t.key)) {
+    tradeKey = null; tradeDone = t; tradeMsg = null; tradeCalc = null; tradeVers = null;
+    tradeDraft = blankTrade();
+    syncTradeInputs();
+  } else if (pendingTrades().some(x => x.key === t.key)) {
+    tradeMsg = { cls: 'warn', html: "Recorded, but <b>not saved yet</b> (no password, or the save didn't go through). It's in the Change Log, and the collection already shows it here. Tap <b>Accept trade</b> again (or Save changes) to save it." };
+  } else {
+    tradeKey = null;
+    tradeMsg = { cls: 'warn', html: '<b>Not saved:</b> someone else saved the collection just before you, so the page now shows their version. Your trade is still filled in here: check it and tap <b>Accept trade</b> again.' };
+  }
+  renderTrade();
+}
+
+// ---------- Delete a trade: pick saved trades; OK enters each one's reverse trade and saves at once.
+// The reverse trade (`reverses`: the deleted trade's key) takes the cards we got back out of the
+// collection, puts the cards we gave back in, and turns the cash around (at the deleted trade's prices).
+// Nothing is erased: both records stay in Past trades, the deleted one marked. A trade whose cards we
+// no longer have (traded on, say) can't be deleted; copies used in a deck ask first.
+let tradeDelSel = new Set(), tradeDelMsg = null;
+function deletableTrades() { const saved = savedTradeKeys(); return activeTrades().filter(t => saved.has(t.key)); }
+function reverseOf(t) {
+  return { key: newTradeKey(), date: isoToday(), at: new Date().toISOString(), out: t.in, in: t.out, cash: -t.cash,
+    ...(t.fair != null ? { fair: -t.fair } : {}), reverses: t.key,
+    note: `Deletes the trade of ${fmtDate(t.date) || 'unknown date'}${t.note ? ': ' + t.note : ''}` };
+}
+// What deleting these trades would take out of the collection that it doesn't have: ['2x … (we have 1)']
+function tradeDelShort(list) {
+  const need = {}, have = ownedMap();
+  list.forEach(t => t.in.forEach(x => { const k = verKey(x.id, x.pid); need[k] = (need[k] || 0) + x.qty; }));
+  return Object.entries(need).filter(([k, n]) => (have[k] || 0) < n)
+    .map(([k, n]) => { const { id, pid } = splitKey(k); return `${n}x ${nameOf(id, pid)} (we have ${have[k] || 0})`; });
+}
+function openTradeDelete() {
+  tradeDelSel = new Set(); tradeDelMsg = null;
+  document.getElementById('trade-del-modal').classList.add('open');
+  renderTradeDelete();
+}
+function closeTradeDelete() { document.getElementById('trade-del-modal').classList.remove('open'); }
+function tradeDelToggle(key, on) { if (on) tradeDelSel.add(key); else tradeDelSel.delete(key); renderTradeDeleteFoot(); }
+function renderTradeDelete() {
+  const el = document.getElementById('trade-del-list');
+  if (!el || !document.getElementById('trade-del-modal').classList.contains('open')) return;
+  const list = deletableTrades();
+  tradeDelSel = new Set([...tradeDelSel].filter(k => list.some(t => t.key === k)));
+  const side = ls => ls.map(x => `${x.qty}× ${esc(nameOf(x.id, x.pid))}`).join(', ') || 'nothing';
+  const unsaved = pendingTrades().length;
+  el.innerHTML = (list.length ? list.map(t => {
+    const short = tradeDelShort([t]);
+    return `<label class="td-row${short.length ? ' blocked' : ''}"><input type="checkbox" ${short.length ? 'disabled' : ''}${tradeDelSel.has(t.key) ? ' checked' : ''}` +
+      ` onchange="tradeDelToggle('${esc(t.key)}', this.checked)"><span class="tr-txt"><span><b>${esc(tradeWhen(t))}</b>${t.note ? ' · ' + esc(t.note) : ''}</span>` +
+      `<span><span class="td-out">Gave</span> ${side(t.out)}</span><span><span class="td-in">Got</span> ${side(t.in)}</span>` +
+      `<span class="meta">Cash: ${esc(tradeCashText(t.cash))}</span>` +
+      (short.length ? `<span class="tr-warn">Can't be deleted: the collection no longer has ${esc(short.join(', '))}.</span>` : '') + `</span></label>`;
+  }).join('') : '<p class="meta">No saved trades to delete.</p>') +
+    (unsaved ? `<p class="meta">A trade that isn't saved yet isn't listed here: tap its line in the Change Log to undo it.</p>` : '');
+  renderTradeDeleteFoot();
+}
+function renderTradeDeleteFoot() {
+  const n = tradeDelSel.size, b = document.getElementById('trade-del-ok');
+  b.disabled = !n || savingAll;
+  b.textContent = savingAll ? 'Saving…' : n ? `OK: delete ${n} trade${n > 1 ? 's' : ''}` : 'OK';
+  document.getElementById('trade-del-msg').innerHTML = tradeDelMsg ? `<div class="tr-msg ${tradeDelMsg.cls}">${tradeDelMsg.html}</div>` : '';
+}
+async function deleteSelectedTrades() {
+  if (savingAll) return;
+  if (collectionLoadError) { alert("The shared collection didn't load, so a trade can't be deleted yet. Reload it first."); return; }
+  const sel = deletableTrades().filter(t => tradeDelSel.has(t.key));
+  if (!sel.length) return;
+  const short = tradeDelShort(sel);
+  if (short.length) { alert(`Together these trades would take out more than the collection has: ${short.join(', ')}. Pick fewer.`); return; }
+  // copies we'd take back out that a deck uses: ask, like − in the Collection box
+  const out = {};
+  sel.forEach(t => t.in.forEach(x => { const k = verKey(x.id, x.pid); out[k] = (out[k] || 0) + x.qty; }));
+  for (const [k, n] of Object.entries(out)) {
+    const { id, pid } = splitKey(k), note = usedCopyNote(id, pid, n, 'Delete the trade');
+    if (note && !confirm(note)) return;
+  }
+  const revs = cleanTrades(sel.map(reverseOf));
+  const m = keyMap(owned);
+  revs.forEach(r => Object.entries(tradeDelta(r)).forEach(([k, d]) => { m[k] = (m[k] || 0) + d; }));
+  owned = fromKeyMap(m);
+  trades = cleanTrades([...trades, ...revs]);
+  tradeDelSel = new Set();
+  tradeDelMsg = { cls: '', html: 'Saving…' };
+  collectionChanged(revs.flatMap(r => [...r.out, ...r.in]).map(x => baseId(x.id)));
+  await saveAllChanges();
+  const saved = savedTradeKeys(), keys = revs.map(r => r.key);
+  if (keys.every(k => saved.has(k))) {
+    tradeDelMsg = null;
+    closeTradeDelete();
+    openTrades();   // they show there, marked deleted
+  } else if (pendingTrades().some(t => keys.includes(t.key))) {
+    tradeDelMsg = { cls: 'warn', html: "The reverse trade" + (keys.length > 1 ? 's are' : ' is') + " entered but <b>not saved yet</b> (no password, or the save didn't go through). " +
+      "It's in the Change Log and the collection already shows it here: Save changes saves it (or tap its line there to undo it)." };
+  } else {
+    tradeDelMsg = { cls: 'warn', html: '<b>Not deleted:</b> someone else saved the collection just before you, so the page now shows their version. Pick the trades again and tap OK.' };
+  }
+  renderTradeDelete();
+}
+
+// ---------- Past trades: every recorded trade, newest first (unsaved ones marked).
+async function openTrades() {
+  document.getElementById('trades-modal').classList.add('open');
+  renderTrades();
+  await loadTcgData();
+  renderTrades();
+}
+function closeTrades() { document.getElementById('trades-modal').classList.remove('open'); }
+function renderTrades() {
+  const el = document.getElementById('trades-list');
+  if (!el || !document.getElementById('trades-modal').classList.contains('open')) return;
+  const all = cleanTrades(trades), pending = new Set(pendingTrades().map(t => t.key));
+  if (!all.length) { el.innerHTML = '<p class="meta">No trades yet. "Enter a trade" records one: the cards we give, the cards we get and any cash.</p>'; return; }
+  const live = activeTrades(), rev = reversedBy(), byKey = new Map(all.map(t => [t.key, t]));
+  const deleted = all.filter(t => !t.reverses && rev.has(t.key)).length;
+  const sum = (f) => live.reduce((s, t) => s + f(t), 0);
+  const paid = sum(t => Math.max(0, t.cash)), got = sum(t => Math.max(0, -t.cash));
+  const gave = sum(t => tradeValue(t.out)), gotV = sum(t => tradeValue(t.in));
+  const now = side => side.reduce((s, x) => s + (tradePrice(x) || 0) * x.qty, 0);
+  const side = (ls, label, cls) => `<div class="th-side ${cls}"><h5>${label} · ${money(tradeValue(ls))}</h5>` + (ls.length ? ls.map(x =>
+    `<div class="th-line">${tradeThumb(x.id, x.pid)}<div class="tr-txt"><div class="tr-name">${x.qty}× ${esc(baseId(x.id))} ${esc(tradeCardName(x.id))}</div>` +
+    `<div class="meta">${esc(tradeVerText(x.id, x.pid))}</div><div class="meta">${money(x.price)}${x.qty > 1 ? ' each' : ''}</div></div></div>`).join('')
+    : '<p class="meta">Nothing (cash only).</p>') + '</div>';
+  el.innerHTML = `<p class="shop-total">${live.length} trade${live.length === 1 ? '' : 's'}${deleted ? ` <span class="meta">(+ ${deleted} deleted, not counted)</span>` : ''} · cards given ${money(gave)} · cards got ${money(gotV)} · ` +
+    `cash paid ${money(paid)} · cash received ${money(got)} <span class="meta">(market prices on each trade's day)</span></p>` +
+    all.map(t => {
+      const ov = tradeValue(t.out), iv = tradeValue(t.in), net = cents(iv - ov - t.cash);
+      const when = tradeWhen(t);
+      const undone = rev.get(t.key), orig = t.reverses && byKey.get(t.reverses);
+      return `<div class="th-trade${pending.has(t.key) ? ' pending' : ''}${undone ? ' deleted' : ''}${t.reverses ? ' reversal' : ''}"><div class="th-head">` +
+        (t.reverses ? `<b class="tr-warn">Deletion</b> · ` : '') + `<b>${esc(when)}</b>${t.note ? ` · ${esc(t.note)}` : ''}` +
+        `${pending.has(t.key) ? ' <span class="tr-warn">· not saved yet</span>' : ''}` +
+        (undone ? ` <span class="tr-warn">· deleted ${esc(fmtDate(undone.date))} (reversed${pending.has(undone.key) ? ', not saved yet' : ''})</span>` : '') + `</div>` +
+        (t.reverses && !t.note ? `<p class="meta th-why">The reverse of the trade of ${esc(orig ? fmtDate(orig.date) : 'an unknown date')}: it puts the collection and the cash back.</p>` : '') +
+        `<div class="th-sides">${side(t.out, t.reverses ? 'Gave back' : 'Gave', 'out')}${side(t.in, t.reverses ? 'Got back' : 'Got', 'in')}</div>` +
+        `<div class="th-cash">Cash: <b>${esc(tradeCashText(t.cash))}</b>` + (t.reverses ? ' (the deleted trade\'s cash, turned around)</div></div>' : '') +
+        (t.reverses ? '' : (t.fair != null ? ` · market prices said ${Math.abs(t.fair) < 0.005 ? 'no cash' : t.fair > 0 ? `we pay ${money(t.fair)}` : `they pay us ${money(-t.fair)}`}` : '') +
+        ` · net for us that day <b class="${net > 0.004 ? 'up' : net < -0.004 ? 'down' : ''}">${Math.abs(net) < 0.005 ? '$0.00' : moneySigned(net)}</b>` +
+        (tcgData ? ` · today: what we got is worth ${money(now(t.in))}, what we gave ${money(now(t.out))}` : '') + `</div></div>`);
+    }).join('');
+}
+// After every change (renderChanges): the pop-ups if open, and the "Past trades (N)" button.
+function tradesChanged() {
+  const n = activeTrades().length, b = document.getElementById('trades-btn');
+  if (b) b.textContent = n ? `Past trades (${n})` : 'Past trades';
+  renderTrade();
+  renderTrades();
+  renderTradeDelete();
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('trade-del-modal').classList.contains('open')) closeTradeDelete();
+  else if (document.getElementById('trades-modal').classList.contains('open')) closeTrades();
+  else if (tradeOpen() && !document.querySelector('#modal.open, #pw-modal.open')) closeTrade();
+});
 
 // ---------- View collection: every owned card + version with image, quantity and market price.
 let viewSort = 'color';
@@ -4784,8 +5466,9 @@ async function readFromSite(names) {
 function adoptCollection(f) {   // f = { sha, state } from GitHub, or null = not saved yet
   if (f && f.error) throw new Error(`collection: ${f.error}`);
   const s = (f && f.state) || {};
-  sharedFiles.collection = { sha: f ? f.sha : null, state: { owned: cleanManual(s.owned), updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '' } };
+  sharedFiles.collection = { sha: f ? f.sha : null, state: { owned: cleanManual(s.owned), trades: cleanTrades(s.trades), updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '' } };
   owned = deepCopy(sharedFiles.collection.state.owned);
+  trades = deepCopy(sharedFiles.collection.state.trades);
 }
 function adoptReceiving(f) {
   if (f && f.error) throw new Error(`receiving: ${f.error}`);
@@ -4861,7 +5544,7 @@ function draftNow() {
     if (!org && !col && !rec) { if (draftMine) { localStorage.removeItem(DRAFT_KEY); draftMine = false; } return; }
     const d = { v: 1, savedAt: new Date().toISOString(), lines: changeItems.map(i => i.text).slice(0, 200) };
     if (org) d.org = { name: currentStateName, base: orgBase.sha, deck, table, setAside: [...setAside], pendingRename, pendingDelete, reassigns };
-    if (col) d.col = { base: sharedFiles.collection.sha, owned };
+    if (col) d.col = { base: sharedFiles.collection.sha, owned, trades };
     if (rec) d.rec = { base: sharedFiles.receiving.sha, purchases, orders: importedOrders };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
     draftMine = true;
@@ -4897,7 +5580,10 @@ function offerDraft() {
   }
   if ((d.col || d.rec) && collectionLoadError) skipped.push('the collection and orders (they didn\'t load)');
   else {
-    if (d.col) { if (d.col.base === sharedFiles.collection.sha) owned = cleanManual(d.col.owned); else skipped.push('the collection (saved since)'); }
+    if (d.col) {
+      if (d.col.base === sharedFiles.collection.sha) { owned = cleanManual(d.col.owned); trades = cleanTrades(d.col.trades); }
+      else skipped.push('the collection (saved since)' + (cleanTrades(d.col.trades).length > cleanTrades(sharedFiles.collection.state.trades).length ? ', with a trade: enter it again' : ''));
+    }
     if (d.rec) {
       if (d.rec.base === sharedFiles.receiving.sha) { purchases = cleanPurchases(d.rec.purchases); importedOrders = cleanOrders(d.rec.orders); }
       else skipped.push('orders (saved since)');
@@ -5261,7 +5947,7 @@ async function saveAllChanges() {
     // the old file goes only if the new one was saved, and only if it's still the version loaded here
     if (mode === 'rename') commit.push({ name: fromName, delete: true, base: orgBase.sha, ifSaved: target });
   }
-  const colState = { version: 3, owned: cleanManual(owned), updatedAt: now };
+  const colState = { version: 3, owned: cleanManual(owned), ...(trades.length ? { trades: cleanTrades(trades) } : {}), updatedAt: now };
   if (colD) commit.push({ name: COLLECTION_NAME, state: colState, base: sharedFiles.collection.sha });
   const recState = { version: 1, purchases: cleanPurchases(purchases), orders: cleanOrders(importedOrders), updatedAt: now };
   if (recD) commit.push({ name: RECEIVING_NAME, state: recState, base: sharedFiles.receiving.sha });
@@ -5561,7 +6247,7 @@ function closeAltModal() {
 load();   // last, so every declaration above exists before the page starts
 
 </script>
-<script src="mobile.js?v=12"></script>
+<script src="mobile.js?v=14"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

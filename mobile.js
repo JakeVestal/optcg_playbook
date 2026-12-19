@@ -1,5 +1,5 @@
 // ---------- Mobile site (phones). See ai_guidance/PROJECT_GUIDE.md §16 and MOBILE_PLAN.md.
-// A home screen with the three tasks (Collection, Receiving, Deck), a focused screen for each, and
+// A home screen with the tasks (Collection, Enter a trade, Receiving, Deck, Market value), a focused screen for each, and
 // Changes. Everything runs on index.html's main script, loaded before this file: the same data, the
 // Change Log and its undo, the first-change password and Save changes. Only the screens are new here.
 // On when <html> has the class m-on: set in index.html's <head> for phones (the screen's short side
@@ -216,21 +216,33 @@ function mHomeHTML() {
   const copies = Object.values(ownedMap()).reduce((s, q) => s + q, 0);
   const cv = tcgData ? collectionValue() : null;
   const mailN = inTheMail().reduce((s, p) => s + p.qty, 0), missN = missingLines().reduce((s, p) => s + p.qty, 0);
-  const fresh = isDefaultName(currentStateName);
+  const fresh = isDefaultName(currentStateName), nTrades = activeTrades().length;
   const task = (key, title, sub, stat) => `<button class="m-task" onclick="mGo('${key}')">` +
     `<span class="m-task-text"><span class="m-task-title">${title}</span><span class="m-task-sub">${sub}</span>` +
     `<span class="m-task-stat">${stat}</span></span><span class="m-chev" aria-hidden="true">›</span></button>`;
   return mStatusHTML() + `<div class="m-tasks">` +
     task('collection', 'Collection', 'Check what we own, add a card', `${mPlural(copies, 'card')}${cv ? ' · ' + money(cv.total) : ''}`) +
+    mTradeTask() +
     task('receiving', 'Receiving', 'Mark cards that arrived', (mailN ? `${mailN} in the mail` : 'Nothing in the mail') +
       (missN ? ` · <span class="m-miss">${missN} missing</span>` : '')) +
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
       : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) +
     task('market', 'Market value', 'Gainers, losers and the value graph', mMarketStat()) + `</div>` +
     `<div class="m-links">` +
+    `<div><a href="#" onclick="openTrades(); return false;">Past trades${nTrades ? ` (${nTrades})` : ''}</a></div>` +
     `<div><a href="market.html" target="_blank" rel="noopener">Market</a> · <a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
     `<div class="m-foot"><a href="#" onclick="mLoadLatest(); return false;" title="Load the latest from GitHub">Refresh</a> · ` +
     `<a href="#" onclick="switchSite('desktop'); return false;">Desktop site</a></div>`;
+}
+
+// "Enter a trade" opens the trade pop-up (index.html: Outflow / Inflow side by side, cash, Accept), the
+// same one as the desktop's; it fills the screen, upright or sideways.
+function mTradeTask() {
+  const n = activeTrades().length, open = tradeCopies(tradeDraft.out) + tradeCopies(tradeDraft.in);
+  const stat = open ? `${mPlural(open, 'card')} entered, not accepted yet` : n ? `${mPlural(n, 'trade')} recorded` : 'Cards out, cards in, cash';
+  return `<button class="m-task" onclick="openTrade()"><span class="m-task-text"><span class="m-task-title">Enter a trade</span>` +
+    `<span class="m-task-sub">Swap cards at a show: works out the cash</span><span class="m-task-stat">${stat}</span></span>` +
+    `<span class="m-chev" aria-hidden="true">›</span></button>`;
 }
 
 // ---------- Collection: our cards (one row per card number), or every card, to add one
