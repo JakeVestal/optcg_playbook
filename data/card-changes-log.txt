@@ -343,3 +343,13 @@
   changed: P-162 (imageUrl, attribute, rarity, source)
 [2026-12-18 11:38 UTC] +34 added, -0 removed, ~0 changed
   added: ST37-001_p1, ST37-002_p1, ST37-003_p1, ST37-004_p1, ST37-005_p1, ST37-006_p1, ST37-007_p1, ST37-008_p1, ST37-009_p1, ST37-010_p1, ST37-011_p1, ST37-012_p1, ST37-013_p1, ST37-014_p1, ST37-015_p1, ST37-016_p1, ST37-017_p1, ST38-001_p1, ST38-002_p1, ST38-003_p1, ST38-004_p1, ST38-005_p1, ST38-006_p1, ST38-007_p1, ST38-008_p1, ST38-009_p1, ST38-010_p1, ST38-011_p1, ST38-012_p1, ST38-013_p1, ST38-014_p1, ST38-015_p1, ST38-016_p1, ST38-017_p1
+[2026-12-20 11:09 UTC] +0 added, -0 removed, ~9 changed
+  changed: OP06-026 (effect)
+  changed: OP12-027_r1 (effect)
+  changed: OP12-028_p1 (effect)
+  changed: OP12-028_p2 (effect)
+  changed: OP12-028_r1 (effect)
+  changed: OP12-034_p2 (effect)
+  changed: ST32-003 (effect)
+  changed: ST32-004 (effect)
+  changed: ST32-005 (effect)
