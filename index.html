@@ -555,6 +555,17 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 .tr-vals b { color: var(--gold); }
 .tr-cashrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tr-calc { font-weight: 600; }
+/* Trade box at the top of the page (desktop): Outflow | summary + controls | Inflow */
+#trade-panel { margin-bottom: 12px; max-height: none; overflow: visible; }
+.tr-dock { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.tr-dock-mid { display: flex; flex-direction: column; gap: 8px; }
+.tr-dock-mid .tr-help { margin: 0; }
+.tr-dock .tr-foot { position: static; margin: 0; padding: 0; border: 0; background: none; border-radius: 0; }
+.tr-dock .tr-note { margin: 0; }
+.tr-dock .tr-res { max-height: 360px; overflow-y: auto; }
+.tr-dock #tr-out-lines, .tr-dock #tr-in-lines { max-height: 420px; overflow-y: auto; }
+@media (max-width: 1100px) { .tr-dock { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { #trade-panel { display: none; } }
 .tr-proprow { margin-bottom: 8px; }
 .tr-margin { display: flex; align-items: center; gap: 6px; font-size: 0.88em; color: var(--muted); }
 .tr-margin input { box-sizing: border-box; width: 4.5em !important; flex: 0 0 auto; padding: 8px 8px; border-radius: 8px; border: 1px solid var(--border);
@@ -719,9 +730,36 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
   <a href="#" onclick="switchSite('mobile'); return false;" title="The phone version: Collection, Receiving and Deck screens">Mobile site</a></span>
 </p>
 
+<!-- Trade box (desktop): Enter a trade in the page, folded by default. Opening it moves the trade
+     pop-up's sides, summary and controls in here (tradeDock()): Outflow | summary | Inflow. -->
+<div class="panel foldable collapsed" id="trade-panel">
+  <button type="button" class="cl-head" id="trade-toggle" onclick="toggleBox('trade')" aria-expanded="false" aria-controls="trade-body"
+    title="Show the Trade box">
+    <span class="cl-caret" aria-hidden="true">▾</span><span class="cl-title">Enter a trade</span>
+    <span class="meta" id="trade-sum"></span><span class="cl-hint meta" id="trade-hint">Show</span>
+  </button>
+  <div id="trade-body" class="fold-body">
+    <div class="tr-dock">
+      <div class="tr-dock-col" id="tr-dock-out"></div>
+      <div class="tr-dock-col tr-dock-mid" id="tr-dock-mid">
+        <div class="tr-top-btns">
+          <button class="secondary" onclick="clearTrade()" title="Empty both sides and the cash (nothing saved changes)">Clear</button>
+          <button class="secondary" onclick="openTrades()" title="Every trade we've recorded">Past trades</button>
+          <button class="secondary" onclick="openTradeDelete()" title="Pick saved trades to delete: each gets its reverse trade, saved at once">Delete a trade</button>
+        </div>
+        <p class="meta tr-help">Add what we get (Inflow) and tap <b>Propose a trade</b>, or add both sides and tap <b>Calculate cash flow</b>.
+          The retail margin is what the other side counts our cards at. <b>Accept trade</b> saves at once and updates the collection.</p>
+      </div>
+      <div class="tr-dock-col" id="tr-dock-in"></div>
+    </div>
+  </div>
+</div>
+
 
 <!--
   BOX NAMES (use these when talking about the layout; see ai_guidance/PROJECT_GUIDE.md):
+    Trade box          - top, full width, under the page heading; folded by default (#trade-panel): Enter a trade
+                         in three columns, Outflow | summary + controls | Inflow (the pop-up's pieces, moved in)
     block box          - Block 1..5/X/All Blocks + "Include legal cards in rotated-out blocks"
     card type box      - Green..All Colors / Leaders..All Types
     card functions box - REST..Clear Tags (500px wide)
@@ -1153,14 +1191,14 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       Or add only what we get and tap <b>Propose a trade</b>: it fills Outflow from our spare cards (fewest cards, most valuable first), keeping any you added yourself.
       The <b>retail margin</b> is what the other side counts our cards at (0.80 = 80% of market).</p>
     <div class="tr-sides">
-      <section class="tr-side tr-out">
+      <section class="tr-side tr-out" id="tr-out-sec">
         <h4>Outflow <span class="meta">· we give</span><span class="tr-tot" id="tr-out-tot"></span></h4>
         <div id="tr-out-lines"></div>
         <input id="tr-out-q" class="tr-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="renderTradeFind('out')"
           placeholder="Add one of our cards: name or number" aria-label="Search our collection for a card we give">
         <div id="tr-out-res" class="tr-res"></div>
       </section>
-      <section class="tr-side tr-in">
+      <section class="tr-side tr-in" id="tr-in-sec">
         <h4>Inflow <span class="meta">· we get</span><span class="tr-tot" id="tr-in-tot"></span></h4>
         <div id="tr-in-lines"></div>
         <input id="tr-in-q" class="tr-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="tradeVers = null; renderTradeFind('in')"
@@ -1168,9 +1206,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
         <div id="tr-in-res" class="tr-res"></div>
       </section>
     </div>
-    <label class="tr-note">With / where (optional, e.g. "vendor at table 12, Collect-A-Con"; saved in the public repo)
+    <label class="tr-note" id="tr-note-lbl">With / where (optional, e.g. "vendor at table 12, Collect-A-Con"; saved in the public repo)
       <input id="tr-note" type="text" maxlength="200" autocomplete="off" oninput="tradeDraft.note = this.value"></label>
-    <div class="tr-foot">
+    <div class="tr-foot" id="tr-foot">
       <div class="tr-vals" id="tr-vals"></div>
       <div class="tr-cashrow tr-proprow">
         <label class="tr-margin" title="The other side counts the cards we give at this share of market price (0.80 = 80%). Agreed with them before the trade.">Retail margin
@@ -4023,7 +4061,37 @@ function tradeHaveMap() {
 const tradePrice = x => (tcgData ? priceOf(baseId(x.id), x.pid) : null);
 const tradePriced = side => side.map(x => ({ ...x, price: tradePrice(x) }));
 const tradeSig = () => JSON.stringify([tradeDraft.out, tradeDraft.in, tradeMargin()]);
-const tradeOpen = () => document.getElementById('trade-modal').classList.contains('open');
+const tradeModalOpen = () => document.getElementById('trade-modal').classList.contains('open');
+const tradeOpen = () => tradeDocked || tradeModalOpen();
+// The Trade box at the top of the desktop page shows the same controls as the pop-up: opening it moves
+// the pop-up's pieces (same ids, so every render function works unchanged) into its three columns,
+// folding it moves them back. One trade, two places to show it.
+let tradeDocked = false, tradeHome = null;
+const TRADE_PIECES = [['tr-out-sec', 'tr-dock-out'], ['tr-done', 'tr-dock-mid'], ['tr-foot', 'tr-dock-mid'], ['tr-note-lbl', 'tr-dock-mid'], ['tr-in-sec', 'tr-dock-in']];
+async function tradeDock(on) {
+  if (!tradeHome) tradeHome = TRADE_PIECES.map(([id]) => { const el = document.getElementById(id); return [el, el.parentNode, el.nextSibling]; });
+  if (on === tradeDocked) return;
+  if (on) {
+    if (tradeModalOpen()) closeTrade();
+    TRADE_PIECES.forEach(([id, to]) => document.getElementById(to).appendChild(document.getElementById(id)));
+  } else {
+    [...tradeHome].reverse().forEach(([el, parent, next]) => parent.insertBefore(el, next));
+  }
+  tradeDocked = on;
+  if (!on) return;
+  tradeDone = null;
+  syncTradeInputs();
+  renderTrade();
+  await loadTcgData();
+  renderTrade();
+}
+// Folded Trade box: what's entered, in its header
+function renderTradeSum() {
+  const el = document.getElementById('trade-sum');
+  if (!el) return;
+  const o = tradeCopies(tradeDraft.out), i = tradeCopies(tradeDraft.in);
+  el.textContent = o || i ? `· giving ${o} card${o === 1 ? '' : 's'}, getting ${i}` : '';
+}
 function tradeThumb(id, pid) {
   if (pid) return `<img class="tr-pic" src="${tcgImg(pid)}" alt="" loading="lazy" onclick="event.stopPropagation(); openModal('${tcgImg(pid, true)}')">`;
   const c = mainIdByBase[baseId(id)] || id;
@@ -4037,6 +4105,10 @@ function tradeVerText(id, pid) {
 }
 
 async function openTrade() {
+  // The Trade box is open on this page: go there instead of the pop-up
+  const panel = document.getElementById('trade-panel');
+  if (tradeDocked && panel.getClientRects().length) { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (tradeDocked) { toggleBox('trade'); }   // open but not visible (narrow window): back to the pop-up
   document.getElementById('trade-modal').classList.add('open');
   tradeDone = null;
   syncTradeInputs();
@@ -4225,6 +4297,7 @@ const tradeCashAmount = () => {   // the cash field as a number (blank = 0); NaN
 };
 
 function renderTrade() {
+  renderTradeSum();
   if (!tradeOpen()) return;
   const done = tradeDone;
   document.getElementById('tr-done').innerHTML = done ? `<div class="tr-receipt"><b>✓ Trade saved</b> and the collection is updated. ` +
@@ -4508,7 +4581,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (document.getElementById('trade-del-modal').classList.contains('open')) closeTradeDelete();
   else if (document.getElementById('trades-modal').classList.contains('open')) closeTrades();
-  else if (tradeOpen() && !document.querySelector('#modal.open, #pw-modal.open')) closeTrade();
+  else if (tradeModalOpen() && !document.querySelector('#modal.open, #pw-modal.open')) closeTrade();
 });
 
 // ---------- View collection: every owned card + version with image, quantity and market price.
@@ -5097,8 +5170,8 @@ function toggleCardList() {
 }
 // The Collection box ('owned') and the Market value box ('value') fold up to their header the same
 // way. Not remembered: every page load starts with them open.
-const boxCollapsed = { owned: false, value: false };
-const BOX_NAMES = { owned: 'Collection', value: 'Market value' };
+const boxCollapsed = { owned: false, value: false, trade: true };
+const BOX_NAMES = { owned: 'Collection', value: 'Market value', trade: 'Trade' };
 function toggleBox(key) {
   if (!(key in boxCollapsed)) return;
   const shut = boxCollapsed[key] = !boxCollapsed[key];
@@ -5109,6 +5182,7 @@ function toggleBox(key) {
   document.getElementById(key + '-hint').textContent = shut ? 'Show' : 'Collapse';
   // the graph was sized while hidden if the window changed meanwhile: fit it again
   if (key === 'value' && !shut) drawValuePlot();
+  if (key === 'trade') tradeDock(!shut);
 }
 let navQueued = false;
 function phoneNavActive() {
