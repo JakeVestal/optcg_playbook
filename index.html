@@ -1136,7 +1136,7 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     <div id="tr-done"></div>
     <p class="meta tr-help">Add what we give (Outflow) and what we get (Inflow), tap <b>Calculate cash flow</b>, change the cash if the
       other side wants a round number, then <b>Accept trade</b>: it's saved at once and the collection is updated.
-      Or add only what we get and tap <b>Propose a trade</b>: it fills Outflow from our spare cards (fewest cards, most valuable first).
+      Or add only what we get and tap <b>Propose a trade</b>: it fills Outflow from our spare cards (fewest cards, most valuable first), keeping any you added yourself.
       The <b>retail margin</b> is what the other side counts our cards at (0.80 = 80% of market).</p>
     <div class="tr-sides">
       <section class="tr-side tr-out">
@@ -4049,19 +4049,21 @@ function syncTradeInputs() {
   document.getElementById('tr-note').value = tradeDraft.note;
   document.getElementById('tr-margin').value = tradeDraft.margin;
 }
-// Add one copy to a side. Outflow: never more copies than we have.
+// Add one copy to a side. Outflow: never more copies than we have. A copy added by hand goes on a
+// hand-added line (never a proposed one), so proposing again keeps it.
 function tradeAdd(side, id, pid) {
   if (!VALID_ID.test(id)) return;
   pid = pid ? Number(pid) : null;
-  const ls = tradeDraft[side], line = ls.find(x => x.id === id && (x.pid || null) === pid);
-  const qty = (line ? line.qty : 0) + 1;
+  const ls = tradeDraft[side], same = ls.filter(x => x.id === id && (x.pid || null) === pid);
+  const line = same.find(x => !x.auto);
+  const qty = same.reduce((s, x) => s + x.qty, 0) + 1;
   if (side === 'out') {
     const have = tradeHaveMap()[verKey(id, pid)] || 0;
     if (qty > have) { alert(`We have only ${have} of ${nameOf(id, pid)}, and ${have === 1 ? "it's" : "they're all"} in this trade already.`); return; }
     const note = usedCopyNote(id, pid, qty, 'Trade it');
     if (note && !confirm(note)) return;
   }
-  if (line) line.qty = qty; else ls.push({ id, pid, qty: 1 });
+  if (line) line.qty++; else ls.push({ id, pid, qty: 1 });
   if (side === 'in') tradeVers = null;
   const q = document.getElementById(`tr-${side}-q`);
   if (q) q.value = '';
@@ -4122,7 +4124,8 @@ function setTradeFair(fair) {
 // margin covers what we get, within TRADE_TOL. Fewest cards: the most valuable copies first, each one
 // taken if it still fits under the target (+ TRADE_TOL), until the target is reached. Spare = owned and
 // not used in any deck (availableFor), not excluded, with a market price of at least $1. The cash typed before
-// proposing counts: we pay them $5 means our cards cover $5 less. The Outflow list is replaced.
+// proposing counts: we pay them $5 means our cards cover $5 less. Cards added to Outflow by hand stay
+// and count (at the margin); the proposed ones (auto) are replaced.
 const TRADE_TOL = 1;
 const TRADE_MIN_PRICE = 1;   // cards under $1 at market are never proposed
 async function proposeTrade() {
@@ -4135,16 +4138,23 @@ async function proposeTrade() {
   if (!tradeDraft.cashAuto && !Number.isFinite(typed)) { alert("The cash amount isn't a number. Type it like 1.50, or leave it empty."); return; }
   const cashIn = tradeDraft.cashAuto ? tradeDraft.cashPlan : cents(typed);
   const iv = tradeValue(tradePriced(tradeDraft.in));
-  const target = cents(iv - cashIn);
-  const { picked, sum } = proposeOutflow(target, m);
-  tradeDraft.out = picked;
+  // Cards added by hand stay (unless excluded since); the proposal covers what they don't, counting
+  // them at the retail margin like every card we give.
+  const excl = new Set(tradeDraft.exclude);
+  const manual = tradeDraft.out.filter(x => !x.auto && !excl.has(verKey(x.id, x.pid)));
+  const manualV = cents(m * tradeValue(tradePriced(manual)));
+  const target = cents(iv - cashIn - manualV);
+  const { picked, sum } = proposeOutflow(target, m, manual);
+  tradeDraft.out = [...manual, ...picked.map(x => ({ ...x, auto: true }))];
   tradeDraft.cashPlan = cashIn;
-  setTradeFair(cents(iv - m * tradeValue(tradePriced(picked))));
+  setTradeFair(cents(iv - m * tradeValue(tradePriced(tradeDraft.out))));
   syncTradeInputs();
   const n = tradeCopies(picked), gap = cents(target - sum);
-  const cashNote = Math.abs(cashIn) >= 0.005 ? ` (${money(iv)} we get ${cashIn > 0 ? '−' : '+'} ${money(Math.abs(cashIn))} cash ${cashIn > 0 ? 'we pay' : 'they pay us'})` : '';
+  const parts = [Math.abs(cashIn) >= 0.005 ? `${cashIn > 0 ? '−' : '+'} ${money(Math.abs(cashIn))} cash ${cashIn > 0 ? 'we pay' : 'they pay us'}` : '',
+    manual.length ? `− ${money(manualV)} for the card${tradeCopies(manual) > 1 ? 's' : ''} you added (${money(manualV / m)} × ${m})` : ''].filter(Boolean);
+  const cashNote = parts.length ? ` (${money(iv)} we get ${parts.join(' ')})` : '';
   tradeMsg = target <= 0
-    ? { cls: 'warn', html: 'The cash already covers what we get, so no cards are needed.' }
+    ? { cls: 'warn', html: `${manual.length ? 'The cards you added' + (Math.abs(cashIn) >= 0.005 ? ' and the cash' : '') : 'The cash'} already cover${manual.length || Math.abs(cashIn) < 0.005 ? '' : 's'} what we get, so no more cards are proposed.` }
     : !n ? { cls: 'warn', html: `None of our spare cards fit: each one is worth more than ${money(target + TRADE_TOL)} at the retail margin, or there are none left (copies used in a deck, excluded cards and cards under $1 are left out).` }
     : { cls: Math.abs(gap) > TRADE_TOL ? 'warn' : '', html: `Proposed <b>${n} card${n > 1 ? 's' : ''}</b>: ${money(sum / m)} at market × ${m} = <b>${money(sum)}</b>, for ${money(target)} of cards${cashNote}. ` +
         (Math.abs(gap) > TRADE_TOL ? `That's the closest our spare cards get: ${money(Math.abs(gap))} ${gap > 0 ? 'short' : 'over'}, in the cash below.` : 'The cash below is the small difference.') +
@@ -4152,13 +4162,17 @@ async function proposeTrade() {
   renderTrade();
 }
 // The copies to give: [{id, pid, qty}] and their value at the margin.
-function proposeOutflow(target, m) {
+// manual: the lines added by hand, whose copies aren't offered again.
+function proposeOutflow(target, m, manual = []) {
   if (target <= 0) return { picked: [], sum: 0 };
-  const excl = new Set(tradeDraft.exclude), free = {}, units = [];
+  const excl = new Set(tradeDraft.exclude), free = {}, units = [], usedK = {}, usedA = {};
+  manual.forEach(x => { const k = verKey(x.id, x.pid), a = verKey(baseId(x.id), x.pid);
+    usedK[k] = (usedK[k] || 0) + x.qty; usedA[a] = (usedA[a] || 0) + x.qty; });
   Object.entries(tradeHaveMap()).forEach(([k, n]) => {
+    n -= usedK[k] || 0;
     if (n <= 0 || excl.has(k)) return;
     const { id, pid } = splitKey(k), num = baseId(id), akey = verKey(num, pid);
-    if (!(akey in free)) free[akey] = Math.max(0, availableFor(akey));
+    if (!(akey in free)) free[akey] = Math.max(0, availableFor(akey) - (usedA[akey] || 0));
     const take = Math.min(n, free[akey]);
     free[akey] -= take;
     const price = priceOf(num, pid);
@@ -4204,7 +4218,7 @@ function renderTrade() {
   ['out', 'in'].forEach(side => {
     const ls = tradePriced(tradeDraft[side]);
     document.getElementById(`tr-${side}-lines`).innerHTML = ls.length ? ls.map((x, i) =>
-      `<div class="tr-line">${tradeThumb(x.id, x.pid)}<div class="tr-txt"><div class="tr-name">${esc(baseId(x.id))} ${esc(tradeCardName(x.id))}</div>` +
+      `<div class="tr-line">${tradeThumb(x.id, x.pid)}<div class="tr-txt"><div class="tr-name">${esc(baseId(x.id))} ${esc(tradeCardName(x.id))}${x.auto ? ' <span class="meta" title="Added by Propose a trade: proposing again may change it">· proposed</span>' : ''}</div>` +
       `<div class="meta">${esc(tradeVerText(x.id, x.pid))}</div><div class="meta">${money(x.price)} each${x.qty > 1 && x.price != null ? ` · <b>${money(x.price * x.qty)}</b>` : ''}</div></div>` +
       `<div class="tr-step"><button onclick="tradeStep('${side}', ${i}, -1)" aria-label="One fewer" title="One copy fewer">−</button><b>${x.qty}</b>` +
       `<button onclick="tradeStep('${side}', ${i}, 1)" aria-label="One more" title="One copy more">+</button>` +
@@ -4238,7 +4252,7 @@ function renderTradeFind(side) {
       .filter(h => `${baseId(h.id)} ${tradeCardName(h.id)} ${tradeVerText(h.id, h.pid)}`.toLowerCase().includes(q))
       .sort((a, b) => a.id.localeCompare(b.id) || (a.pid || 0) - (b.pid || 0));
     el.innerHTML = (hits.length ? '' : `<p class="meta">None of our cards match "${esc(q)}".</p>`) + hits.slice(0, LIMIT).map(h => {
-      const used = (tradeDraft.out.find(x => x.id === h.id && (x.pid || null) === h.pid) || {}).qty || 0;
+      const used = tradeDraft.out.filter(x => x.id === h.id && (x.pid || null) === h.pid).reduce((s, x) => s + x.qty, 0);
       return `<button class="tr-hit" onclick="tradeAdd('out', '${esc(h.id)}', ${h.pid || 'null'})" title="Add one copy to what we give">${tradeThumb(h.id, h.pid)}` +
         `<span class="tr-txt"><span class="tr-name">${esc(baseId(h.id))} ${esc(tradeCardName(h.id))}</span><span class="meta">${esc(tradeVerText(h.id, h.pid))}</span>` +
         `<span class="meta">we have ${h.n}${used ? ` · ${used} in this trade` : ''}</span></span><b>${money(tcgData ? priceOf(baseId(h.id), h.pid) : null)}</b></button>`;
