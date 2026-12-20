@@ -27,6 +27,7 @@ html.m-on .meta { font-size: 0.85em; }
 .m-task { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 18px 16px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--border); color: var(--text); font-size: 1em; }
 .m-task:active { background: var(--panel-2); }
+a.m-task { text-decoration: none; }
 .m-task-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .m-task-title { font-size: 1.25em; font-weight: 700; color: var(--gold); }
 .m-task-sub { color: var(--text); font-size: 0.9em; }

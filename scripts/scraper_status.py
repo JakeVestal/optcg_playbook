@@ -22,6 +22,8 @@ NAMES = {
     "prices": "TCGplayer prices (tcgcsv.com)",
     "market_value": "Nightly market value calculation",
     "art": "Art grouping (TCGplayer image fingerprints)",
+    "meta": "Tournament meta (Limitless TCG API)",
+    "ban_list": "Official banned / restricted list check",
 }
 
 

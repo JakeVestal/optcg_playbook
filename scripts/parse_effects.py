@@ -195,22 +195,24 @@ def parse_filter(orig, w):
         f["names"] = names
     if other:
         f["not_names"] = other
-    m = re.search(r"(?:base )?cost of (\d+) or less", lw)
+    m = re.search(r"(?:base )?cost (?:of )?(\d+) or less", lw)
     if m:
         f["cost_max"] = int(m.group(1))
-    m = re.search(r"(?:base )?cost of (\d+) or more", lw)
+    m = re.search(r"(?:base )?cost (?:of )?(\d+) or more", lw)
     if m:
         f["cost_min"] = int(m.group(1))
     m = re.search(r"(?:base )?cost of (\d+)(?! or)\b", lw)
     if m and "cost_max" not in f and "cost_min" not in f:
         f["cost_max"] = f["cost_min"] = int(m.group(1))
-    m = re.search(r"(\d+) (?:base )?power or less", lw) or re.search(r"(\d+) or less (?:base )?power", lw)
+    m = (re.search(r"(\d+) (?:base )?power or less", lw) or re.search(r"(\d+) or less (?:base )?power", lw)
+         or re.search(r"power of (\d+) or less", lw))
     if m:
         f["power_max"] = int(m.group(1))
-    m = re.search(r"(\d+) (?:base )?power or more", lw) or re.search(r"(\d+) or more (?:base )?power", lw)
+    m = (re.search(r"(\d+) (?:base )?power or more", lw) or re.search(r"(\d+) or more (?:base )?power", lw)
+         or re.search(r"power of (\d+) or more", lw))
     if m:
         f["power_min"] = int(m.group(1))
-    m = re.search(r"\bwith (\d+) (?:base )?power\b(?! or)", lw)
+    m = re.search(r"\bwith (\d+) (?:base )?power\b(?! or)", lw) or re.search(r"\bpower of (\d+)\b(?! or)", lw)
     if m and "power_max" not in f:
         f["power_max"] = f["power_min"] = int(m.group(1))
     # colors only outside quoted type text, {types} and [names] ("Red-Haired Pirates" isn't red)

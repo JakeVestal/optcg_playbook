@@ -7,7 +7,8 @@
 <title>Deck Lab</title>
 <!--
   Deck Lab (PROJECT_GUIDE.md §18): how the cards in a deck interact, where the deck is strong and
-  weak, and which legal cards would fit. Desktop feature (a big monitor); phones get a list view.
+  weak, which cards answer the field, swaps and drafts. Desktop layout here; phones (≤ 700px) get the
+  app-like layout of deck-lab-phone.js.
   Data: data/card_effects.json (scripts/parse_effects.py); edges and metrics: deck-lab-engine.js.
   Every card id, name and quote shown comes from data/cards.csv through card_effects.json.
 -->
@@ -90,6 +91,15 @@ ul.plain li { padding: 5px 0; border-bottom: 1px solid var(--grid); }
 .modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
 svg text { fill: var(--muted); font-size: 11px; }
 .phone-only { display: none; }
+.panel.wide { grid-column: 1 / -1; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.fctl { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+input.fw { width: 64px; padding: 2px 6px; text-align: right; }
+tr.sel td { background: rgba(51,140,237,0.12); }
+.editbox { background: #2a2112; border: 1px solid #6b4f1d; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+ol.steps { padding-left: 22px; margin: 0; } ol.steps li { padding: 4px 0; border-bottom: 1px solid var(--grid); }
+#draft-view h3 { margin-top: 14px; }
+details summary { cursor: pointer; color: var(--link); margin-top: 12px; }
 #pk-view { max-height: 720px; overflow: auto; background: #0e1626; border-radius: 10px; border: 1px solid var(--border); }
 #pk-view svg { display: block; }
 #pk-view .bub { cursor: pointer; }
@@ -105,6 +115,68 @@ table.sortable th { cursor: pointer; }
 @media (max-width: 1100px) { .lab { grid-template-columns: 1fr; } #side { position: static; max-height: none; } }
 /* phones: the graph needs a big screen; the edges show as a list instead (§18) */
 @media (max-width: 700px) { #graph-wrap, #pk-view, .gctl .gonly, #t-list { display: none; } .bar { position: static; } .phone-only { display: block; } .dash { grid-template-columns: 1fr; } }
+/* phones (≤ 700px): the app-like layout of deck-lab-phone.js replaces the desktop page (§18.10) */
+#ph { display: none; }
+body.ph-on { padding: 0 0 calc(64px + env(safe-area-inset-bottom)); max-width: none; }
+body.ph-on > :not(#ph):not(.modal):not([role="alert"]):not(script) { display: none !important; }
+body.ph-on #ph { display: block; }
+.ph-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: rgba(11,18,32,0.97); border-bottom: 1px solid var(--border); }
+.ph-top h1 { font-size: 1.1em; margin: 0; white-space: nowrap; }
+.ph-back { font-size: 1.9em; line-height: 1; padding: 0 6px 4px 0; color: var(--link); text-decoration: none; }
+#ph-deck { flex: 1; min-width: 0; }
+.ph-status { color: var(--muted); font-size: 0.78em; padding: 4px 14px 0; min-height: 1em; }
+#ph-body { padding: 6px 12px 12px; }
+.ph-tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; display: grid; grid-template-columns: repeat(6, 1fr); background: rgba(11,18,32,0.98); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+.ph-tabs button { border: 0; border-radius: 0; background: transparent; padding: 15px 0; font-size: 0.84em; color: var(--muted); }
+.ph-tabs button.on { color: var(--gold); font-weight: 700; box-shadow: inset 0 3px 0 var(--gold); }
+#ph .m-note { color: var(--muted); font-size: 0.86em; line-height: 1.45; margin: 8px 2px; }
+#ph .m-h { margin: 16px 2px 4px; font-size: 0.95em; color: var(--link); }
+#ph h4 { margin: 10px 0 2px; font-size: 0.88em; color: var(--link); }
+#ph button { min-height: 36px; }
+#ph .edge { font-size: 0.86em; }
+#ph details summary { margin-top: 8px; }
+.ph-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.ph-title { font-weight: 700; }
+.ph-leader { display: flex; gap: 12px; align-items: flex-start; }
+.ph-leader img { width: 86px; border-radius: 6px; }
+.ph-draft { border-color: #6b4f1d; }
+.ph-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.ph-grow { flex: 1; min-width: 0; }
+.ph-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ph-tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; }
+.ph-tile b { display: block; font-size: 1.25em; }
+.ph-tile span { color: var(--muted); font-size: 0.72em; }
+.ph-list { list-style: none; padding: 0; margin: 4px 0; }
+.ph-list li { padding: 7px 2px; border-bottom: 1px solid var(--grid); }
+.ph-step { display: flex; align-items: center; gap: 6px; }
+.ph-step button { width: 40px; height: 40px; padding: 0; font-size: 1.2em; }
+.ph-step b { min-width: 28px; text-align: center; }
+.ph-big { font-size: 1.6em; font-weight: 800; min-width: 62px; }
+.ph-band { width: 100%; height: 14px; display: block; }
+.ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ph-cardbtn { position: relative; padding: 0; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+.ph-cardbtn img { width: 100%; display: block; aspect-ratio: 600 / 838; object-fit: cover; }
+.ph-q { position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.75); color: #fff; border-radius: 8px; padding: 0 6px; font-weight: 700; font-size: 0.85em; }
+.ph-n { display: block; font-size: 0.68em; padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+svg text.ph-ax { fill: var(--text); font-size: 12px; }
+svg .ph-axv { fill: var(--gold); font-weight: 700; }
+svg text.ph-v { fill: var(--text); }
+svg text.ph-small { font-size: 9px; }
+.ph-node { cursor: pointer; }
+svg text.ph-nq { fill: #fff; font-weight: 700; font-size: 12px; pointer-events: none; }
+svg text.ph-nl { fill: var(--text); font-size: 11px; }
+svg text.ph-nc { fill: var(--gold); font-weight: 700; }
+.ph-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75em; color: var(--muted); }
+.ph-legend i { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.ph-legend i.dash { height: 0; border-top: 3px dashed var(--t-anti); }
+.ph-link { display: block; width: 100%; text-align: left; margin: 4px 0; background: var(--panel-2); }
+.ph-bar { height: 6px; background: var(--grid); border-radius: 3px; margin-top: 4px; }
+.ph-bar i { display: block; height: 100%; background: #338ced; border-radius: 3px; }
+.ph-layer { margin: 6px 0; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ph-chip { font-size: 0.82em; padding: 5px 9px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--border); }
+.ph-chip.ph-in { border-color: var(--gold); color: var(--gold); }
+.ph-chip small { color: var(--muted); font-size: 0.8em; }
 </style>
 </head>
 <body>
@@ -116,7 +188,7 @@ table.sortable th { cursor: pointer; }
 
 <div class="bar">
   <span class="seg" role="group" aria-label="View">
-    <button id="v-deck" class="on" title="A deck: its interaction graph and metrics">Deck</button><button id="v-seed" title="Start from one card or a combo and see what clusters around it, and which Leaders support it">Seed</button><button id="v-pk" title="Packages: groups of Standard cards that work together, found from the card text (scripts/build_packages.py, nightly)">Packages</button>
+    <button id="v-deck" class="on" title="A deck: its interaction graph and metrics">Deck</button><button id="v-seed" title="Start from one card or a combo and see what clusters around it, and which Leaders support it">Seed</button><button id="v-pk" title="Packages: groups of Standard cards that work together, found from the card text (scripts/build_packages.py, nightly)">Packages</button><button id="v-draft" title="Draft a deck for a Leader: Leaders ranked by measured results against your field, then a greedy build plus swaps">Draft</button>
   </span>
   <label>Deck <select id="deck-select" title="A saved deck (yours, or a tracked list)"></select></label>
   <button id="paste-btn" title="Paste a deck list in OPTCGSim form (4xOP15-083 …)">Paste list…</button>
@@ -156,6 +228,7 @@ table.sortable th { cursor: pointer; }
       <div id="pk-results"></div>
       <div id="pk-view"></div>
     </div>
+    <div id="draft-view" hidden></div>
     <div id="edge-list" class="phone-only"></div>
     <div class="legend" id="g-legend">
       <span><b>Node</b>: size = copies · fill = card color · ring = role · B# = block · gold = Leader</span>
@@ -178,6 +251,7 @@ table.sortable th { cursor: pointer; }
 
 <script src="deck-list.js"></script>
 <script src="deck-lab-engine.js"></script>
+<script src="deck-lab-meta.js"></script>
 <script>
 if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location.href; } catch (e) {} }
 'use strict';
@@ -210,7 +284,7 @@ const ROLE_HELP = { removal: 'removes, rests or weakens opposing Characters', se
 
 let IR = null, POOL = null, CURVE = null, NAMES = [], FALLBACK = {};
 let format = 'standard', view = 'deck';
-let deck = { name: '', qty: {}, leader: null }, edges = [], M = null, ghosts = [], cuts = [], chainList = [];
+let deck = { name: '', qty: {}, leader: null }, edges = [], M = null, ghosts = [], chainList = [];
 let seeds = [], seedInfo = null;
 let showChains = false, showClusters = false, showGhosts = false, showList = false, minW = 0.1;
 const typeOn = Object.fromEntries(DL.EDGE_TYPES.map(t => [t, true]));
@@ -222,8 +296,12 @@ const isoToday = () => new Date().toISOString().slice(0, 10);
 
 async function boot() {
   try {
-    const [eff, exc, lists] = await Promise.all([fetchJSON('data/card_effects.json'), fetchJSON('data/block_exceptions.json').catch(() => ({})),
-      fetchJSON('data/deck_changes.json').catch(() => ({}))]);
+    const [eff, exc, lists, ban, meta, fdef, hold] = await Promise.all([fetchJSON('data/card_effects.json'), fetchJSON('data/block_exceptions.json').catch(() => ({})),
+      fetchJSON('data/deck_changes.json').catch(() => ({})), fetchJSON('data/ban_list.json').catch(() => null), fetchJSON('data/meta_stats.json').catch(() => null),
+      fetchJSON('data/meta_field.json').catch(() => null), fetchJSON('data/holdings.json').catch(() => null)]);
+    BAN = DM.banIndex(ban); META = meta && Array.isArray(meta.leaders) ? meta : null; FIELD_DEF = fdef;
+    OWNED = {};
+    if (hold && Array.isArray(hold.owned)) for (const r of hold.owned) if (Array.isArray(r) && VALID_ID.test(r[0]) && r[2] > 0) OWNED[r[0]] = (OWNED[r[0]] || 0) + r[2];
     IR = eff.cards;
     // legality follows every printing's block icon plus unexpired official exceptions (as on the Utility Cards page)
     const ex = (exc && exc.cards) || {}, today = isoToday();
@@ -234,6 +312,7 @@ async function boot() {
     }
     POOL = new DL.Pool(IR);
     CURVE = DL.statCurve(IR);
+    LAB = new DM.Lab(IR, POOL, CURVE);
     FALLBACK = (lists && lists.lists) || {};
     $('how').innerHTML = howText(eff.coverage);
   } catch (e) {
@@ -245,6 +324,7 @@ async function boot() {
   renderTypeChips();
   $('role-legend').innerHTML = ROLES.map(r => `<span data-tip="${esc(ROLE_HELP[r])}"><span class="ring" style="border-color:${ROLE_COLOR[r]}"></span>${r}</span>`).join(' ');
   fromHash();
+  if (window.phBoot) phBoot();
 }
 // deck names: the Worker's "versions" call (no password; lists the files on GitHub), else last night's list
 async function listDecks() {
@@ -267,30 +347,23 @@ function addCard(qty, id, n) {
 async function loadSaved(name) {
   if (!DECK_NAME.test(name)) return;
   $('status').textContent = `Loading ${name}…`;
-  const qty = {};
-  let ok = false;
-  try {
-    const st = await fetchJSON(`saved_states/${name}.json`);
-    if (st && Array.isArray(st.deck)) { st.deck.forEach(e => addCard(qty, e && e.id, e && e.qty)); ok = true; }
-  } catch (e) { /* fall back to last night's list */ }
-  if (!ok && FALLBACK[name]) Object.entries(FALLBACK[name]).forEach(([id, n]) => addCard(qty, id, n));
-  setDeck(name, qty);
+  const qty = await getQty(name);
+  setDeck(name, qty ? { ...qty } : {});
 }
 
 // ---------------------------------------------------------------- deck
-function setDeck(name, qty) {
+function setDeck(name, qty, extra = {}) {
   const stayPk = view === 'pk' && PK;   // a deck picked in the Packages view: stay there, overlay it
   if (!stayPk) { view = 'deck'; syncView(); }
   const t0 = performance.now();
   const ids = Object.keys(qty);
   const leader = ids.find(i => IR[i].cat === 'LEADER') || null;
-  deck = { name, qty, leader };
+  deck = { name, qty, leader, base: extra.base || null, edits: extra.edits || [], draft: extra.draft || null };
   selected = null; highlight = null; chainHL = null;
   edges = DL.build(POOL, ids);
   M = DL.metrics(IR, qty, leader, edges, CURVE);
   chainList = DL.chains(edges, ids, 12);
   computeGhosts();
-  computeCuts();
   buildGraph();
   renderSide();
   renderDash();
@@ -298,6 +371,8 @@ function setDeck(name, qty) {
   $('status').textContent = `${name ? name.replace(/_/g, ' ') + ' · ' : ''}${leader ? leader + ' ' + IR[leader].name + ' · ' : 'no Leader · '}${n} cards · ${edges.length} links · ${Math.round(performance.now() - t0)} ms`;
   if (name && $('deck-select').value !== name) $('deck-select').value = name;
   if (stayPk) { pkOverlay = true; renderPk(); }
+  refreshMeta();
+  if (window.phRender) phRender();
 }
 function legalHere(c) {
   return format === 'extra' || (c.legalBlocks || []).some(b => DL.STANDARD_BLOCKS.includes(b));
@@ -308,7 +383,7 @@ function candidatePool(leader, extraOk = () => true) {
   const rules = DL.deckRules(L);
   return POOL.ids.filter(i => {
     const c = IR[i];
-    if (c.cat === 'LEADER' || !legalHere(c) || !extraOk(c)) return false;
+    if (c.cat === 'LEADER' || !legalHere(c) || !extraOk(c) || !DM.banAllows(BAN, i, leader ? [leader] : [])) return false;
     if (L && !(c.colors || []).some(x => L.colors.includes(x))) return false;
     if (rules.onlyTypes && !(c.types || []).some(t => rules.onlyTypes.includes(t))) return false;
     if (rules.maxCost != null && (c.cost || 0) > rules.maxCost) return false;
@@ -357,20 +432,6 @@ function computeGhosts() {
   ghosts.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
   ghosts = ghosts.slice(0, 15);
 }
-// cut candidates: links within the deck (positive − anti, deck weights) + 0.5 × (stat percentile − 0.5)
-function computeCuts() {
-  const conn = {};
-  for (const e of edges) {
-    const w = DL.deckWeight(e, deck.qty, IR);
-    conn[e.a] = (conn[e.a] || 0) + w; conn[e.b] = (conn[e.b] || 0) + w;
-  }
-  cuts = Object.keys(deck.qty).filter(i => i !== deck.leader).map(i => {
-    const p = CURVE.percentile(IR[i]);
-    const c = conn[i] || 0;
-    return { id: i, conn: c, pct: p ? p.pct : null, score: c + 0.5 * ((p ? p.pct : 0.5) - 0.5) };
-  }).sort((a, b) => a.score - b.score).slice(0, 6);
-}
-
 // ---------------------------------------------------------------- graph
 const cv = $('graph'), ctx = cv.getContext('2d');
 let nodes = [], links = [], alpha = 0, running = false, drag = null, W = 0, H = 0;
@@ -660,9 +721,9 @@ function renderSide() {
   }
   if (view === 'seed') { side.innerHTML = seedSideHTML(); return; }
   if (!Object.keys(deck.qty).length) { side.innerHTML = '<p class="meta">Pick a saved deck, or paste a list, to see its graph. Or switch to Seed to start from one card.</p>'; return; }
-  const warn = DL.legality(IR, deck.qty, deck.leader, format, null);
-  let html = `<h2>${esc(deck.name ? deck.name.replace(/_/g, ' ') : 'Pasted deck')}</h2>`;
-  html += `<h3>Legality (${format === 'standard' ? 'Standard' : 'Extra'})</h3>` + (warn.length ? `<ul class="plain">${warn.map(w => `<li class="${/not checked/.test(w) ? 'meta' : 'warn'}">${esc(w)}</li>`).join('')}</ul>` : '<p class="ok">✓ No problems found.</p>');
+  const warn = [...DL.legality(IR, deck.qty, deck.leader, format), ...DM.banWarnings(BAN, deck.qty, IR)];
+  let html = editsHTML() + `<h2>${esc(deck.draft ? 'Draft: ' + IR[deck.draft.leader].name : deck.name ? deck.name.replace(/_/g, ' ') : 'Pasted deck')}</h2>`;
+  html += `<h3>Legality (${format === 'standard' ? 'Standard' : 'Extra'}${BAN ? ', ban list of ' + esc(BAN.effective || '?') : ''})</h3>` + (warn.length ? `<ul class="plain">${warn.map(w => `<li class="${/not checked/.test(w) ? 'meta' : 'warn'}">${esc(w)}</li>`).join('')}</ul>` : '<p class="ok">✓ No problems found.</p>');
   if (M.rules.notes.length) html += `<p class="meta">Leader rules: ${M.rules.notes.map(esc).join(' · ')}</p>`;
   if (highlight) html += `<h3>Highlighted (${highlight.size})</h3><p>${[...highlight].map(i => `<span class="ids" data-ids="${esc(i)}">${esc(i)} ${esc(IR[i].name)}</span>`).join(', ')} <button id="hl-clear" title="Show every card again">Clear</button></p>`;
   html += `<h3>Combo lines</h3>` + (showChains ? '' : '<p class="meta">“Show chains” highlights one on the graph when you click it here.</p>') +
@@ -714,7 +775,7 @@ const ids2 = list => esc(list.join(','));
 function renderDash() {
   if (view === 'pk') { $('dash').innerHTML = PK ? pkTableHTML() : ''; return; }
   if (view !== 'deck' || !M) { $('dash').innerHTML = ''; return; }
-  $('dash').innerHTML = [curvePanel(), defensePanel(), radarPanel(), removalPanel(), consistencyPanel(), comboPanel(), addPanel(), cutPanel(), statsPanel()].join('');
+  $('dash').innerHTML = [draftResultPanel(), fieldPanel(), matchPanel(), swapPanel(), curvePanel(), defensePanel(), radarPanel(), removalPanel(), consistencyPanel(), comboPanel(), statsPanel()].join('');
 }
 function curvePanel() {
   const costs = [...Array(11).keys()];
@@ -800,15 +861,6 @@ function comboPanel() {
     return `<tr><td class="l ids" data-ids="${ids2(ch.cards)}">${ch.cards.map(i => esc(IR[i].name)).join(' → ')}</td>${[2, 3, 4, 5].map(t => { const x = o.find(y => y.t === t); return `<td>${pct(x.first)} / ${pct(x.second)}</td>`; }).join('')}</tr>`;
   }).join('');
   return `<section class="panel"><h2>Combo assembly</h2><table><tr><th class="l" data-tip="The two ends of each combo line. P(at least one of each among the cards seen by that turn) = 1 − P(no A) − P(no B) + P(neither); a searcher that can find a piece adds its copies × its hit chance ÷ its number of possible hits as extra outs. A Leader is always there.">Combo (first → last)</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th></tr>${rows || '<tr><td class="l meta" colspan="5">No combo lines.</td></tr>'}</table><p class="meta">Going first / going second.</p></section>`;
-}
-function addPanel() {
-  const rows = ghosts.slice(0, 10).map(g => `<li><img class="mini" src="${proxyImg(g.id)}" data-fallback="${officialImg(g.id)}" alt="" loading="lazy"><span class="ids" data-ids="${esc(g.id)}">${esc(g.id)} ${esc(IR[g.id].name)}</span> <b data-tip="links into the deck (as a 4-of) ${g.pos.toFixed(2)}${g.neg ? ' − anti ' + (-g.neg).toFixed(2) : ''}${g.bonus ? ' + 0.5 for helping the weakest axis (' + g.weakest + ')' : ''}">${g.score.toFixed(2)}</b>` +
-    `<div class="why">${g.edges.slice(0, 3).map(x => `<span style="color:${TYPE_COLOR[x.e.t]}">${x.e.t}</span> ${esc(x.e.why)}`).join('<br>')}</div></li>`).join('');
-  return `<section class="panel"><h2>Possible additions</h2><p class="meta">Legal (${format === 'standard' ? 'Standard' : 'Extra'}) cards in the Leader's colors that link most strongly into this deck. Ranked by links, never by price. Leads to test, not proven upgrades.</p><ul class="plain">${rows || '<li class="meta">None found.</li>'}</ul></section>`;
-}
-function cutPanel() {
-  const rows = cuts.map(c => `<li><span class="ids" data-ids="${esc(c.id)}">${esc(c.id)} ${esc(IR[c.id].name)} ×${deck.qty[c.id]}</span> <span class="why">links ${c.conn.toFixed(2)}${c.pct != null ? ` · stats ${pct(c.pct)} percentile` : ''}</span></li>`).join('');
-  return `<section class="panel"><h2>Cut candidates</h2><p class="meta" data-tip="score = Σ deck-weighted links (anti subtracted) + 0.5 × (stat percentile − 0.5); non-Characters count as the 50th percentile">The fewest links and weakest stats for their cost. A card that's here may still be a tech choice the text can't show.</p><ul class="plain">${rows}</ul></section>`;
 }
 function statsPanel() {
   const rows = M.stats.filter(s => s.pct != null).sort((a, b) => a.pct - b.pct).map(s => { const c = IR[s.id]; return `<tr><td class="l ids" data-ids="${esc(s.id)}">${esc(c.name)}</td><td>${c.cost}</td><td>${c.counter || 0}</td><td>${c.power}</td><td>${s.median}</td><td>${pct(s.pct)}</td></tr>`; }).join('');
@@ -1144,7 +1196,7 @@ function pkSideHTML() {
     `${Object.keys(p.links).length ? ' · links: ' + esc(Object.entries(p.links).map(([t, n]) => t + ' ' + n).join(', ')) : ''}</p>` +
     (hasDeck() ? `<p>${esc(deck.name ? deck.name.replace(/_/g, ' ') : 'This deck')}: ${memberLinks.length} of these cards, ${pct(deckShare(p))} of its copies.</p>` : '') +
     pkScoresHTML(p) +
-    `<h3>Leaders</h3><ul class="plain">${p.leaders.map(l => `<li><img class="mini" src="${proxyImg(l.id)}" data-fallback="${officialImg(l.id)}" alt="" loading="lazy"><span class="ids" data-pkcard="${esc(l.id)}">${esc(l.id)} ${esc(IR[l.id] ? IR[l.id].name : '')}</span> <span class="meta" data-tip="score = color fit + 4 × (Leader links − anti) ÷ size">${l.score} (fit ${pct(l.fit)}, links ${l.links})</span></li>`).join('') || '<li class="meta">No Leader plays half of it.</li>'}</ul>` +
+    `<h3>Leaders</h3><ul class="plain">${p.leaders.map(l => `<li><img class="mini" src="${proxyImg(l.id)}" data-fallback="${officialImg(l.id)}" alt="" loading="lazy"><span class="ids" data-pkcard="${esc(l.id)}">${esc(l.id)} ${esc(IR[l.id] ? IR[l.id].name : '')}</span> <span class="meta" data-tip="score = color fit + 4 × (Leader links − anti) ÷ size">${l.score} (fit ${pct(l.fit)}, links ${l.links})</span>${pkLeaderMeta(l.id)} <button data-draft="${esc(l.id)}" title="Draft a deck for this Leader">Draft</button></li>`).join('') || '<li class="meta">No Leader plays half of it.</li>'}</ul>` +
     `<h3>Core</h3><p>${p.core.map(i => `<span class="ids" data-pkcard="${esc(i)}">${esc(IR[i] ? IR[i].name : i)}</span>`).join(', ')}</p>` +
     (p.overlap.length ? `<h3 data-tip="${esc(PK_SCORE_HELP.stability ? 'Cards whose home is another package but whose affinity into this one is at least ' + PK.params.overlap_ratio + ' × their home affinity' : '')}">Also fits (${p.overlap.length})</h3><p>${p.overlap.map(i => `<span class="ids" data-pkcard="${esc(i)}">${esc(IR[i] ? IR[i].name : i)}</span>`).join(', ')}</p>` : '') +
     `<h3 data-tip="Personalized PageRank from the members over the affinity graph: the outside cards most connected to this package">Cards to look at next</h3><p>${p.fringe.map(f => `<span class="ids" data-pkcard="${esc(f.id)}">${esc(IR[f.id] ? IR[f.id].name : f.id)}</span>`).join(', ')}</p>` +
@@ -1196,19 +1248,343 @@ $('pk-q').addEventListener('input', () => {
   $('pk-results').innerHTML = hits.map(i => `<button data-pkcard="${esc(i)}" title="${esc('Package ' + PK.byId.get(PK.home.get(i)).name)}">${esc(i)} ${esc(IR[i].name)}</button>`).join('') || '<span class="meta">No card in a package matches.</span>';
 });
 
+// ---------------------------------------------------------------- the field, matchups, swaps, drafts (§18.6–18.9)
+// deck-lab-meta.js does the scoring. Measured Leader-vs-Leader results (data/meta_stats.json, Limitless TCG
+// API) are the headline; the card-text part says which cards answer which. The field (opponent decks and
+// weights) is kept per "your deck" in this browser's localStorage: each player weights their own field.
+const DM = window.DeckLabMeta;
+const FIELD_KEY = 'deckLab.field.v1';
+let LAB = null, BAN = null, META = null, FIELD_DEF = null, OWNED = {};
+const DECKQ = new Map(), PROF = new Map();
+let fieldRes = null, mSel = null, swapRes = null, workToken = 0, draftJob = null;
+const signed = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x).toFixed(2);
+const deckLabel = n => String(n || '').replace(/_/g, ' ');
+const leaderOfQty = q => Object.keys(q).find(i => IR[i] && IR[i].cat === 'LEADER') || null;
+
+async function getQty(name) {
+  if (!DECK_NAME.test(name)) return null;
+  if (DECKQ.has(name)) return DECKQ.get(name);
+  const qty = {};
+  let ok = false;
+  try {
+    const st = await fetchJSON(`saved_states/${name}.json`);
+    if (st && Array.isArray(st.deck)) { st.deck.forEach(e => addCard(qty, e && e.id, e && e.qty)); ok = true; }
+  } catch (e) { /* fall back to last night's list */ }
+  if (!ok && FALLBACK[name]) Object.entries(FALLBACK[name]).forEach(([id, n]) => addCard(qty, id, n));
+  if (!Object.keys(qty).length) return null;
+  DECKQ.set(name, qty);
+  return qty;
+}
+async function profileOf(name) {
+  if (PROF.has(name)) return PROF.get(name);
+  const q = await getQty(name);
+  if (!q) return null;
+  const L = leaderOfQty(q);
+  const p = LAB.profile(q, L, LAB.graph(DL.build(POOL, Object.keys(q))), name);
+  PROF.set(name, p);
+  return p;
+}
+// each saved deck's Leader, from last night's lists (no fetch needed)
+function deckLeaders() {
+  const out = {};
+  for (const n of NAMES) { const q = DECKQ.get(n) || FALLBACK[n]; if (q) out[n] = leaderOfQty(Object.fromEntries(Object.keys(q).map(i => [String(i).replace(/_[pr]\d+$/, ''), 1]))); }
+  return out;
+}
+
+// ---- field weights
+function fieldStore() { try { const s = JSON.parse(localStorage.getItem(FIELD_KEY)); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; } }
+const fieldKey = () => deck.draft ? '(draft)' : (deck.base ? deck.base.name : deck.name) || '(pasted)';
+function presetField(key) {
+  if (key === 'online') return DM.onlineField(META, deckLeaders());
+  const p = FIELD_DEF && (FIELD_DEF.presets || []).find(x => x.key === key);
+  return p ? p.field : [];
+}
+function getField(key = fieldKey()) {
+  const st = fieldStore(), known = n => NAMES.includes(n);
+  return DM.normField(Array.isArray(st[key]) ? st[key] : presetField('locals'), known);
+}
+function setField(list, key = fieldKey()) {
+  const st = fieldStore();
+  st[key] = list.map(x => ({ deck: x.deck, w: +x.w }));
+  try { localStorage.setItem(FIELD_KEY, JSON.stringify(st)); } catch (e) { /* private mode: this visit only */ }
+  refreshMeta();
+}
+async function fieldOpps(myLeader, key) {
+  const opps = [];
+  for (const f of getField(key)) {
+    const p = await profileOf(f.deck);
+    if (!p || !p.leader) continue;
+    opps.push({ name: f.deck, w: f.w, leader: p.leader, meas: DM.measured(META, myLeader, p.leader), profile: p });
+  }
+  return opps;
+}
+
+// ---- after a deck loads: the field, then swaps (in the background, newest deck wins)
+async function refreshMeta() {
+  if (!LAB || !deck.leader) { fieldRes = swapRes = null; return; }
+  const token = ++workToken;
+  fieldRes = null; swapRes = null;
+  renderMetaPanels();
+  const opps = await fieldOpps(deck.leader);
+  if (token !== workToken) return;
+  const me = LAB.profile(deck.qty, deck.leader, LAB.graph(edges), deck.name);
+  fieldRes = { me, opps, ...DM.fieldScore(LAB, me, opps) };
+  if (!mSel || !opps.some(o => o.name === mSel)) mSel = opps.length ? opps.slice().sort((a, b) => b.w - a.w)[0].name : null;
+  renderMetaPanels();
+  if (window.phWantsSwaps && !phWantsSwaps()) return;   // phones: only with the Swaps tab open
+  await new Promise(r => setTimeout(r, 30));
+  if (token !== workToken) return;
+  const t0 = performance.now();
+  const ids = Object.keys(deck.qty);
+  const cand = candidatePool(deck.leader).filter(i => DM.banAllows(BAN, i, ids));
+  // universe: the deck + the 150 candidates linking most into it + candidates with removal
+  const ext = DL.build(POOL, [...new Set([...cand, ...ids])], ids), sc = {};
+  for (const e of ext) for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (!deck.qty[x] && deck.qty[y]) sc[x] = (sc[x] || 0) + Math.abs(e.w);
+  const uni = [...new Set([...ids, ...cand.filter(i => sc[i]).sort((a, b) => sc[b] - sc[a]).slice(0, 150), ...cand.filter(i => (IR[i].roles || []).includes('removal'))])];
+  const G = LAB.graph(DL.build(POOL, uni));
+  swapRes = DM.swaps(LAB, deck.qty, deck.leader, G, { cand: uni.filter(i => !deck.qty[i]), opps, ban: BAN });
+  swapRes.ms = Math.round(performance.now() - t0);
+  if (token !== workToken) return;
+  renderMetaPanels();
+}
+function renderMetaPanels() {
+  if (window.phRender) phRender();
+  if (view !== 'deck') return;
+  const f = $('p-field'), s = $('p-swaps'), m = $('p-match'), d = $('p-draft');
+  if (f) f.outerHTML = fieldPanel();
+  if (m) m.outerHTML = matchPanel();
+  if (s) s.outerHTML = swapPanel();
+  if (d) d.outerHTML = draftResultPanel();
+}
+const measHTML = m => !m ? '<span class="meta" data-tip="No measured games between these Leaders in the window">no games</span>' :
+  `<span data-tip="${esc(`Measured in Limitless tournaments (${META ? META.from + ' to ' + META.to : ''}): ${m.w} wins, ${m.l} losses${m.t ? ', ' + m.t + ' ties' : ''}. 80% range ${pct(m.lo)}–${pct(m.hi)} (Wilson); small samples are wide.`)}">` +
+  `<b class="${m.n >= 10 ? (m.lo > 0.5 ? 'ok' : m.hi < 0.5 ? 'warn' : '') : ''}">${pct(m.rate)}</b> <span class="meta">${m.w}–${m.l} · ${pct(m.lo)}–${pct(m.hi)}</span></span>`;
+function fieldPanel() {
+  const key = fieldKey();
+  const head = `<h2>Your field <span class="meta">(${esc(key === '(draft)' ? 'drafts' : deckLabel(key))}, this browser)</span></h2>`;
+  if (!deck.leader) return `<section class="panel wide" id="p-field">${head}<p class="meta">The deck needs a Leader.</p></section>`;
+  if (!fieldRes) return `<section class="panel wide" id="p-field">${head}<p class="meta">Working out the matchups…</p></section>`;
+  const W = fieldRes.rows.reduce((s, r) => s + r.w, 0) || 1;
+  const others = NAMES.filter(n => !fieldRes.rows.some(r => r.name === n));
+  const rows = fieldRes.rows.slice().sort((a, b) => b.w - a.w).map(r => {
+    const L = IR[r.leader];
+    return `<tr class="${r.name === mSel ? 'sel' : ''}"><td class="l"><span class="ids" data-msel="${esc(r.name)}" title="Show this matchup below">${esc(deckLabel(r.name))}</span> ${r.name.includes(r.leader) ? '' : `<span class="meta">${esc(L ? L.name : '')} ${esc(r.leader)}</span>`}</td>` +
+      `<td><input type="number" class="fw" data-fw="${esc(r.name)}" value="${r.w}" min="0" max="1000" step="1" title="How often you face it (any scale; shares are worked out)"> <span class="meta">${pct(r.w / W)}</span></td>` +
+      `<td class="l">${measHTML(r.meas)}</td>` +
+      `<td data-tip="P(you've seen a card that removes their key cards by turn 4), averaged over their key cards by importance">${pct(r.m.answers.score)}</td>` +
+      `<td data-tip="P(they've seen a card that removes your key cards by turn 4)">${pct(r.m.exposure.score)}</td>` +
+      `<td data-tip="answers − exposure (−1…1). Card text only: it didn't predict measured results, so read it as 'what your cards can deal with'.">${signed(r.m.edge)}</td>` +
+      `<td><button data-fdel="${esc(r.name)}" title="Take it out of the field">×</button></td></tr>`;
+  }).join('');
+  return `<section class="panel wide" id="p-field">${head}` +
+    `<p class="meta">Who you expect to face and how often. Each player keeps their own weights per deck (stored in this browser). <b>Measured</b> = real match results between the two Leaders from Limitless tournaments (${META ? `${META.n_events} events, ${META.from} to ${META.to}` : 'not loaded'}): many players' lists, not this exact one. The card-text columns are about this list.</p>` +
+    `<table><tr><th class="l">Opponent (saved list)</th><th>Weight</th><th class="l">Measured: ${esc(IR[deck.leader].name)} wins</th><th data-tip="Your removal against their key cards">Your answers</th><th data-tip="Their removal against your key cards">Their answers</th><th>Card-text edge</th><th></th></tr>${rows || '<tr><td class="l meta" colspan="7">No opponents: add one below.</td></tr>'}</table>` +
+    `<p class="fctl"><label>Add <select id="f-add"><option value="">(a saved deck)</option>${others.map(n => `<option value="${esc(n)}">${esc(deckLabel(n))}</option>`).join('')}</select></label> ` +
+    `<button data-preset="locals" title="${esc((FIELD_DEF && FIELD_DEF.presets && FIELD_DEF.presets[0] && FIELD_DEF.presets[0].why) || 'The default field')}">Our locals</button> ` +
+    `<button data-preset="online" title="Each saved deck's Leader share in the Limitless events (Leaders with 2%+ and a saved list)">Online meta</button>` +
+    ` <span class="meta">Measured ${esc(IR[deck.leader].name)} vs the field (weighted, ties out): ${fieldMeasured()}</span></p></section>`;
+}
+function fieldMeasured() {
+  let w = 0, s = 0, n = 0;
+  for (const r of fieldRes.rows) if (r.meas && r.meas.n) { w += r.w; s += r.w * DM.shrunk(r.meas); n += r.meas.n; }
+  return w ? `<b data-tip="Σ weight × win rate shrunk toward 50% by 10 pseudo-games, over the opponents with games">${pct(s / w)}</b> over ${n} games` : 'no games';
+}
+function matchPanel() {
+  if (!fieldRes || !mSel) return `<section class="panel wide" id="p-match" hidden></section>`;
+  const r = fieldRes.rows.find(x => x.name === mSel);
+  if (!r) return `<section class="panel wide" id="p-match" hidden></section>`;
+  const tbl = (rows, who) => `<table><tr><th class="l">${who === 'their' ? 'Their' : 'Your'} key card</th><th>Cost</th><th>Power</th><th data-tip="links in its deck, copies, roles, big bodies">Weight</th><th data-tip="P(at least one answer among the cards seen by turn 4 going first, 8 cards): answers = Σ copies × fit (K.O./bounce/bottom 1, rest/freeze 0.45, power − 0.25, cost − 0.2; × 0.5 rested only, × 0.4 Trigger only, × 0.5 [On K.O.], × 0.75 other conditions, cost 6–7 × 0.6, 8+ × 0.35, × their protection)">By turn 4</th><th class="l">${who === 'their' ? 'Your' : 'Their'} answers</th></tr>` +
+    rows.map(x => `<tr><td class="l ids" data-ids="${esc(x.id)}">${esc(IR[x.id].name)} <span class="meta">${esc(x.id)}</span>${x.prot.length ? ` <span class="warn" data-tip="${esc(x.prot.join(' · '))}">protected</span>` : ''}</td><td>${x.cost}</td><td>${x.power}</td><td>${x.imp.toFixed(2)}</td>` +
+      `<td class="${x.p < 0.3 ? 'warn' : x.p > 0.6 ? 'ok' : ''}">${pct(x.p)}</td><td class="l">${x.by.slice(0, 4).map(b => `<span class="ids" data-ids="${esc(b.id)}" data-tip="${esc(b.q)}">${esc(IR[b.id].name)}</span> <span class="meta">×${b.copies} ${esc(DL.REMOVAL[b.kind] || b.kind)}</span>`).join(', ') || '<span class="warn">none</span>'}</td></tr>`).join('') + '</table>';
+  const rc = r.m.race;
+  return `<section class="panel wide" id="p-match"><h2>${esc(deckLabel(deck.name || 'This deck'))} vs ${esc(deckLabel(r.name))}</h2>` +
+    `<p>Measured, ${esc(IR[deck.leader].name)} vs ${esc(IR[r.leader].name)}: ${measHTML(r.meas)} · card-text edge ${signed(r.m.edge)} · ` +
+    `<span data-tip="(your Early pressure + Reach) ÷ 2 against their Defense, and theirs against yours (radar points + 10). Shown, not scored: it didn't predict measured results either.">pressure vs defense: you ${rc.mine.toFixed(2)}, them ${rc.theirs.toFixed(2)}</span></p>` +
+    `<div class="two"><div><h3>Can you deal with their key cards?</h3>${tbl(r.m.answers.rows, 'their')}</div><div><h3>Can they deal with yours?</h3>${tbl(r.m.exposure.rows, 'your')}</div></div>` +
+    `<p class="meta">Key cards: the Characters their list leans on (links, copies, finishers, engines, Blockers, cost 7+). Odds count only removal your Leader lets you use and that fits the card's cost and power.</p></section>`;
+}
+const ownHTML = (id, n) => {
+  if (!OWNED || !Object.keys(OWNED).length) return '';
+  const o = OWNED[id] || 0;
+  return ` <span class="meta" data-tip="Copies in the shared collection (data/holdings.json). Information only: never used to rank.">${o >= n ? 'own ' + o : `own ${o}, need ${n - o}`}</span>`;
+};
+function swapPanel() {
+  const head = '<h2>Swaps</h2>';
+  if (!deck.leader) return `<section class="panel wide" id="p-swaps">${head}<p class="meta">The deck needs a Leader.</p></section>`;
+  if (!swapRes) return `<section class="panel wide" id="p-swaps">${head}<p class="meta">${fieldRes ? 'Trying swaps…' : 'Waiting for the field…'}</p></section>`;
+  const P = swapRes.base.parts;
+  const tiles = [['Links', P.syn, 'Well-connected share of the deck ÷ the saved decks\' median (each card: 1 − e^(−links ÷ ' + DM.CONN_TAU + '), links weighted by copies A × copies B ÷ 16)'],
+    ['Balance', P.bal, '(mean radar + weakest axis) ÷ 200'], ['Field (card text)', P.field, 'Σ weight × focus × (your answers − theirs) ÷ Σ weight × focus; focus = 1 + 2 × how far below 50% your measured matchup is'],
+    ['Curve fit', P.curve, '1 − ½ Σ |share − typical share| over costs 0–1, 2 … 8+'], ['Composition', P.comp, '1 − ½ Σ |share − typical| over Characters by counter, Events, Stages'], ['Stats', P.stat, 'mean power percentile of the Characters − 0.5']];
+  const moveHTML = (m, k, plan) => {
+    const why = DM.explainDelta(LAB, plan ? (k ? swapRes.plan[k - 1].after : swapRes.base) : swapRes.base, m.after);
+    return `<li><b>−${m.n} <span class="ids" data-ids="${esc(m.cut)}">${esc(IR[m.cut].name)}</span> → +${m.n} <span class="ids" data-ids="${esc(m.add)}">${esc(IR[m.add].name)}</span></b> <span class="meta">${esc(m.add)}</span>${ownHTML(m.add, (deck.qty[m.add] || 0) + m.n)} ` +
+      `<b class="ok" data-tip="Change in the score J = ${Object.entries(DM.OBJ_W).map(([k2, w]) => w + ' × ' + k2).join(' + ')}">${signed(m.dJ)}</b>` +
+      (plan ? '' : ` <button data-try="${k}" title="Apply this swap to the deck shown here (nothing is saved)">Try</button>`) +
+      `<div class="why">${why.map(x => esc(x.text)).join('<br>') || 'small changes across the board'}</div></li>`;
+  };
+  return `<section class="panel wide" id="p-swaps">${head}<div class="tiles">${tiles.map(([l, v, tip]) => `<div class="tile" data-tip="${esc(tip)}"><div class="v">${v.toFixed(2)}</div><div class="l">${esc(l)}</div></div>`).join('')}<div class="tile" data-tip="J = ${esc(Object.entries(DM.OBJ_W).map(([k, w]) => w + ' × ' + k).join(' + '))}"><div class="v">${swapRes.base.J.toFixed(2)}</div><div class="l">Score J</div></div></div>` +
+    `<div class="two"><div><h3>Best single swaps</h3><ul class="plain">${swapRes.moves.slice(0, 8).map((m, k) => moveHTML(m, k, false)).join('') || '<li class="meta">No swap raises the score.</li>'}</ul></div>` +
+    `<div><h3>A ${swapRes.plan.length}-step plan</h3><ul class="plain">${swapRes.plan.map((m, k) => moveHTML(m, k, true)).join('') || '<li class="meta">—</li>'}</ul>` +
+    (swapRes.plan.length ? `<p><button data-tryplan="1" title="Apply every step (nothing is saved)">Try the plan</button></p>` : '') +
+    `<p class="meta">Legal ${format === 'standard' ? 'Standard' : 'Extra'} cards in the Leader's colors and rules, ban list applied. Never ranked by price. <b>Leads to test, not verdicts</b>: checked against 24 cuts recorded in data/deck_changes.json, the cut ranking did no better than chance, and the field part is card text (see the field box). ${swapRes.ms} ms.</p></div></div></section>`;
+}
+function applyMoves(moves) {
+  const base = deck.base || { name: deck.name, qty: { ...deck.qty }, draft: deck.draft };
+  const q = { ...deck.qty };
+  for (const m of moves) { q[m.cut] -= m.n; if (!q[m.cut]) delete q[m.cut]; q[m.add] = (q[m.add] || 0) + m.n; }
+  const edits = [...(deck.edits || []), ...moves.map(m => ({ cut: m.cut, add: m.add, n: m.n }))];
+  nodes = [];
+  setDeck(base.name, q, { base, edits, draft: deck.draft });
+}
+function editsHTML() {
+  if (!deck.edits || !deck.edits.length) return '';
+  return `<div class="editbox"><b>Edited here, not saved:</b> ${deck.edits.map(e => `−${e.n} ${esc(IR[e.cut].name)} → +${e.n} ${esc(IR[e.add].name)}`).join(' · ')} ` +
+    `<button data-undo="1" title="Back to the list as loaded">Undo all</button> <button data-copy="1" title="Copy this list in OPTCGSim form (paste it on the Utility Cards page to save it)">Copy list</button></div>`;
+}
+function deckListText(q, leader) {
+  return [leader, ...Object.keys(q).filter(i => i !== leader).sort((a, b) => (IR[a].cost || 0) - (IR[b].cost || 0) || (a < b ? -1 : 1))].filter(Boolean).map(i => `${q[i]}x${i}`).join('\n');
+}
+async function copyList() {
+  const txt = deckListText(deck.qty, deck.leader);
+  try { await navigator.clipboard.writeText(txt); $('status').textContent = 'Copied the list (OPTCGSim form). Paste it with “Paste deck list…” on the Utility Cards page to save it.'; }
+  catch (e) { $('paste-box').hidden = false; $('paste-text').value = txt; $('paste-text').select(); $('status').textContent = 'Copy it from the box above.'; }
+}
+
+// ---- the deck drafter
+function draftLeaders() {
+  return POOL.leaders.filter(l => legalHere(IR[l]) && DM.banAllows(BAN, l, []));
+}
+function leaderTable(list, savedFor) {
+  return `<table><tr><th class="l">Leader</th><th class="l">Colors</th><th data-tip="Σ weight × shrunk win rate ÷ Σ weight, over the field's Leaders (mirror left out)">vs field</th><th>Games</th><th data-tip="Share of the field's weight with 10+ measured games">Covered</th><th data-tip="Share of all decks in the Limitless events">Played</th><th data-tip="Overall match win rate in those events">Overall</th><th class="l">Saved lists</th><th></th></tr>` +
+    list.map(x => `<tr><td class="l"><img class="mini" src="${proxyImg(x.id)}" data-fallback="${officialImg(x.id)}" alt="" loading="lazy"><span class="ids" data-ids="${esc(x.id)}">${esc(IR[x.id] ? IR[x.id].name : x.name)}</span> <span class="meta">${esc(x.id)}</span></td><td class="l">${esc((IR[x.id] ? IR[x.id].colors : []).join('/'))}</td>` +
+      `<td><b>${pct(x.score)}</b></td><td>${x.games}</td><td>${pct(x.coverage)}</td><td>${pct(x.share)}</td><td>${x.overall != null ? pct(x.overall) : '—'}</td><td class="l meta">${savedFor(x.id).map(n => esc(deckLabel(n))).join(', ') || '—'}</td>` +
+      `<td><button data-draft="${esc(x.id)}" title="Draft a deck for this Leader">Draft</button></td></tr>`).join('') + `</table>`;
+}
+async function renderDraftView() {
+  const host = $('draft-view');
+  const field = getField('(draft)');
+  const fl = [];
+  for (const f of field) { const q = DECKQ.get(f.deck) || FALLBACK[f.deck]; const L = q ? leaderOfQty(Object.fromEntries(Object.keys(q).map(i => [String(i).replace(/_[pr]\d+$/, ''), 1]))) : null; if (L) fl.push({ deck: f.deck, w: f.w, leader: L }); }
+  const ok = new Set(draftLeaders());
+  const all = DM.leadersVsField(META, fl).filter(x => ok.has(x.id));
+  const rank = all.filter(x => x.coverage >= 0.5).slice(0, 15), thin = all.filter(x => x.coverage < 0.5).slice(0, 12);
+  const savedFor = L => NAMES.filter(n => { const q = FALLBACK[n]; return q && Object.keys(q).some(i => String(i).replace(/_[pr]\d+$/, '') === L); });
+  host.innerHTML = `<h2>Draft a deck</h2><p class="meta">Pick a Leader; the drafter adds the cards that raise the score J most (links, balance, the field's card-text answers, curve, composition, stats), 4 copies at a time, then swaps until nothing helps. The result is a <b>draft from a heuristic</b>, not a tested list: it scores well on the same J the swaps use, by construction.</p>` +
+    `<h3>Leaders by measured results against your draft field</h3>` +
+    `<p class="meta">Field for drafts: ${field.map(f => `${esc(deckLabel(f.deck))} ${f.w}`).join(' · ') || 'empty'} (change it from the Field box of any deck while a draft is shown). Win rates are shrunk toward 50% by 10 pseudo-games; “covered” = share of the field's weight with 10+ games.</p>` +
+    leaderTable(rank, savedFor) +
+    (thin.length ? `<details><summary>Leaders with too few games against this field (${thin.length})</summary><p class="meta">Less than half the field's weight has 10+ measured games: the numbers are mostly the 50% prior.</p>${leaderTable(thin, savedFor)}</details>` : '') +
+    `<p><label>Or any legal Leader <input id="draft-q" size="28" placeholder="name or number (2+ letters)"></label></p><div id="draft-results"></div>` +
+    (META ? `<details><summary>The online meta (Limitless, ${META.n_events} events with ${META.min_players}+ players, ${META.from} to ${META.to}, ${META.n_decks} decks)</summary><table><tr><th class="l">Leader</th><th>Share</th><th>Top 8</th><th>Won</th><th>Win rate</th><th class="l">Saved list</th></tr>` +
+      META.leaders.slice(0, 25).map(x => `<tr><td class="l"><span class="ids" data-ids="${esc(x.id)}">${esc(IR[x.id] ? IR[x.id].name : x.name)}</span> <span class="meta">${esc(x.id)}</span></td><td>${pct(x.share)}</td><td>${x.top8}</td><td>${x.events_won}</td><td>${x.win_rate != null ? pct(x.win_rate) : '—'}</td><td class="l meta">${savedFor(x.id).map(n => esc(deckLabel(n))).join(', ') || 'none: paste one on the Utility Cards page to use it in matchups'}</td></tr>`).join('') + '</table></details>' : '');
+}
+async function runDraft(L) {
+  if (!IR[L] || IR[L].cat !== 'LEADER' || draftJob) return;
+  const job = draftJob = { L };
+  $('status').textContent = `Drafting for ${IR[L].name}… building the card links`;
+  if (window.phRender) phRender();
+  await new Promise(r => setTimeout(r, 20));
+  const t0 = performance.now();
+  const cand = candidatePool(L).filter(i => DM.banAllows(BAN, i, [L]));
+  const G = LAB.graph(DL.build(POOL, [L, ...cand]));
+  const opps = await fieldOpps(L, '(draft)');
+  const gen = DM.draft(LAB, L, G, { cand, opps, ban: BAN, iters: 30 });
+  let r;
+  const step = () => new Promise(res => {
+    const until = performance.now() + 40;
+    do { r = gen.next(); } while (!r.done && performance.now() < until);
+    if (!r.done) $('status').textContent = `Drafting for ${IR[L].name}: ${r.value.phase === 'build' ? `${r.value.done}/50 cards` : `improving, pass ${r.value.done}`}…`;
+    setTimeout(res, 0);
+  });
+  do { await step(); } while (!r.done && draftJob === job);
+  draftJob = null;
+  if (!r.done) return;
+  const res = r.value;
+  // the same score for the saved lists with this Leader, for comparison
+  const compare = [];
+  for (const n of NAMES) {
+    const q = await getQty(n);
+    if (!q || leaderOfQty(q) !== L) continue;
+    const ids = Object.keys(q);
+    const Gs = LAB.graph(DL.build(POOL, ids));
+    compare.push({ name: n, obj: DM.objective(LAB, q, L, Gs, opps) });
+  }
+  nodes = [];
+  view = 'deck'; syncView();
+  setDeck('', res.qty, { draft: { leader: L, steps: res.steps, obj: res.obj, compare, ms: Math.round(performance.now() - t0) } });
+  $('status').textContent += ` · drafted in ${(deck.draft.ms / 1000).toFixed(1)} s`;
+}
+function draftResultPanel() {
+  const d = deck.draft;
+  if (!d) return `<section class="panel wide" id="p-draft" hidden></section>`;
+  const adds = d.steps.filter(s => !s.swap), sw = d.steps.filter(s => s.swap);
+  const P = d.obj.parts;
+  return `<section class="panel wide" id="p-draft"><h2>Draft for ${esc(IR[d.leader].name)} <span class="meta">${esc(d.leader)} · not saved</span></h2>` +
+    `<p>Score J ${d.obj.J.toFixed(2)} (links ${P.syn.toFixed(2)}, balance ${P.bal.toFixed(2)}, field ${P.field.toFixed(2)}, curve ${P.curve.toFixed(2)}, composition ${P.comp.toFixed(2)}, stats ${P.stat.toFixed(2)})` +
+    (d.compare.length ? `; your saved list${d.compare.length > 1 ? 's' : ''} with this Leader: ${d.compare.map(c => `${esc(deckLabel(c.name))} ${c.obj.J.toFixed(2)}`).join(', ')}. The drafter maximizes J, so a higher J is expected: it says the draft fits these heuristics, not that it wins.` : '.') + `</p>` +
+    `<p><button data-copy="1" title="Copy the draft in OPTCGSim form (paste it on the Utility Cards page to save it)">Copy list</button> <button data-redraft="1" title="Back to the Leader list">Draft another</button></p>` +
+    `<div class="two"><div><h3>How it was built (in order)</h3><ol class="steps">${adds.map(s => `<li><b>+${s.n} <span class="ids" data-ids="${esc(s.id)}">${esc(IR[s.id].name)}</span></b> <span class="meta">${esc(s.id)} · cost ${IR[s.id].cost ?? '—'}</span>${ownHTML(s.id, deck.qty[s.id] || s.n)}<div class="why">${s.why.slice(0, 3).map(x => esc(x.text)).join('<br>')}</div></li>`).join('')}</ol></div>` +
+    `<div><h3>Then ${sw.length} swap${sw.length === 1 ? '' : 's'}</h3><ul class="plain">${sw.map(s => `<li>−${s.n} ${esc(IR[s.cut].name)} → +${s.n} ${esc(IR[s.add].name)} <span class="meta">${signed(s.dJ)}</span></li>`).join('') || '<li class="meta">none helped</li>'}</ul></div></div></section>`;
+}
+
+// ---- events
+document.addEventListener('click', ev => {
+  const t = ev.target.closest ? ev.target.closest('button, [data-msel]') : null;
+  if (!t) return;
+  if (t.dataset.msel && NAMES.includes(t.dataset.msel)) { mSel = t.dataset.msel; renderMetaPanels(); $('p-match').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.dataset.fdel) { setField(getField().filter(f => f.deck !== t.dataset.fdel)); return; }
+  if (t.dataset.preset === 'locals' || t.dataset.preset === 'online') { setField(DM.normField(presetField(t.dataset.preset), n => NAMES.includes(n))); return; }
+  if (t.dataset.try && swapRes) { const m = swapRes.moves[+t.dataset.try]; if (m) applyMoves([m]); return; }
+  if (t.dataset.tryplan && swapRes) { applyMoves(swapRes.plan); return; }
+  if (t.dataset.undo && deck.base) { nodes = []; setDeck(deck.base.name, { ...deck.base.qty }, { draft: deck.base.draft || null }); return; }
+  if (t.dataset.copy) { copyList(); return; }
+  if (t.dataset.redraft) { view = 'draft'; syncView(); renderDraftView(); return; }
+  if (t.dataset.draft && VALID_ID.test(t.dataset.draft)) { runDraft(t.dataset.draft); return; }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.fw) { const w = Math.max(0, Math.min(1000, +t.value || 0)); setField(getField().map(f => f.deck === t.dataset.fw ? { ...f, w } : f).filter(f => f.w > 0)); return; }
+  if (t.id === 'f-add' && NAMES.includes(t.value)) { const f = getField(); setField([...f, { deck: t.value, w: 10 }]); }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'draft-q') return;
+  const q = ev.target.value.trim().toLowerCase();
+  if (q.length < 2) { $('draft-results').innerHTML = ''; return; }
+  const hits = draftLeaders().filter(i => i.toLowerCase().includes(q) || IR[i].name.toLowerCase().includes(q)).slice(0, 20);
+  $('draft-results').innerHTML = hits.map(i => `<button data-draft="${esc(i)}" title="${esc(IR[i].colors.join('/'))}">${esc(i)} ${esc(IR[i].name)}</button>`).join(' ') || '<span class="meta">No legal Leader matches.</span>';
+});
+
+function pkLeaderMeta(L) {
+  if (!META) return '';
+  const fl = getField(fieldKey()).map(f => { const q = DECKQ.get(f.deck) || FALLBACK[f.deck]; return { ...f, leader: q ? leaderOfQty(Object.fromEntries(Object.keys(q).map(i => [String(i).replace(/_[pr]\d+$/, ''), 1]))) : null }; }).filter(f => f.leader);
+  const r = DM.leadersVsField(META, fl).find(x => x.id === L);
+  return r ? ` <span class="meta" data-tip="Measured against your field (Limitless; shrunk toward 50%), ${r.games} games">· ${pct(r.score)} vs field</span>` : '';
+}
+function draftSideHTML() {
+  return `<h2>Drafting</h2><p class="meta">1. Leaders are ranked by <b>measured</b> results against your draft field (real games, Limitless).</p>` +
+    `<p class="meta">2. The drafter is greedy then local: each step adds the card (4 copies) that raises J most; then it tries swaps, copy counts included, until none helps (at most 30). J = ${esc(Object.entries(DM.OBJ_W).map(([k, w]) => w + ' × ' + k).join(' + '))}.</p>` +
+    `<p class="meta">3. Only legal cards: the format, the Leader's colors and deck rules, the ban list. Never by price.</p>` +
+    `<p class="meta">What it can't know: play skill, sequencing, the real opponents' lists. Treat a draft as a starting point to test, then tune it with the Swaps box.</p>`;
+}
+
 // ---------------------------------------------------------------- view switching, inputs
 function syncView() {
-  $('v-deck').classList.toggle('on', view === 'deck'); $('v-seed').classList.toggle('on', view === 'seed'); $('v-pk').classList.toggle('on', view === 'pk');
+  $('v-deck').classList.toggle('on', view === 'deck'); $('v-seed').classList.toggle('on', view === 'seed'); $('v-pk').classList.toggle('on', view === 'pk'); $('v-draft').classList.toggle('on', view === 'draft');
   $('seed-bar').hidden = view !== 'seed';
   $('pk-wrap').hidden = view !== 'pk';
-  ['g-ctl', 'g-legend'].forEach(id => { $(id).style.display = view === 'pk' ? 'none' : ''; });
-  $('graph-wrap').style.display = view === 'pk' || showList ? 'none' : '';
-  $('edge-list').style.display = view === 'pk' ? 'none' : '';
-  if (view !== 'pk') { sizeCanvas(); }
+  $('draft-view').hidden = view !== 'draft';
+  const noGraph = view === 'pk' || view === 'draft';
+  ['g-ctl', 'g-legend'].forEach(id => { $(id).style.display = noGraph ? 'none' : ''; });
+  $('graph-wrap').style.display = noGraph || showList ? 'none' : '';
+  $('edge-list').style.display = noGraph ? 'none' : '';
+  if (!noGraph) { sizeCanvas(); }
+  if (view === 'draft') { $('dash').innerHTML = ''; $('side').innerHTML = draftSideHTML(); }
   ['t-chains', 't-ghosts'].forEach(id => { $(id).style.display = view === 'seed' ? 'none' : ''; });
 }
 $('v-deck').addEventListener('click', () => { if (view === 'deck') return; view = 'deck'; syncView(); nodes = []; if (Object.keys(deck.qty).length) { location.hash = deck.name ? 'deck=' + deck.name : ''; setDeck(deck.name, deck.qty); } else { buildGraph(); renderSide(); renderDash(); } });
 $('v-pk').addEventListener('click', () => { if (view === 'pk') return; location.hash = 'pk'; openPk(null); });
+$('v-draft').addEventListener('click', () => { if (view === 'draft') return; location.hash = 'draft'; view = 'draft'; syncView(); renderDraftView(); });
 $('v-seed').addEventListener('click', () => { if (view === 'seed') return; view = 'seed'; syncView(); nodes = []; runSeed(); $('seed-q').focus(); });
 $('deck-select').addEventListener('change', ev => { const n = ev.target.value; if (!n) return; nodes = []; if (view !== 'pk') location.hash = 'deck=' + n; loadSaved(n); });
 $('format').addEventListener('change', ev => { format = ev.target.value; if (view === 'seed') runSeed(); else if (Object.keys(deck.qty).length) setDeck(deck.name, deck.qty); });
@@ -1230,6 +1606,7 @@ function fromHash() {
   if ((m = h.match(/^seed=([A-Z0-9,_-]+)$/i))) { seeds = m[1].split(',').filter(i => VALID_ID.test(i) && IR[i]).slice(0, 3); view = 'seed'; syncView(); runSeed(); return; }
   if ((m = h.match(/^deck=([A-Za-z0-9_-]{1,64})$/)) && NAMES.includes(m[1])) { loadSaved(m[1]); return; }
   if ((m = h.match(/^pk(?:=([A-Z0-9-]{4,12}))?$/))) { openPk(m[1] && PK_ID.test(m[1]) ? m[1] : null); return; }
+  if (h === 'draft') { view = 'draft'; syncView(); renderDraftView(); return; }
   renderSide();
   $('status').textContent = `${Object.keys(IR).length} cards loaded · pick a deck`;
 }
@@ -1242,11 +1619,13 @@ function howText(cov) {
     `Weight = base for the type (state 1, cheat 1, leader 0.8, tutor 0.7, enable 0.6, fuel 0.5, named 0.5, anti −0.6) × specificity (1 for a filter matching ≤ 4 cards, falling to 0.35 for broad ones) × overlap (the share of one card's targets the other can use). ` +
     `In a deck it's × √(copies A × copies B) ÷ 4. The “measured” value is reserved for simulations later.</p>` +
     `<p><b>Rules used</b> (data/rules/comprehensive_rules.txt): 5-1-2 (50 cards, 10 DON!!, the Leader's colors, 4 copies), 5-2-1-6 (opening hand of 5), 6-3-1 (no draw on the first player's turn 1), 6-4-1 (2 DON!! a turn, 1 on the first player's first turn), 6-5-5-2 (+1000 power per given DON!!), 7-1-4-1 (an attack wins at greater or equal power). ` +
-    `A Leader's own deck rules (e.g. a 6-card DON!! deck, “only {East Blue} cards”) and “any number of this card” are applied. The ban list is not checked yet.</p>` +
+    `A Leader's own deck rules (e.g. a 6-card DON!! deck, “only {East Blue} cards”) and “any number of this card” are applied, and the official ban list (banned, restricted, banned pairs; data/ban_list.json, synced nightly).</p>` +
+    `<p><b>Matchups and the field</b>: measured Leader-vs-Leader results come from Limitless TCG tournaments (data/meta_stats.json, nightly). The card-text part asks whether your removal reaches their key cards by turn 4 and theirs yours; checked against 53 measured matchups it did <i>not</i> predict results, so it's shown as “what your cards can deal with”, and swaps only lean on it at half weight, aimed at the matchups you measurably lose.</p>` +
     `<p><b>Bandai's lens</b>: they balance by Leader, and treat some <i>pairs</i> of cards as the unit of balance (banned pairs). That's why the links between cards, not single cards, are the main object here.</p>`;
 }
 boot();
 </script>
+<script src="deck-lab-phone.js"></script>
 <script src="status-banner.js"></script>
 </body>
 </html>

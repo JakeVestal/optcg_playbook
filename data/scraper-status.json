@@ -55,6 +55,22 @@
       "fix": "",
       "since": "2026-11-29",
       "lastOk": "2026-12-20"
+    },
+    "meta": {
+      "name": "Tournament meta (Limitless TCG API)",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-12-20",
+      "lastOk": "2026-12-20"
+    },
+    "ban_list": {
+      "name": "Official banned / restricted list check",
+      "state": "ok",
+      "message": "",
+      "fix": "",
+      "since": "2026-12-20",
+      "lastOk": "2026-12-20"
     }
   }
 }

@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "note": "Hand-maintained default fields for Deck Lab's matchups (PROJECT_GUIDE.md §18.6). Each entry is a saved deck (saved_states/<deck>.json) and a weight: how often you expect to face it. The page starts every deck from the first preset; changes made on the page are kept per deck in that browser (localStorage), so each player can weight their own field.",
+ "presets": [
+  {
+   "key": "locals",
+   "label": "Our locals",
+   "updated": "2026-12-20",
+   "why": "Spandam and Saint Gunko are most of the local field, plus red aggro (Red Luffy decks).",
+   "field": [
+    {"deck": "Spandam_OP18-079", "w": 35},
+    {"deck": "Saint_Gunko_OP18-060", "w": 35},
+    {"deck": "Monkey_D_Luffy_OP13-001", "w": 10},
+    {"deck": "Monkey_D_Luffy_ST10-002", "w": 10},
+    {"deck": "Luffy_Ace_ST30-001", "w": 10}
+   ]
+  }
+ ]
+}

@@ -146,6 +146,13 @@ class Examples(unittest.TestCase):
         self.assertTrue(card("OP18-093")["any_copies"])
         self.assertIn("Trafalgar Law", card("EB04-038")["aliases"])
 
+    def test_power_and_cost_phrasings(self):
+        # "a base power of 0" (exact), "a base power of 6000 or less", "a cost 5 or less" (no "of")
+        ko = lambda cid: next(r["f"] for r in recs(card(cid), "effects") if r["k"] == "ko")
+        self.assertEqual((ko("OP14-064").get("power_min"), ko("OP14-064").get("power_max")), (0, 0))
+        self.assertEqual(ko("OP14-062").get("power_max"), 6000)
+        self.assertEqual(ko("OP10-079").get("cost_max"), 5)
+
 
 class WholePool(unittest.TestCase):
     """Every quote is the exact source text: the parser never invents text."""

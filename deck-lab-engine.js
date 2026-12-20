@@ -755,5 +755,5 @@
 
   return { BASE, MIN_W, EDGE_TYPES, Pool, build, matches, informative, rng, cardLine, deckWeight, chains, communities, personalizedPageRank,
     hyperPmf, hyperAtLeast, atLeastOneFrac, probBoth, seenBy, donBy, statCurve, deckRules, legality, removalEffects, metrics, searchHits,
-    comboOdds, RADAR_HELP, RADAR_FULL, REMOVAL, STANDARD_BLOCKS, clauses, abilities };
+    comboOdds, RADAR_HELP, RADAR_FULL, REMOVAL, STANDARD_BLOCKS, clauses, abilities, leaderOk };
 });

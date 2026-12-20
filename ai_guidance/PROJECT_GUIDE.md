@@ -521,6 +521,10 @@ links Utility Cards plus the other top-level pages; keep them consistent.
    pages print some attributes raw ("has the <Slash> attribute"); until 2026-12-20 that `<Slash>` was
    deleted as a tag on 6 cards. The run logs a WARNING if card text ever reads "your attribute" /
    "by attribute" again.
+10. Deck Lab meta (§18.6–18.7): `update_ban_list.py` (the official banned / restricted / banned-pair list →
+    `data/ban_list.json`; refuses to write if the page's structure changes, reported as broken) and
+    `update_meta.py` (Limitless TCG public API → `data/meta_stats.json`; only events it hasn't stored,
+    paced under 50 calls per 5 minutes; keeps the last file on any error). Status names `ban_list`, `meta`.
 
 ## 8. Working conventions
 
@@ -1191,9 +1195,9 @@ Log, undo, first-change password, Save changes, first save wins). Only the scree
   the scraper banner) but keeps rendering, so switching shows it up to date. The value graph (and
   Plotly) waits until the desktop site is shown (`valuePlotPending`).
 - **Screens** (URL hash, so the phone's Back button works; ‹ in the top bar goes back):
-  - **Home** `#/`: five big buttons (Collection, **Enter a trade** (§17; opens the trade pop-up, its line
+  - **Home** `#/`: big buttons (Collection, **Enter a trade** (§17; opens the trade pop-up, its line
     says how many trades are recorded or what's entered and not accepted yet), Receiving, Deck, Market
-    value) with a count each; quieter links to Past trades, Market, Rules & Regulations and Rotation (they open in
+    value, and **Deck Lab** (§18.10; opens `deck-lab.html` on top, on the loaded deck)) with a count each; quieter links to Past trades, Market, Rules & Regulations and Rotation (they open in
     their own window, so the app keeps its place); "Refresh" and "Desktop site" at the bottom.
   - **Collection** `#/collection`: "Our cards" = one compact row per card number (copies, number,
     color, versions, value of our copies), search (name, number, color) and a sort menu. "Add a
@@ -1347,7 +1351,13 @@ Every card id, name and quote shown comes from `data/cards.csv` (through `data/c
 
 | Path | What it is |
 |---|---|
-| `deck-lab.html` | The page: Deck, Seed and Packages views, dashboard panels, side panel. Loads `deck-list.js`, `deck-lab-engine.js`, `status-banner.js`. |
+| `deck-lab.html` | The page: Deck, Seed, Packages and Draft views, dashboard panels (field, matchup, swaps, metrics), side panel. Loads `deck-list.js`, `deck-lab-engine.js`, `deck-lab-meta.js`, `deck-lab-phone.js`, `status-banner.js`. |
+| `deck-lab-meta.js` | Ban-list checks, matchups, the field score, the objective J, swaps and the drafter (§18.6–18.9). UMD: `window.DeckLabMeta`, `require()` in Node. |
+| `deck-lab-phone.js` | The phone layout (§18.10): six tabs on the page's own state. |
+| `scripts/update_ban_list.py` → `data/ban_list.json` | Nightly: the official banned / restricted / banned-pair list. |
+| `scripts/update_meta.py` → `data/meta_stats.json` | Nightly: Leader shares, results and Leader-vs-Leader match results from the Limitless TCG API. |
+| `data/meta_field.json` | Hand-maintained default field ("Our locals"). |
+| `scripts/test_deck_lab_meta.js` | `node --test`: fast radar = `DL.metrics`, ban checks, matchup antisymmetry, removal limits, measured / Wilson / shrinking, Leader ranking, swaps and drafts (legal, 50 cards, deterministic). |
 | `deck-lab-engine.js` | Edges, chains, clusters, PageRank, probability helpers, metrics. UMD: `window.DeckLab` in the page, `require()` in Node. A line-for-line port of `scripts/build_edges.py`'s `build()`. |
 | `deck-list.js` | The OPTCGSim deck-list line format (`DECK_LINE`, `parseDeckLines()`), shared with `index.html`'s Paste deck list. |
 | `scripts/parse_effects.py` → `data/card_effects.json` | Nightly: card text → abilities (the IR below). |
@@ -1365,9 +1375,8 @@ a focus build (one card against the whole pool) in under a second. Python stays 
 test keeps the two identical (a deliberate one-number change made it report 2,736 differences). **Change
 an edge rule in both files and run the parity test.**
 
-**Phones (decision).** Deck Lab is a desktop feature. Under 700px the canvas graph and the package map
-are hidden; the links show as a list and packages as a table, so it's readable, not designed for phones.
-It isn't linked from the mobile site.
+**Phones.** First a desktop-only feature (owner, 2026-12-19); since 2026-12-20 phones (≤ 700px) get their own
+layout (§18.10), linked from the mobile site's home screen.
 
 ### 18.1 The parser (`parse_effects.py`)
 
@@ -1462,12 +1471,13 @@ player's first turn), 6-5-5-2 (+1000 per given DON!!), 7-1-4-1 (an attack wins a
   rest/freeze half; 18), Card advantage (draws + searches + trash-to-hand − hand trashed; 44), Consistency
   (Σ searcher copies × P(hit) + 4-of non-searchers ÷ 8; 15), Reach/finish (Rush, Double Attack, Banish,
   Unblockable, Life trashing; 14), Resilience ([On K.O.], play/add from trash, protection; 24).
-- **Possible additions** (ghost nodes): legal cards in the Leader's colors allowed by its deck rules, ranked
-  by Σ deck-weighted links into the deck as a 4-of (anti subtracted) + 0.5 if it helps the weakest radar
-  axis. Never ranked by price. **Cut candidates**: Σ deck-weighted links + 0.5 × (stat percentile − 0.5).
-- **Legality**: 50 cards, 1 Leader, colors, 4 copies (unless "any number"), the Leader's deck rules, and
+- **Possible additions** (ghost nodes on the graph): legal cards in the Leader's colors allowed by its deck
+  rules and the ban list, ranked by Σ deck-weighted links into the deck as a 4-of (anti subtracted) + 0.5 if
+  it helps the weakest radar axis. Never ranked by price. (The separate "additions" and "cut candidates"
+  lists were replaced by Swaps, §18.8.)
+- **Legality**: 50 cards, 1 Leader, colors, 4 copies (unless "any number"), the Leader's deck rules,
   Standard (Blocks 2, 3, 4, 5, X; every printing's block plus unexpired official exceptions, as on the
-  Utility Cards page). There's no ban-list data yet: the page says "Ban list not checked".
+  Utility Cards page), and the official ban list (§18.7).
 
 ### 18.4 Seed mode
 
@@ -1510,3 +1520,102 @@ known package, grouped by family), a package's layered flow (sources → payoffs
 longest-path layers squeezed to 5 columns, back-links dashed), the deck overlay (white rings = share of
 the loaded deck's copies), the card view (home package, also fits, near, strongest partners with the
 links / hooks split, links inside the package), and a sortable table of every package (the phone view).
+
+### 18.6 The field and matchups (`deck-lab-meta.js`, `data/meta_stats.json`)
+
+Added 2026-12-20, so Deck Lab can answer "against the Leaders I actually face".
+
+- **Measured results** (`scripts/update_meta.py`, nightly): the Limitless TCG public API
+  (`https://play.limitlesstcg.com/api`, docs at docs.limitlesstcg.com; tournament data needs no key; 50 calls
+  per 5 minutes). One Piece events of the last 35 days with 16+ players, Standard: per Leader the decks, top
+  8s, event wins, match record; per Leader pair the match results (mirrors, byes and unknown decks left
+  out). Only totals per event are stored, never player names. Most events are online (sim) tournaments, so
+  it's the online meta, not your locals. **Other meta sites** (oplaytcg.com, onepiece.gg, exburst.dev)
+  disallow AI / research bots in their robots.txt: don't scrape them.
+- **Shown with uncertainty**: a matchup is W–L with an 80% Wilson range; for rankings it's shrunk toward
+  50% by 10 pseudo-games (`DM.shrunk`: (w + 5) ÷ (n + 10)).
+- **The field** = saved decks (tracked lists) with weights: how often you face each. Defaults:
+  `data/meta_field.json` ("Our locals": Spandam 35, Saint Gunko 35, three red Luffy lists 10 each) or
+  "Online meta" (each saved deck's Leader share in `meta_stats.json`, 2%+). The page keeps one field **per
+  "your deck"** in that browser's `localStorage` (`deckLab.field.v1`; drafts share the key `(draft)`), so each
+  player weights their own: Ana's Karoo and Jacob's Franky face red aggro differently. Nothing is saved
+  to the repo. A meta Leader with no saved list can't be a field opponent: paste one on the Utility Cards page.
+- **Card-text matchup** (descriptive, not a prediction):
+  - *Key cards* of a deck: its 8 Characters with the highest weight = copies ÷ 4 × (0.6 + min(2, positive
+    links) + 0.4 finisher + 0.3 engine + 0.3 Blocker + 0.25 if cost ≥ 7).
+  - *Answers*: for each of their key cards, P(you've seen a card that removes it by turn 4, going first:
+    8 cards) = `atLeastOneFrac(50, Σ copies × fit, 8)`. Fit per removal effect: K.O. / bounce / bottom /
+    trash 1, to Life 0.9, rest / freeze 0.45, power − 0.25, cost − 0.2; × 0.5 rested only, × 0.4 Trigger only,
+    × 0.5 [On K.O.], × 0.8 [When Attacking], × 0.75 another condition, × 0.8 DON!! x2+; the source's cost
+    × 1 (≤ 5), 0.6 (6–7), 0.35 (8+); × the target's protection ("cannot be removed / K.O.'d by effects /
+    rested": 0.15, 0.5 if gated; "would be K.O.'d … instead": 0.6). Removal whose ability needs a Leader
+    condition the deck's Leader doesn't meet (`DL.leaderOk`) counts 0; a power limit written as a
+    condition ("if that Character has 5000 power or less, K.O. it") is read as one.
+  - *Exposure*: the same, their removal against your key cards. **Edge** = answers − exposure (−1…1,
+    antisymmetric). *Race* (pressure (Early pressure + Reach) ÷ 2 vs Defense, radar points + 10) is shown,
+    not scored.
+- **Honesty check (2026-12-20)**: against 53 measured Leader matchups with 15+ games, the card-text edge
+  did not predict results (r ≈ −0.1, sign right 25 of 53), nor did any radar axis or a ridge fit
+  (leave-one-out r < 0). The measured matchups do vary (sd ≈ 0.06–0.11 beyond binomial noise). So the
+  page shows measured results first and calls the card-text part "what your cards can deal with".
+- **Field score** = Σ weight × focus × edge ÷ Σ weight × focus, focus = 1 + 2 × max(0, 0.5 − shrunk measured
+  win rate): matchups you lose in real games count more.
+
+### 18.7 Ban list (`data/ban_list.json`)
+
+`scripts/update_ban_list.py` reads the official "Cards with Active Restrictions" section
+(`en.onepiece-cardgame.com/news/restriction.html`: an `<h4>` per category, one two-item `<ul>` per banned
+pair) every night. On 2026-12-20 (effective 2026-11-27): 6 banned, 0 restricted, 5 banned pairs (OP07-115 +
+EB04-058; OP11-040 + OP11-067; OP11-040 + OP08-069; EB05-001 + OP13-001; EB05-001 + OP01-002). Alt arts are
+included, so ids are base card numbers. The page checks banned cards, restricted copies and banned pairs
+(the Leader counts: most pairs are Leader + card), and leaves banned cards and pair partners out of
+additions, swaps and drafts.
+
+### 18.8 Swaps and the score J
+
+- **J** = 1.0 × links + 1.0 × balance + 0.5 × field + 0.6 × curve fit + 0.6 × composition fit + 0.3 × stats:
+  - *links*: well-connected share = Σ copies × (1 − e^(−links ÷ 1.64)) ÷ 50, ÷ 0.6 (the saved decks'
+    median). A card's links here are Σ positive edges × copies A × copies B ÷ 16 (a product: the chance of
+    drawing both; with the graph's √, spreading into 2-ofs always scored higher). The cap stops the
+    drafter from building one dense knot (it did: synergy 4× any real deck).
+  - *balance*: (mean radar + weakest axis) ÷ 200. *curve / composition fit*: 1 − ½ Σ |share − typical| over
+    costs 0–1, 2 … 8+ (typical 0.298, 0.106, 0.088, 0.128, 0.15, 0.08, 0.047, 0.102) and over Characters with
+    0 / 1000 / 2000 counter, Events, Stages (0.261, 0.373, 0.159, 0.168, 0.039), both the 29 saved decks'
+    averages. *stats*: mean power percentile − 0.5. *field*: §18.6, at half weight because it's card text.
+- **Swaps**: the 12 cards whose loss costs J least × the 40 cards (legal, colors, Leader rules, ban list,
+  copies left) whose extra copy adds most; moves "−n X, +n Y" with n = min(2, …) and all copies; ranked by
+  ΔJ, each added card once. A plan = the best move, then the best on the result (3 steps). "Try" applies
+  moves to the page's copy only (Undo all, Copy list in OPTCGSim form); nothing is saved. The universe for
+  links: the deck, the 150 candidates linking most into it and every candidate with removal (~0.6 s).
+- **Honesty check**: replaying the 24 cuts in `data/deck_changes.json`, the cut ranking was at chance
+  (mean percentile 0.50). Swaps are leads to test; the page says so.
+- "own N, need M" next to an added card comes from `data/holdings.json`, information only (never ranks).
+
+### 18.9 The drafter
+
+The Draft view ranks legal Leaders by **measured** results against the draft field (Σ weight × shrunk win
+rate; Leaders with < 50% of the field's weight covered by 10+ games are folded away as thin data) and lists
+the online meta. **Draft** (any Leader, also from a package's Leader list) = `DM.draft()`: greedy (add the
+card, 4 copies, that raises J most until 50) then local search (the best swap, copy counts included, up to
+30 times). Deterministic. 3–7 s on desktop, run in 40 ms slices with progress. The result shows how it was
+built (each card's reason), J against the saved lists with that Leader (higher by construction: it says
+the draft fits the heuristics, not that it wins), Copy list. Not saved. The optimizer plan this starts is
+in `ai_guidance/DECK_OPTIMIZATION_NOTES.md`.
+
+### 18.10 Phones (`deck-lab-phone.js`)
+
+At ≤ 700px (`matchMedia`, live) the desktop layout is hidden (`body.ph-on`) and an app-like one shows, in the
+mobile site's style: a top bar (‹ back to `index.html`, deck picker), the status line, and six tabs:
+- **Deck**: legality and ban list, radar, defense tiles, curve with first playable turns, searchers, combo
+  odds; a draft's summary and build steps when one is shown.
+- **Field**: measured vs the field, then a card per opponent: measured % with an 80% range band, a weight
+  stepper (± 5), answers / theirs / edge, "Why" (both key-card lists with their answers).
+- **Swaps**: computed only when this tab is open (a few seconds on a phone): J parts, the best swaps (Try),
+  the plan, Undo all / Copy list.
+- **Cards**: the deck as a picture grid; a card opens an ego graph (it in the middle, its 8 strongest
+  partners around, line color = the strongest link's type, width = weight, dashed = works against), its
+  links with quotes and its card text; tap a partner to move to it.
+- **Packs**: what the deck draws on, card search → home package, a package as top-to-bottom steps
+  (sources → payoffs, cards in your deck highlighted, tap for text), its Leaders with Draft.
+- **Draft**: Leaders by measured results against the draft field, search, Draft (10–20 s on a phone).
+The mobile site's home screen has a "Deck Lab" block (opens on top, on the loaded deck).

@@ -227,12 +227,20 @@ function mHomeHTML() {
       (missN ? ` · <span class="m-miss">${missN} missing</span>` : '')) +
     task('deck', 'Deck', 'View and tweak a deck', mNoDeck() ? 'Pick a deck'
       : `${fresh ? 'New deck' : esc(currentStateName)} · ${mMainCount()}/50`) +
-    task('market', 'Market value', 'Gainers, losers and the value graph', mMarketStat()) + `</div>` +
+    task('market', 'Market value', 'Gainers, losers and the value graph', mMarketStat()) + mDeckLabTask() + `</div>` +
     `<div class="m-links">` +
     `<div><a href="#" onclick="openTrades(); return false;">Past trades${nTrades ? ` (${nTrades})` : ''}</a></div>` +
     `<div><a href="market.html" target="_blank" rel="noopener">Market</a> · <a href="rules.html" target="_blank" rel="noopener">Rules &amp; Regulations</a> · <a href="rotation.html" target="_blank" rel="noopener">Rotation</a></div></div>` +
     `<div class="m-foot"><a href="#" onclick="mLoadLatest(); return false;" title="Load the latest from GitHub">Refresh</a> · ` +
     `<a href="#" onclick="switchSite('desktop'); return false;">Desktop site</a></div>`;
+}
+
+// Deck Lab (deck-lab.html, §18): its own page with a phone layout; opens on top like Market, on the loaded deck
+function mDeckLabTask() {
+  const name = !isDefaultName(currentStateName) && /^[A-Za-z0-9_-]{1,64}$/.test(currentStateName) ? currentStateName : '';
+  return `<a class="m-task" href="deck-lab.html${name ? '#deck=' + encodeURIComponent(name) : ''}" target="_blank" rel="noopener">` +
+    `<span class="m-task-text"><span class="m-task-title">Deck Lab</span><span class="m-task-sub">Matchups, swaps and drafts</span>` +
+    `<span class="m-task-stat">${name ? esc(name) + ' vs your field' : 'Pick a deck there'}</span></span><span class="m-chev" aria-hidden="true">›</span></a>`;
 }
 
 // "Enter a trade" opens the trade pop-up (index.html: Outflow / Inflow side by side, cash, Accept), the
