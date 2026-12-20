@@ -453,6 +453,12 @@ button.danger:hover { background: rgba(230,57,70,0.15); }
 .shop-tile img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; cursor: pointer; display: block; background: #0b1220; }
 .shop-tile .qty { position: absolute; top: 10px; left: 10px; background: var(--gold); color: #000; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
 .shop-tile .nm { font-weight: 600; margin-top: 4px; }
+.shop-tile.off { opacity: 0.55; }
+.shop-tile .have { margin-top: 3px; line-height: 1.4; }
+.shop-tile .have b { color: var(--text); }
+.shop-ctl { display: flex; gap: 4px; align-items: center; margin-top: 5px; flex-wrap: wrap; }
+.shop-ctl button { padding: 1px 9px; font-size: 1em; line-height: 1.5; }
+.shop-ctl .rm { margin-left: auto; padding: 1px 7px; font-size: 0.9em; color: var(--muted); }
 .shop-total { margin-top: 12px; font-weight: 700; color: var(--gold); }
 /* View deck: card pictures with how each card's copies are covered */
 .dv-sum { margin-top: 10px; font-size: 0.85em; line-height: 1.5; }
@@ -2944,7 +2950,7 @@ async function openShoppingList(includeTable) {
     includeTable,
     needs: base.filter(x => !x.id.startsWith('P-')),   // promo cards are left out of Mass Entry
     promos: base.filter(x => x.id.startsWith('P-')),
-    upgrades,
+    upgrades: upgrades.map(u => ({ ...u, qty: u.need })),
     picks: null
   };
   document.getElementById('shop-title').textContent = 'Shopping list: ' + (includeTable ? 'Deck + Table' : 'Deck');
@@ -2969,27 +2975,26 @@ function renderShop(loading) {
   // anyway ("Nefeltari Vivi (024)", set "OP14-EB04"). Names are only the fallback for when the
   // TCGplayer data didn't load. A card TCGplayer doesn't sell is left off, so formats never mix.
   const waiting = loading && !tcgData;   // product codes not known yet
-  let picks = shop.picks;
-  if (!picks && tcgData) {
-    picks = {};
-    needs.forEach(x => { const d = defaultVersion(tcgVersions(x.id)); if (d) picks[x.id] = [{ pid: d.pid, qty: x.need }]; });
-  }
+  const picks = shop.picks || (tcgData ? defaultPicks() : null);
   const offTcg = picks ? needs.filter(x => !picks[x.id]) : [];
   // with alt arts chosen, a card can be ordered in more or fewer copies than it needs (renderPicker)
   const ordered = x => (picks ? (picks[x.id] || []).reduce((s, p) => s + p.qty, 0) : x.need);
-  const total = needs.reduce((s, x) => s + ordered(x), 0) + upgrades.reduce((s, u) => s + u.need, 0);
-  const n = needs.filter(x => ordered(x) > 0).length + upgrades.length;
+  const liveUps = upgrades.filter(u => u.qty > 0);
+  const total = needs.reduce((s, x) => s + ordered(x), 0) + liveUps.reduce((s, u) => s + u.qty, 0);
+  const n = needs.filter(x => ordered(x) > 0).length + liveUps.length;
   const dev = shop.picks ? needs.filter(x => picks[x.id] && ordered(x) !== x.need) : [];
   const offNote = offTcg.length ? ` Not sold on TCGplayer, so left off: ${offTcg.map(x => x.id).join(', ')}.` : '';
-  const devNote = dev.length ? ` More or fewer than needed: ${dev.map(x => `${x.id} ${signed(ordered(x) - x.need)}`).join(', ')}.` : '';
+  const upDev = upgrades.filter(u => u.qty !== u.need);
+  const devNote = dev.length || upDev.length ? ` More or fewer than needed: ${[...dev.map(x => `${x.id} ${signed(ordered(x) - x.need)}`),
+    ...upDev.map(u => `${u.id} upgrade ${signed(u.qty - u.need)}`)].join(', ')}.` : '';
   const wanted = new Set([...deck, ...table].map(d => baseId(d.id)));
   const missN = missingLines().filter(p => wanted.has(baseId(p.id))).reduce((s, p) => s + p.qty, 0);
   const missNote = missN ? ` ${missN} card${missN > 1 ? 's' : ''} logged as missing from an order ${missN > 1 ? 'are' : 'is'} left off until marked Refunded (In the mail box).` : '';
   const sumEl = document.getElementById('shop-summary');
   sumEl.textContent = n
-    ? `${total} cards to buy across ${n} lines` + (upgrades.length ? `, including ${upgrades.length} alt-art upgrade${upgrades.length > 1 ? 's' : ''} from the Table` : '') + '.' +
+    ? `${total} cards to buy across ${n} lines` + (liveUps.length ? `, including ${liveUps.length} alt-art upgrade${liveUps.length > 1 ? 's' : ''} from the Table` : '') + '.' +
       (promos.length ? ` Promo cards left out: ${promos.map(p => p.id).join(', ')}.` : '') + offNote + missNote
-    : (dev.length ? 'Nothing to order: you picked 0 copies of every card.'
+    : (dev.length || upDev.length ? 'Nothing to order: you picked 0 copies of every card.'
       : offTcg.length ? 'Nothing on this list is sold on TCGplayer.'
       : promos.length ? `Only promo cards are missing (${promos.map(p => p.id).join(', ')}); those are left out of Mass Entry.` : 'You already own everything on this list.') + offNote + missNote;
   if (devNote) { const s = document.createElement('span'); s.className = 'shop-dev'; s.textContent = devNote; sumEl.appendChild(s); }
@@ -2997,14 +3002,14 @@ function renderShop(loading) {
   // Text block: {qty}-{productId} per version (name format only without TCGplayer data)
   const lines = [];
   needs.forEach(x => {
-    if (picks) (picks[x.id] || []).forEach(p => lines.push(`${p.qty}-${p.pid}`));
+    if (picks) (picks[x.id] || []).forEach(p => { if (p.qty > 0) lines.push(`${p.qty}-${p.pid}`); });
     else lines.push(massEntryLine(x.need, x.id, x.card ? x.card.name : ''));
   });
-  upgrades.forEach(u => lines.push(`${u.need}-${u.pid}`));
+  liveUps.forEach(u => lines.push(`${u.qty}-${u.pid}`));
   document.getElementById('shop-text').value = waiting ? '' : lines.join('\n');
   shop.sendUrl = waiting ? null : MASS_ENTRY_URL + '&c=' + encodeURIComponent(lines.join('||'));
   document.getElementById('shop-mode').textContent = shop.picks
-    ? 'Alt arts chosen. The list uses TCGplayer product codes ({qty}-{product id}).'
+    ? 'Versions or counts changed by you. The list uses TCGplayer product codes ({qty}-{product id}).'
     : picks ? 'The standard version of each card, as TCGplayer product codes ({qty}-{product id}). The pictures below show what each line is. Use "Select alt arts" to choose versions.'
     : waiting ? 'Loading TCGplayer product codes…'
     : "TCGplayer data didn't load, so the list uses card names, which Mass Entry may not recognize. Reload the page to try again.";
@@ -3019,7 +3024,19 @@ function renderShop(loading) {
     return;
   }
 
-  // Grid: one tile per version to order
+  // Grid: one tile per version to order, with what's owned / in the mail / on this order and
+  // controls to change the count or take it off the list.
+  const ownedN = byCard(ownedMap()), mailN = tally(inTheMail()), missN2 = tally(missingLines());
+  const orderingN = {};
+  needs.forEach(x => { orderingN[x.id] = ordered(x); });
+  liveUps.forEach(u => { orderingN[u.id] = (orderingN[u.id] || 0) + u.qty; });
+  const have = id => `<div class="meta have">Own <b>${ownedN[id] || 0}</b> · In the mail <b>${mailN[id] || 0}</b>` +
+    (missN2[id] ? ` · Missing <b>${missN2[id]}</b>` : '') + `<br>On this order <b>${orderingN[id] || 0}</b></div>`;
+  const ctl = (kind, id, pid, qty) => `<div class="shop-ctl">` +
+    `<button onclick="shopAdj('${kind}','${esc(id)}',${pid},-1)" ${qty > 0 ? '' : 'disabled'} title="One fewer">−</button>` +
+    `<button onclick="shopAdj('${kind}','${esc(id)}',${pid},1)" title="One more">+</button>` +
+    (qty > 0 ? `<button class="rm" onclick="shopAdj('${kind}','${esc(id)}',${pid},-${qty})" title="Take this off the shopping list">Remove</button>` : '<span class="meta" style="margin-left:auto;">Removed</span>') +
+    `</div>`;
   let sum = 0, unpriced = 0;
   const tiles = [];
   needs.forEach(x => {
@@ -3028,33 +3045,56 @@ function renderShop(loading) {
       tiles.push(`<div class="shop-tile"><span class="qty">×${x.need}</span>
         <img src="${proxyImg(x.id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${officialImg(x.id)}'">
         <div class="nm">${esc(x.card ? x.card.name : x.id)}</div><div class="meta">${esc(x.id)}</div>
-        <div class="meta">Not found on TCGplayer</div></div>`);
+        <div class="meta">Not found on TCGplayer</div>${have(x.id)}</div>`);
       return;   // not on the list (offTcg), so not in the total either
     }
     const chosen = picks && picks[x.id] ? picks[x.id] : [{ pid: defaultVersion(vs).pid, qty: x.need }];
     chosen.forEach(p => {
       const v = vs.find(v => v.pid === p.pid);
       if (v.price == null) unpriced += p.qty; else sum += v.price * p.qty;
-      tiles.push(`<div class="shop-tile"><span class="qty">×${p.qty}</span>
+      tiles.push(`<div class="shop-tile${p.qty ? '' : ' off'}"><span class="qty">×${p.qty}</span>
         <img src="${tcgImg(v.pid)}" alt="${esc(v.name)}" loading="lazy" onclick="openModal('${tcgImg(v.pid, true)}')">
         <div class="nm">${esc(v.name)}</div><div class="meta">${esc(x.id)} · ${esc(v.abbr)}</div>
-        <div>${money(v.price)} each${v.price != null && p.qty > 1 ? ` · ${money(v.price * p.qty)}` : ''}</div></div>`);
+        <div>${money(v.price)} each${v.price != null && p.qty > 1 ? ` · ${money(v.price * p.qty)}` : ''}</div>
+        ${have(x.id)}${ctl('need', x.id, p.pid, p.qty)}</div>`);
     });
   });
   upgrades.forEach(u => {
     const v = tcgByPid.get(u.pid);
     if (!v) return;
-    if (v.price == null) unpriced += u.need; else sum += v.price * u.need;
-    tiles.push(`<div class="shop-tile chosen"><span class="qty">×${u.need}</span>
+    if (v.price == null) unpriced += u.qty; else sum += v.price * u.qty;
+    tiles.push(`<div class="shop-tile chosen${u.qty ? '' : ' off'}"><span class="qty">×${u.qty}</span>
       <img src="${tcgImg(u.pid)}" alt="${esc(v.name)}" loading="lazy" onclick="openModal('${tcgImg(u.pid, true)}')">
       <div class="nm">${esc(v.name)} <span class="meta">(upgrade)</span></div><div class="meta">${esc(u.id)} · ${esc(v.abbr)}</div>
-      <div>${money(v.price)} each${v.price != null && u.need > 1 ? ` · ${money(v.price * u.need)}` : ''}</div></div>`);
+      <div>${money(v.price)} each${v.price != null && u.qty > 1 ? ` · ${money(v.price * u.qty)}` : ''}</div>
+      ${have(u.id)}${ctl('up', u.id, u.pid, u.qty)}</div>`);
   });
   grid.innerHTML = tiles.join('') || '';
   document.getElementById('shop-total').textContent = (needs.length || upgrades.length)
     ? `Total market price: ${money(sum)}` + (unpriced ? ` (+${unpriced} card${unpriced > 1 ? 's' : ''} with no market price)` : '')
     : '';
   note.innerHTML = `Market prices from TCGplayer via <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a>, as of ${esc((tcgData.updated || '').slice(0, 10))}.`;
+}
+
+// The standard version of each card in its needed copies: the list before any changes.
+function defaultPicks() {
+  const picks = {};
+  shop.needs.forEach(x => { const d = defaultVersion(tcgVersions(x.id)); if (d) picks[x.id] = [{ pid: d.pid, qty: x.need }]; });
+  return picks;
+}
+// −/+/Remove on a shopping-list tile. A version taken down to 0 stays as a dimmed tile, so + can
+// bring it back; it's left out of the list sent to TCGplayer.
+function shopAdj(kind, id, pid, delta) {
+  if (!shop || !tcgData) return;
+  if (kind === 'up') {
+    const u = shop.upgrades.find(u => u.id === id && u.pid === pid);
+    if (u) u.qty = Math.max(0, Math.min(PICK_MAX, u.qty + delta));
+  } else {
+    if (!shop.picks) shop.picks = defaultPicks();
+    const p = (shop.picks[id] || []).find(p => p.pid === pid);
+    if (p) p.qty = Math.max(0, Math.min(PICK_MAX, p.qty + delta));
+  }
+  renderShop(false);
 }
 
 // "OP18-034" -> "4 Franky [OP18] 034". Only used when the TCGplayer data didn't load: Mass Entry
