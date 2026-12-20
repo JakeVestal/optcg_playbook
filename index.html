@@ -541,6 +541,15 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
 .tr-vals b { color: var(--gold); }
 .tr-cashrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tr-calc { font-weight: 600; }
+.tr-proprow { margin-bottom: 8px; }
+.tr-margin { display: flex; align-items: center; gap: 6px; font-size: 0.88em; color: var(--muted); }
+.tr-margin input { box-sizing: border-box; width: 4.5em !important; flex: 0 0 auto; padding: 8px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font-size: 16px; font-weight: 600; }
+.tr-margin .meta { white-space: nowrap; }
+.tr-excl { margin: 6px 0 0; font-size: 0.82em; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.tr-chip { padding: 2px 8px; border-radius: 12px; font-size: 1em; background: transparent; color: var(--muted); }
+.tr-chip:hover { color: var(--text); }
+.tr-step .tr-ex { margin-left: 4px; font-size: 0.8em; padding: 0 6px; }
 .tr-seg { display: flex; gap: 2px; padding: 2px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; }
 .tr-seg button { background: transparent; border: 0; border-radius: 7px; padding: 7px 10px; color: var(--muted); }
 .tr-seg button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
@@ -1126,7 +1135,9 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
     </div>
     <div id="tr-done"></div>
     <p class="meta tr-help">Add what we give (Outflow) and what we get (Inflow), tap <b>Calculate cash flow</b>, change the cash if the
-      other side wants a round number, then <b>Accept trade</b>: it's saved at once and the collection is updated.</p>
+      other side wants a round number, then <b>Accept trade</b>: it's saved at once and the collection is updated.
+      Or add only what we get and tap <b>Propose a trade</b>: it fills Outflow from our spare cards (fewest cards, most valuable first).
+      The <b>retail margin</b> is what the other side counts our cards at (0.80 = 80% of market).</p>
     <div class="tr-sides">
       <section class="tr-side tr-out">
         <h4>Outflow <span class="meta">· we give</span><span class="tr-tot" id="tr-out-tot"></span></h4>
@@ -1147,8 +1158,15 @@ textarea.shop { width: 100%; min-height: 160px; background: var(--panel-2); colo
       <input id="tr-note" type="text" maxlength="200" autocomplete="off" oninput="tradeDraft.note = this.value"></label>
     <div class="tr-foot">
       <div class="tr-vals" id="tr-vals"></div>
+      <div class="tr-cashrow tr-proprow">
+        <label class="tr-margin" title="The other side counts the cards we give at this share of market price (0.80 = 80%). Agreed with them before the trade.">Retail margin
+          <input id="tr-margin" type="text" inputmode="decimal" autocomplete="off" aria-label="Retail margin" oninput="tradeMarginInput()">
+          <span class="meta" id="tr-margin-pct"></span></label>
+        <button onclick="proposeTrade()" title="Fill Outflow with our spare cards (not used in a deck) whose value at the retail margin covers what we get, within $1: cards worth $1 or more, fewest cards, most valuable first">Propose a trade</button>
+      </div>
+      <div class="tr-excl" id="tr-excl"></div>
       <div class="tr-cashrow">
-        <button class="tr-calc" onclick="calcTradeCash()" title="Work out the fair cash at TCGplayer market prices: what we get minus what we give">Calculate cash flow</button>
+        <button class="tr-calc" onclick="calcTradeCash()" title="Work out the cash at TCGplayer market prices: what we get minus what we give × the retail margin">Calculate cash flow</button>
         <div class="tr-seg" role="group" aria-label="Who pays the cash">
           <button data-dir="pay" onclick="tradeSetDir('pay')" title="We pay the other side">We pay them</button>
           <button data-dir="get" onclick="tradeSetDir('get')" title="The other side pays us">They pay us</button>
@@ -3645,7 +3663,8 @@ const cleanOrders = list => [...new Set((Array.isArray(list) ? list : [])
 // Trades (collection.json `trades`): validated like every saved file (keys go inside onclick).
 // out / in: [{id, pid?, qty, price}] (price = the market price of one copy when the trade was made,
 // null if TCGplayer had none); cash: what we paid the other side, negative = they paid us; fair: what
-// market prices said the cash should be (value in − value out), when it was calculated; reverses: this
+// market prices said the cash should be (value in − margin × value out), when it was calculated; margin:
+// the retail margin the other side counted our cards at (left out when 1); reverses: this
 // record is the reverse trade that deleted the trade with that key ("Delete a trade").
 const TRADE_KEY = /^t-[0-9a-z]{4,40}$/;
 const TRADE_MAX_LINES = 60;
@@ -3673,6 +3692,7 @@ function cleanTrades(list) {
       at: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(t.at || '') ? t.at : '', out: o, in: i,
       cash: cash != null && Math.abs(cash) < 1e7 ? cents(cash) : 0,
       ...(fair != null && Math.abs(fair) < 1e7 ? { fair: cents(fair) } : {}),
+      ...(numOrNull(t.margin) > 0 && numOrNull(t.margin) <= 2 && numOrNull(t.margin) !== 1 ? { margin: Math.round(Number(t.margin) * 10000) / 10000 } : {}),
       ...(cleanNote(t.note) ? { note: cleanNote(t.note) } : {}),
       ...(typeof t.reverses === 'string' && TRADE_KEY.test(t.reverses) && t.reverses !== t.key ? { reverses: t.reverses } : {}) });
   });
@@ -3921,7 +3941,11 @@ const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + St
 // changes (the password box if needed; first save wins). Until it's saved it's one Change Log line that
 // undoes as a whole; a refused save leaves the trade filled in, to accept again. "Past trades" is the
 // record. Trade cash is not TCGplayer spend: the value graph's spend line leaves it out.
-const blankTrade = () => ({ out: [], in: [], dir: 'pay', cash: '', note: '' });
+// margin: the retail margin as typed (the other side counts our cards at margin × market); exclude: card
+// versions (keys) Propose leaves out; cashAuto: the cash field was filled by Calculate / Propose (not
+// typed), so Propose uses cashPlan (the cash typed before the last proposal) instead of it.
+const TRADE_MARGIN = '0.80';
+const blankTrade = () => ({ out: [], in: [], dir: 'pay', cash: '', note: '', margin: TRADE_MARGIN, exclude: [], cashAuto: false, cashPlan: 0 });
 let tradeDraft = blankTrade();   // what's entered: out / in lines {id, pid|null, qty}; kept when the pop-up closes
 let tradeCalc = null;            // { fair, sig }: the last "Calculate cash flow" (sig = the cards it was for)
 let tradeKey = null;             // the accepted trade while it isn't saved yet (Accept again replaces it)
@@ -3984,7 +4008,7 @@ function tradeHaveMap() {
 }
 const tradePrice = x => (tcgData ? priceOf(baseId(x.id), x.pid) : null);
 const tradePriced = side => side.map(x => ({ ...x, price: tradePrice(x) }));
-const tradeSig = () => JSON.stringify([tradeDraft.out, tradeDraft.in]);
+const tradeSig = () => JSON.stringify([tradeDraft.out, tradeDraft.in, tradeMargin()]);
 const tradeOpen = () => document.getElementById('trade-modal').classList.contains('open');
 function tradeThumb(id, pid) {
   if (pid) return `<img class="tr-pic" src="${tcgImg(pid)}" alt="" loading="lazy" onclick="event.stopPropagation(); openModal('${tcgImg(pid, true)}')">`;
@@ -4023,6 +4047,7 @@ function clearTrade() {
 function syncTradeInputs() {
   document.getElementById('tr-cash').value = tradeDraft.cash;
   document.getElementById('tr-note').value = tradeDraft.note;
+  document.getElementById('tr-margin').value = tradeDraft.margin;
 }
 // Add one copy to a side. Outflow: never more copies than we have.
 function tradeAdd(side, id, pid) {
@@ -4061,17 +4086,108 @@ function tradePickCard(num) {
   tradeVers = num;
   renderTradeFind('in');
 }
-function tradeSetDir(d) { tradeDraft.dir = d === 'get' ? 'get' : 'pay'; renderTradeFoot(); }
-function tradeCashInput() { tradeDraft.cash = document.getElementById('tr-cash').value; renderTradeFoot(); }
+function tradeSetDir(d) { tradeDraft.dir = d === 'get' ? 'get' : 'pay'; tradeDraft.cashAuto = false; renderTradeFoot(); }
+function tradeCashInput() { tradeDraft.cash = document.getElementById('tr-cash').value; tradeDraft.cashAuto = false; renderTradeFoot(); }
+function tradeMarginInput() { tradeDraft.margin = document.getElementById('tr-margin').value; tradeMsg = null; renderTradeFoot(); }
+// The retail margin as a number: "0.8", "80" or "80%" all mean 0.8. NaN if it isn't one (or not 0–2).
+function tradeMargin() {
+  const raw = String(tradeDraft.margin ?? '').replace(/[%\s]/g, '');
+  if (!raw) return 1;
+  if (!/^\d*\.?\d*$/.test(raw)) return NaN;
+  let m = Number(raw);
+  if (m > 2) m /= 100;
+  return m > 0 && m <= 2 ? Math.round(m * 10000) / 10000 : NaN;
+}
+const tradeSignedCash = () => { const a = tradeCashAmount(); return tradeDraft.dir === 'get' ? -a : a; };   // + = we pay them
 // "Calculate cash flow": value in − value out at market prices. Positive: we pay them.
 async function calcTradeCash() {
   await loadTcgData();
   if (!tradeDraft.out.length && !tradeDraft.in.length) { alert('Add the cards first: what we give (Outflow) and what we get (Inflow).'); return; }
-  const fair = cents(tradeValue(tradePriced(tradeDraft.in)) - tradeValue(tradePriced(tradeDraft.out)));
+  const m = tradeMargin();
+  if (!Number.isFinite(m)) { alert('The retail margin isn\'t a number. Type it like 0.80 (or 80%).'); return; }
+  setTradeFair(cents(tradeValue(tradePriced(tradeDraft.in)) - m * tradeValue(tradePriced(tradeDraft.out))));
+  tradeDraft.cashPlan = 0;
+  syncTradeInputs();
+  renderTradeFoot();
+}
+// Fill the cash field with the fair cash (positive: we pay them)
+function setTradeFair(fair) {
   tradeCalc = { fair, sig: tradeSig() };
   tradeDraft.dir = fair < 0 ? 'get' : 'pay';
   tradeDraft.cash = Math.abs(fair).toFixed(2);
+  tradeDraft.cashAuto = true;
+}
+
+// ---------- Propose a trade: fill Outflow from our spare copies so that their value at the retail
+// margin covers what we get, within TRADE_TOL. Fewest cards: the most valuable copies first, each one
+// taken if it still fits under the target (+ TRADE_TOL), until the target is reached. Spare = owned and
+// not used in any deck (availableFor), not excluded, with a market price of at least $1. The cash typed before
+// proposing counts: we pay them $5 means our cards cover $5 less. The Outflow list is replaced.
+const TRADE_TOL = 1;
+const TRADE_MIN_PRICE = 1;   // cards under $1 at market are never proposed
+async function proposeTrade() {
+  await loadTcgData();
+  if (!tcgData) { alert("TCGplayer prices aren't available right now, so a trade can't be proposed."); return; }
+  if (!tradeDraft.in.length) { alert('Add the cards we get (Inflow) first, then tap Propose a trade.'); return; }
+  const m = tradeMargin();
+  if (!Number.isFinite(m)) { alert('The retail margin isn\'t a number. Type it like 0.80 (or 80%).'); return; }
+  const typed = tradeSignedCash();
+  if (!tradeDraft.cashAuto && !Number.isFinite(typed)) { alert("The cash amount isn't a number. Type it like 1.50, or leave it empty."); return; }
+  const cashIn = tradeDraft.cashAuto ? tradeDraft.cashPlan : cents(typed);
+  const iv = tradeValue(tradePriced(tradeDraft.in));
+  const target = cents(iv - cashIn);
+  const { picked, sum } = proposeOutflow(target, m);
+  tradeDraft.out = picked;
+  tradeDraft.cashPlan = cashIn;
+  setTradeFair(cents(iv - m * tradeValue(tradePriced(picked))));
   syncTradeInputs();
+  const n = tradeCopies(picked), gap = cents(target - sum);
+  const cashNote = Math.abs(cashIn) >= 0.005 ? ` (${money(iv)} we get ${cashIn > 0 ? '−' : '+'} ${money(Math.abs(cashIn))} cash ${cashIn > 0 ? 'we pay' : 'they pay us'})` : '';
+  tradeMsg = target <= 0
+    ? { cls: 'warn', html: 'The cash already covers what we get, so no cards are needed.' }
+    : !n ? { cls: 'warn', html: `None of our spare cards fit: each one is worth more than ${money(target + TRADE_TOL)} at the retail margin, or there are none left (copies used in a deck, excluded cards and cards under $1 are left out).` }
+    : { cls: Math.abs(gap) > TRADE_TOL ? 'warn' : '', html: `Proposed <b>${n} card${n > 1 ? 's' : ''}</b>: ${money(sum / m)} at market × ${m} = <b>${money(sum)}</b>, for ${money(target)} of cards${cashNote}. ` +
+        (Math.abs(gap) > TRADE_TOL ? `That's the closest our spare cards get: ${money(Math.abs(gap))} ${gap > 0 ? 'short' : 'over'}, in the cash below.` : 'The cash below is the small difference.') +
+        ' Don\'t want to give one? Tap <b>Exclude</b> on it.' };
+  renderTrade();
+}
+// The copies to give: [{id, pid, qty}] and their value at the margin.
+function proposeOutflow(target, m) {
+  if (target <= 0) return { picked: [], sum: 0 };
+  const excl = new Set(tradeDraft.exclude), free = {}, units = [];
+  Object.entries(tradeHaveMap()).forEach(([k, n]) => {
+    if (n <= 0 || excl.has(k)) return;
+    const { id, pid } = splitKey(k), num = baseId(id), akey = verKey(num, pid);
+    if (!(akey in free)) free[akey] = Math.max(0, availableFor(akey));
+    const take = Math.min(n, free[akey]);
+    free[akey] -= take;
+    const price = priceOf(num, pid);
+    if (!(price >= TRADE_MIN_PRICE)) return;   // retailers don't want bulk
+    for (let i = 0; i < take; i++) units.push({ id, pid, v: price * m });
+  });
+  units.sort((a, b) => b.v - a.v || a.id.localeCompare(b.id) || (a.pid || 0) - (b.pid || 0));
+  const lines = [];
+  let sum = 0;
+  for (const u of units) {
+    if (sum >= target - TRADE_TOL) break;
+    if (sum + u.v > target + TRADE_TOL) continue;
+    sum += u.v;
+    const l = lines.find(x => x.id === u.id && x.pid === u.pid);
+    if (l) l.qty++; else lines.push({ id: u.id, pid: u.pid, qty: 1 });
+  }
+  return { picked: lines.slice(0, TRADE_MAX_LINES), sum: cents(sum) };
+}
+// Exclude: take this card version off Outflow and propose again without it.
+function tradeExclude(i) {
+  const x = tradeDraft.out[i];
+  if (!x) return;
+  const k = verKey(x.id, x.pid);
+  if (!tradeDraft.exclude.includes(k)) tradeDraft.exclude.push(k);
+  if (tradeDraft.in.length) { proposeTrade(); return; }
+  tradeRemove('out', i);
+}
+function tradeUnexclude(k) {
+  tradeDraft.exclude = tradeDraft.exclude.filter(x => x !== k);
   renderTradeFoot();
 }
 const tradeCashAmount = () => {   // the cash field as a number (blank = 0); NaN if it isn't one
@@ -4092,7 +4208,9 @@ function renderTrade() {
       `<div class="meta">${esc(tradeVerText(x.id, x.pid))}</div><div class="meta">${money(x.price)} each${x.qty > 1 && x.price != null ? ` · <b>${money(x.price * x.qty)}</b>` : ''}</div></div>` +
       `<div class="tr-step"><button onclick="tradeStep('${side}', ${i}, -1)" aria-label="One fewer" title="One copy fewer">−</button><b>${x.qty}</b>` +
       `<button onclick="tradeStep('${side}', ${i}, 1)" aria-label="One more" title="One copy more">+</button>` +
-      `<button class="tr-x" onclick="tradeRemove('${side}', ${i})" aria-label="Remove" title="Take this card off the trade">×</button></div></div>`).join('')
+      `<button class="tr-x" onclick="tradeRemove('${side}', ${i})" aria-label="Remove" title="Take this card off the trade">×</button>` +
+      (side === 'out' ? `<button class="tr-ex secondary" onclick="tradeExclude(${i})" title="Don't trade this card: take it off and propose again without it">Exclude</button>` : '') +
+      `</div></div>`).join('')
       : `<p class="meta tr-empty">${side === 'out' ? 'No cards yet. Search our collection below.' : 'No cards yet. Search any card below.'}</p>`;
     const n = tradeCopies(ls);
     document.getElementById(`tr-${side}-tot`).textContent = n ? `${n} card${n > 1 ? 's' : ''} · ${money(tradeValue(ls))}` : '';
@@ -4142,9 +4260,16 @@ function renderTradeFind(side) {
 function renderTradeFoot() {
   if (!tradeOpen()) return;
   const o = tradePriced(tradeDraft.out), i = tradePriced(tradeDraft.in);
-  const ov = tradeValue(o), iv = tradeValue(i);
+  const ov = tradeValue(o), iv = tradeValue(i), mg = tradeMargin(), mOk = Number.isFinite(mg);
   const unpriced = [...o, ...i].filter(x => x.price == null).length;
-  document.getElementById('tr-vals').innerHTML = `We give <b>${money(ov)}</b> · we get <b>${money(iv)}</b>` +
+  document.getElementById('tr-margin-pct').innerHTML = mOk ? `= ${Math.round(mg * 1000) / 10}% of market` : '<span class="tr-warn">not a number</span>';
+  const ex = tradeDraft.exclude;
+  document.getElementById('tr-excl').innerHTML = ex.length ? '<span class="meta">Excluded from proposals:</span>' + ex.map(k => {
+    const { id, pid } = splitKey(k);
+    return `<button class="tr-chip secondary" onclick="tradeUnexclude('${esc(k)}')" title="Allow this card in proposals again">${esc(nameOf(id, pid))} ×</button>`;
+  }).join('') : '';
+  document.getElementById('tr-vals').innerHTML = `We give <b>${money(ov)}</b>` +
+    (mOk && mg !== 1 && ov ? ` <span class="meta">(×${mg} = <b>${money(ov * mg)}</b> to them)</span>` : '') + ` · we get <b>${money(iv)}</b>` +
     (unpriced ? ` <span class="tr-warn">· ${unpriced} card${unpriced > 1 ? 's have' : ' has'} no market price (counted as $0)</span>` : '');
   document.querySelectorAll('#trade-modal .tr-seg button').forEach(b => b.classList.toggle('on', b.dataset.dir === tradeDraft.dir));
   const amt = tradeCashAmount();
@@ -4152,8 +4277,8 @@ function renderTradeFoot() {
   if (tradeCalc) {
     const f = tradeCalc.fair, stale = tradeCalc.sig !== tradeSig();
     fair = stale ? '<span class="tr-warn">The cards changed since the calculation: tap Calculate cash flow again.</span>'
-      : `At market prices a fair trade means ${Math.abs(f) < 0.005 ? 'no cash either way' : f > 0 ? `<b>we pay them ${money(f)}</b>` : `<b>they pay us ${money(-f)}</b>`}` +
-        ` (${money(iv)} − ${money(ov)}).`;
+      : `At market prices${mg !== 1 ? ` and a ${mg} retail margin` : ''} a fair trade means ${Math.abs(f) < 0.005 ? 'no cash either way' : f > 0 ? `<b>we pay them ${money(f)}</b>` : `<b>they pay us ${money(-f)}</b>`}` +
+        ` (${money(iv)} − ${mg !== 1 ? `${mg} × ` : ''}${money(ov)}).`;
     const cash = Number.isFinite(amt) ? (tradeDraft.dir === 'get' ? -amt : amt) : null;
     if (!stale && cash != null && Math.abs(cash - f) >= 0.005)
       fair += cash > f ? ` The cash entered gives them ${money(cash - f)} more than market.` : ` The cash entered puts us ${money(f - cash)} ahead of market.`;
@@ -4174,6 +4299,8 @@ async function acceptTrade() {
   if (!d.out.length && !d.in.length) { alert('Add the cards first: what we give (Outflow) and what we get (Inflow).'); return; }
   const amt = tradeCashAmount();
   if (!Number.isFinite(amt) || amt >= 1e6) { alert("The cash amount isn't a number. Type it like 1.50, or leave it empty for no cash."); return; }
+  const mg = tradeMargin();
+  if (!Number.isFinite(mg)) { alert("The retail margin isn't a number. Type it like 0.80 (or 80%)."); return; }
   await loadTcgData();
   const have = tradeHaveMap();
   const short = d.out.filter(x => (have[verKey(x.id, x.pid)] || 0) < x.qty);
@@ -4185,10 +4312,10 @@ async function acceptTrade() {
   const o = tradePriced(d.out), i = tradePriced(d.in);
   const cash = cents(d.dir === 'get' ? -amt : amt);
   const t = cleanTrades([{ key: tradeKey || newTradeKey(),
-    date: isoToday(), at: new Date().toISOString(), out: o, in: i, cash, fair: cents(tradeValue(i) - tradeValue(o)), note: d.note }])[0];
+    date: isoToday(), at: new Date().toISOString(), out: o, in: i, cash, fair: cents(tradeValue(i) - mg * tradeValue(o)), margin: mg, note: d.note }])[0];
   if (!t) return;
   const list = ls => ls.map(x => `  • ${x.qty}x ${nameOf(x.id, x.pid)} (${money(x.price)}${x.qty > 1 ? ' each' : ''})`).join('\n') || '  • nothing';
-  if (!confirm(`Accept this trade?\n\nWe give:\n${list(t.out)}\n\nWe get:\n${list(t.in)}\n\nCash: ${tradeCashText(t.cash).replace(/^we paid/, 'we pay them').replace(/^they paid us/, 'they pay us')}\n\n` +
+  if (!confirm(`Accept this trade?\n\nWe give:\n${list(t.out)}\n\nWe get:\n${list(t.in)}\n\nRetail margin: ${mg}\nCash: ${tradeCashText(t.cash).replace(/^we paid/, 'we pay them').replace(/^they paid us/, 'they pay us')}\n\n` +
     'This saves it now and updates the collection.')) return;
   if (tradeKey) undoTrade(tradeKey);   // an earlier Accept of this trade that didn't save: replaced
   const m = keyMap(owned);
@@ -4222,7 +4349,7 @@ let tradeDelSel = new Set(), tradeDelMsg = null;
 function deletableTrades() { const saved = savedTradeKeys(); return activeTrades().filter(t => saved.has(t.key)); }
 function reverseOf(t) {
   return { key: newTradeKey(), date: isoToday(), at: new Date().toISOString(), out: t.in, in: t.out, cash: -t.cash,
-    ...(t.fair != null ? { fair: -t.fair } : {}), reverses: t.key,
+    ...(t.fair != null ? { fair: -t.fair } : {}), ...(t.margin ? { margin: t.margin } : {}), reverses: t.key,
     note: `Deletes the trade of ${fmtDate(t.date) || 'unknown date'}${t.note ? ': ' + t.note : ''}` };
 }
 // What deleting these trades would take out of the collection that it doesn't have: ['2x … (we have 1)']
@@ -4336,7 +4463,7 @@ function renderTrades() {
         (t.reverses && !t.note ? `<p class="meta th-why">The reverse of the trade of ${esc(orig ? fmtDate(orig.date) : 'an unknown date')}: it puts the collection and the cash back.</p>` : '') +
         `<div class="th-sides">${side(t.out, t.reverses ? 'Gave back' : 'Gave', 'out')}${side(t.in, t.reverses ? 'Got back' : 'Got', 'in')}</div>` +
         `<div class="th-cash">Cash: <b>${esc(tradeCashText(t.cash))}</b>` + (t.reverses ? ' (the deleted trade\'s cash, turned around)</div></div>' : '') +
-        (t.reverses ? '' : (t.fair != null ? ` · market prices said ${Math.abs(t.fair) < 0.005 ? 'no cash' : t.fair > 0 ? `we pay ${money(t.fair)}` : `they pay us ${money(-t.fair)}`}` : '') +
+        (t.reverses ? '' : (t.fair != null ? ` · market prices${t.margin ? ` at a ${t.margin} retail margin` : ''} said ${Math.abs(t.fair) < 0.005 ? 'no cash' : t.fair > 0 ? `we pay ${money(t.fair)}` : `they pay us ${money(-t.fair)}`}` : '') +
         ` · net for us that day <b class="${net > 0.004 ? 'up' : net < -0.004 ? 'down' : ''}">${Math.abs(net) < 0.005 ? '$0.00' : moneySigned(net)}</b>` +
         (tcgData ? ` · today: what we got is worth ${money(now(t.in))}, what we gave ${money(now(t.out))}` : '') + `</div></div>`);
     }).join('');
