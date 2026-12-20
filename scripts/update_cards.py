@@ -193,13 +193,13 @@ p.rule {{ margin-left:18px; }}
 <body>
 <h1>One Piece TCG Comprehensive Rules</h1>
 <p class="note">Official rules text, displayed as stored from the Bandai Comprehensive Rules PDF. Formatting is for readability only; wording is unchanged.</p>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="rotation.html">Rotation</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="market.html">Market</a> <a href="rotation.html">Rotation</a> <a href="deck-lab.html">Deck Lab</a></p>
 {body}
 <div class="changelog">
 <strong>Rule changes log</strong><br>
 {log_escaped}
 </div>
-<p class="nav"><a href="index.html">← Utility Cards</a> <a href="rotation.html">Rotation</a></p>
+<p class="nav"><a href="index.html">← Utility Cards</a> <a href="market.html">Market</a> <a href="rotation.html">Rotation</a> <a href="deck-lab.html">Deck Lab</a></p>
 <script src="status-banner.js"></script>
 </body>
 </html>
@@ -378,7 +378,9 @@ def http_get(url, timeout=60, tries=3):
 def _clean(fragment):
     """Strip tags / collapse whitespace / unescape entities in an HTML fragment."""
     text = re.sub(r"<br\s*/?>", " ", fragment or "")
-    text = re.sub(r"<[^>]+>", "", text)
+    # The official pages print some attributes raw ("If your Leader has the <Slash> attribute"), not as
+    # &lt;Slash&gt;: only strip real tags (lowercase names, or closing tags), never <Slash>-style words.
+    text = re.sub(r"</?[a-z][^>]*>", "", text)
     text = html_lib.unescape(text)
     return re.sub(r"\s+", " ", text).strip()
 
@@ -540,37 +542,16 @@ def fetch_optcgjson():
     return cards
 
 
-# Card text the source prints with the attribute name missing ("your attribute Characters", "has the
-# attribute"): the official list and TCGplayer both drop it on these cards. Each fix applies only while the
-# broken wording is still there, so a corrected source wins. Checked by the owner (2026-12-19): all <Slash>.
-TEXT_FIXES = {
-    "OP06-026": [("your attribute Characters", "your <Slash> attribute Characters")],
-    "ST32-003": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,"),
-                 ("or has the attribute from your hand", "or has the <Slash> attribute from your hand")],
-    "ST32-004": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,")],
-    "ST32-005": [("If your Leader has the attribute,", "If your Leader has the <Slash> attribute,")],
-}
-# the gap itself, to list any other card that has it (a warning in the log, nothing changed)
-ATTR_GAP = re.compile(r"\b(?:your|the|1|an?) attribute\b|\bhas the attribute\b")
+# Card text with an attribute name missing ("your attribute Characters", "by attribute cards"). The cause
+# was _clean() stripping a raw "<Slash>" as an HTML tag (fixed there, 2026-12-20); this only warns in the
+# log if the gap ever comes back, nothing is changed.
+ATTR_GAP = re.compile(r"\b(?:your|the|by|1|an?) attribute\b")
 
 
-def apply_text_fixes(by_id):
-    for cid, fixes in TEXT_FIXES.items():
-        for vid, c in by_id.items():
-            if vid == cid or vid.startswith(cid + "_"):
-                for old, new in fixes:
-                    if old in c.get("effect", ""):
-                        c["effect"] = c["effect"].replace(old, new)
-    # an alt-art printing with the gap whose base card prints the name: take the base text when the two
-    # are the same apart from the missing "<Slash> " (nothing is guessed)
-    for vid, c in by_id.items():
-        base = by_id.get(vid.split("_")[0])
-        if "_" in vid and base and ATTR_GAP.search(c.get("effect", "")):
-            if re.sub(r"[<＜][A-Za-z]+[>＞] ", "", base.get("effect", "")) == c["effect"]:
-                c["effect"] = base["effect"]
+def warn_attribute_gaps(by_id):
     gaps = sorted(cid for cid, c in by_id.items() if ATTR_GAP.search(c.get("effect", "") + " " + c.get("trigger", "")))
     if gaps:
-        print(f"WARNING: card text with a missing attribute name (add to TEXT_FIXES once checked): {', '.join(gaps)}")
+        print(f"WARNING: card text with a missing attribute name (check _clean() in update_cards.py): {', '.join(gaps)}")
 
 
 def main():
@@ -607,7 +588,7 @@ def main():
         for c in by_id.values():
             c["source"] = "optcgjson"
 
-    apply_text_fixes(by_id)
+    warn_attribute_gaps(by_id)
 
     # Safety guard: never replace a good CSV with an empty or badly shrunk one.
     old_rows = {}

@@ -90,9 +90,21 @@ ul.plain li { padding: 5px 0; border-bottom: 1px solid var(--grid); }
 .modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
 svg text { fill: var(--muted); font-size: 11px; }
 .phone-only { display: none; }
+#pk-view { max-height: 720px; overflow: auto; background: #0e1626; border-radius: 10px; border: 1px solid var(--border); }
+#pk-view svg { display: block; }
+#pk-view .bub { cursor: pointer; }
+#pk-view .bub:hover circle.hit { stroke: #fff; }
+#pk-view text.lbl { fill: #e8eef8; font-size: 11px; pointer-events: none; }
+#pk-view text.fam { fill: #8b9bb4; font-size: 12px; font-weight: 600; }
+#pk-view .pkn { cursor: pointer; }
+#pk-results { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+#pk-results button { font-size: 0.82em; }
+.badge { display: inline-block; font-size: 0.75em; padding: 1px 7px; border-radius: 10px; background: #3a2a12; color: var(--gold); margin-left: 6px; }
+table.sortable th { cursor: pointer; }
+.bar-in { display: inline-block; height: 8px; border-radius: 4px; background: #338ced; vertical-align: middle; }
 @media (max-width: 1100px) { .lab { grid-template-columns: 1fr; } #side { position: static; max-height: none; } }
 /* phones: the graph needs a big screen; the edges show as a list instead (§18) */
-@media (max-width: 700px) { #graph-wrap, .gctl .gonly, #t-list { display: none; } .bar { position: static; } .phone-only { display: block; } .dash { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { #graph-wrap, #pk-view, .gctl .gonly, #t-list { display: none; } .bar { position: static; } .phone-only { display: block; } .dash { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -104,7 +116,7 @@ svg text { fill: var(--muted); font-size: 11px; }
 
 <div class="bar">
   <span class="seg" role="group" aria-label="View">
-    <button id="v-deck" class="on" title="A deck: its interaction graph and metrics">Deck</button><button id="v-seed" title="Start from one card or a combo and see what clusters around it, and which Leaders support it">Seed</button>
+    <button id="v-deck" class="on" title="A deck: its interaction graph and metrics">Deck</button><button id="v-seed" title="Start from one card or a combo and see what clusters around it, and which Leaders support it">Seed</button><button id="v-pk" title="Packages: groups of Standard cards that work together, found from the card text (scripts/build_packages.py, nightly)">Packages</button>
   </span>
   <label>Deck <select id="deck-select" title="A saved deck (yours, or a tracked list)"></select></label>
   <button id="paste-btn" title="Paste a deck list in OPTCGSim form (4xOP15-083 …)">Paste list…</button>
@@ -127,7 +139,7 @@ svg text { fill: var(--muted); font-size: 11px; }
 
 <div class="lab">
   <section class="panel">
-    <div class="gctl">
+    <div class="gctl" id="g-ctl">
       <span id="type-chips"></span>
       <label class="gonly" title="Hide links lighter than this (deck weight: edge weight × √(copies A × copies B) ÷ 4)">Min weight <input id="minw" type="range" min="0" max="1" step="0.05" value="0.1"> <span id="minw-v">0.10</span></label>
       <button id="t-chains" class="gonly" title="Highlight the strongest combo lines (2–3 linked cards); the side panel lists them">Show chains</button>
@@ -136,8 +148,16 @@ svg text { fill: var(--muted); font-size: 11px; }
       <button id="t-list" title="Show the links as a list instead of the graph">Show as a list</button>
     </div>
     <div id="graph-wrap"><canvas id="graph" aria-label="Card interaction graph"></canvas><div id="graph-tip"></div></div>
+    <div id="pk-wrap" hidden>
+      <div class="gctl"><span id="pk-crumbs"></span>
+        <label title="Find a card: which packages it belongs to, and why">Card <input id="pk-q" size="26" placeholder="name or number (2+ letters)"></label>
+        <button id="pk-overlay" title="Mark the packages the loaded deck draws on (share of its main-deck copies)">Deck overlay</button>
+      </div>
+      <div id="pk-results"></div>
+      <div id="pk-view"></div>
+    </div>
     <div id="edge-list" class="phone-only"></div>
-    <div class="legend">
+    <div class="legend" id="g-legend">
       <span><b>Node</b>: size = copies · fill = card color · ring = role · B# = block · gold = Leader</span>
       <span id="role-legend"></span>
       <span><b>Hover</b> a card to see its links · <b>click</b> for its text and every link · <b>drag</b> to move</span>
@@ -259,7 +279,8 @@ async function loadSaved(name) {
 
 // ---------------------------------------------------------------- deck
 function setDeck(name, qty) {
-  view = 'deck'; syncView();
+  const stayPk = view === 'pk' && PK;   // a deck picked in the Packages view: stay there, overlay it
+  if (!stayPk) { view = 'deck'; syncView(); }
   const t0 = performance.now();
   const ids = Object.keys(qty);
   const leader = ids.find(i => IR[i].cat === 'LEADER') || null;
@@ -276,6 +297,7 @@ function setDeck(name, qty) {
   const n = ids.filter(i => i !== leader).reduce((s, i) => s + qty[i], 0);
   $('status').textContent = `${name ? name.replace(/_/g, ' ') + ' · ' : ''}${leader ? leader + ' ' + IR[leader].name + ' · ' : 'no Leader · '}${n} cards · ${edges.length} links · ${Math.round(performance.now() - t0)} ms`;
   if (name && $('deck-select').value !== name) $('deck-select').value = name;
+  if (stayPk) { pkOverlay = true; renderPk(); }
 }
 function legalHere(c) {
   return format === 'extra' || (c.legalBlocks || []).some(b => DL.STANDARD_BLOCKS.includes(b));
@@ -618,6 +640,7 @@ function cardTextHTML(c) {
 function renderSide() {
   const side = $('side');
   if (!IR) return;
+  if (view === 'pk') { side.innerHTML = PK ? pkSideHTML() : '<p class="meta">Loading…</p>'; return; }
   if (selected) {
     const c = IR[selected];
     const inDeck = view === 'deck' && deck.qty[selected];
@@ -654,6 +677,7 @@ document.addEventListener('click', ev => {
   if (t.id === 'side-close') { selected = null; renderSide(); draw(); return; }
   if (t.id === 'hl-clear') { highlight = null; renderSide(); draw(); return; }
   if (t.matches && t.matches('#side img.card')) { openModal(t.src); return; }
+  if (view === 'pk' && PK && t.closest && pkClick(t)) return;
   const ch = t.closest && t.closest('[data-chain]');
   if (ch) { const k = +ch.dataset.chain; chainHL = chainHL === chainList[k] ? null : chainList[k]; if (chainHL && !showChains) { showChains = true; $('t-chains').classList.add('on'); } draw(); return; }
   const el = t.closest && t.closest('[data-ids]');
@@ -688,7 +712,8 @@ document.addEventListener('mouseover', ev => {
 // ---------------------------------------------------------------- dashboard
 const ids2 = list => esc(list.join(','));
 function renderDash() {
-  if (view !== 'deck' || !M) { $('dash').innerHTML = view === 'seed' ? '' : ''; return; }
+  if (view === 'pk') { $('dash').innerHTML = PK ? pkTableHTML() : ''; return; }
+  if (view !== 'deck' || !M) { $('dash').innerHTML = ''; return; }
   $('dash').innerHTML = [curvePanel(), defensePanel(), radarPanel(), removalPanel(), consistencyPanel(), comboPanel(), addPanel(), cutPanel(), statsPanel()].join('');
 }
 function curvePanel() {
@@ -854,15 +879,338 @@ $('seed-q').addEventListener('input', () => {
   $('seed-results').innerHTML = hits.map(i => `<button data-seed="${esc(i)}" title="${esc((IR[i].colors || []).join('/') + ' · ' + IR[i].cat + (IR[i].cost != null ? ' · cost ' + IR[i].cost : ''))}">${esc(i)} ${esc(IR[i].name)}</button>`).join('') || '<span class="meta">No legal card matches.</span>';
 });
 
+// ---------------------------------------------------------------- package explorer
+// data/packages.json (scripts/build_packages.py, nightly): Standard-legal cards grouped into packages
+// (and coarser families) from the card links + shared hooks. Four views: the map (bubbles), a package's
+// layered flow, the deck overlay, and a card's memberships.
+// a package's id is its anchor card's number (scripts/build_packages.py assign_ids): stable across sets
+const PK_ID = /^[A-Z]{1,4}\d{0,3}-\d{1,4}$/;
+const pkTag = id => `<span class="meta" data-tip="Package id: the card it's anchored on (kept while most of its cards stay)">${esc(id)}</span>`;
+let PK = null, pkSel = null, pkCard = null, pkOverlay = false, pkSort = 'strength', pkAff = null, pkFlow = null;
+const PK_SCORE_HELP = {
+  strength: 'cohesion × (½ + ½ self-sufficiency) × (½ + ½ depth) × (½ + ½ Leader support): the ranking for new candidates',
+  cohesion: 'affinity inside the package ÷ (inside + to cards outside it), over the pruned affinity graph',
+  self_sufficiency: 'share of members that get a positive, non-“named” link from another member',
+  depth: 'members linked to at least 2 others in the package, ÷ 12 (capped at 1)',
+  color_fit: 'the best Leader\'s share of members that share one of its colors',
+  leader_support: 'best Leader score ÷ 2 (capped at 1); Leader score = color fit + 4 × (Leader links − anti links) ÷ size',
+  rotation_risk: 'share of members legal in Standard only through Block 2, the next block to rotate',
+  role_coverage: 'share of the 6 roles (removal, searcher, engine, finisher, blocker, counter) some member has',
+  stability: 'share of linked member pairs that stay together across 8 reruns with shuffled card order',
+};
+async function loadPackages() {
+  if (PK) return PK;
+  $('status').textContent = 'Loading packages…';
+  try { PK = await fetchJSON('data/packages.json'); }
+  catch (e) { $('status').textContent = 'data/packages.json could not be loaded: ' + e.message; return null; }
+  PK.byId = new Map(PK.packages.map(p => [p.id, p]));
+  PK.home = new Map();
+  PK.packages.forEach(p => p.members.forEach(i => PK.home.set(i, p.id)));
+  PK.famById = new Map(PK.families.map(f => [f.id, f]));
+  return PK;
+}
+function pkAffinity() {
+  // "a|b" -> [edge part, hook part] for pairs inside one family
+  if (pkAff) return pkAff;
+  pkAff = new Map();
+  for (const [k, v] of Object.entries(PK.affinity || {})) {
+    const [a, b] = k.split('|');
+    if (!pkAff.has(a)) pkAff.set(a, []);
+    if (!pkAff.has(b)) pkAff.set(b, []);
+    pkAff.get(a).push([b, v]); pkAff.get(b).push([a, v]);
+  }
+  return pkAff;
+}
+function deckShare(p) {
+  const main = Object.keys(deck.qty).filter(i => i !== deck.leader);
+  const n = main.reduce((s, i) => s + deck.qty[i], 0);
+  if (!n) return 0;
+  const m = new Set(p.members);
+  return main.filter(i => m.has(i)).reduce((s, i) => s + deck.qty[i], 0) / n;
+}
+const hasDeck = () => Object.keys(deck.qty).length > 0;
+function pkColors(ids) {
+  const c = {};
+  ids.forEach(i => (IR[i].colors || []).forEach(x => { c[x] = (c[x] || 0) + 1; }));
+  const tot = Object.values(c).reduce((s, v) => s + v, 0) || 1;
+  return Object.entries(c).filter(([, v]) => v / tot >= 0.2).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+}
+function pieSVG(cx, cy, r, cols) {
+  cx = +(+cx).toFixed(1); cy = +(+cy).toFixed(1); r = +(+r).toFixed(1);
+  if (cols.length <= 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${CARD_COLOR[cols[0]] || '#6b7280'}"></circle>`;
+  return cols.map((col, k) => {
+    const a0 = -Math.PI / 2 + 2 * Math.PI * k / cols.length, a1 = -Math.PI / 2 + 2 * Math.PI * (k + 1) / cols.length;
+    const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+    return `<path d="M${cx},${cy} L${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${CARD_COLOR[col] || '#6b7280'}"></path>`;
+  }).join('');
+}
+const shortName = p => (p.hooks && p.hooks.length ? p.hooks.join(' + ') : p.name.split(' · ')[0]);
+
+// the map: bubbles (area = cards), grouped by family; a deterministic little layout, no randomness
+function pkLayout() {
+  // two levels: families are circles (radius from their packages' area) relaxed apart so they never
+  // overlap; then each family's packages are packed inside its circle. Deterministic: no randomness.
+  if (PK.layout) return PK.layout;
+  const fams = PK.families.slice().sort((a, b) => b.size - a.size || (a.id < b.id ? -1 : 1));
+  const nodes = [], F = [];
+  fams.forEach((f, k) => {
+    const ps = f.packages.map(pid => ({ id: pid, fam: f.id, r: 7 + 3 * Math.sqrt(PK.byId.get(pid).size) }));
+    const R = Math.sqrt(ps.reduce((s, n) => s + (n.r + 2) * (n.r + 2), 0)) * 1.25 + 4;
+    const ang = k * 2.39996, rad = 34 * Math.sqrt(k);
+    F.push({ f, R, x: rad * Math.cos(ang), y: rad * Math.sin(ang), ps });
+  });
+  for (let it = 0; it < 600; it++) {
+    for (const a of F) { a.vx = -a.x * 0.01; a.vy = -a.y * 0.01; }
+    for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
+      const a = F[i], b = F[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, gap = a.R + b.R + 22 - d;
+      if (gap > 0) { const f = gap / 2 / d; a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f; }
+    }
+    for (const a of F) { a.x += a.vx; a.y += a.vy; }
+  }
+  for (const a of F) {
+    a.ps.forEach((n, j) => { n.x = a.x + 0.9 * n.r * Math.sqrt(j) * Math.cos(j * 2.39996); n.y = a.y + 0.9 * n.r * Math.sqrt(j) * Math.sin(j * 2.39996); });
+    for (let it = 0; it < 300; it++) {
+      for (const n of a.ps) { n.vx = (a.x - n.x) * 0.02; n.vy = (a.y - n.y) * 0.02; }
+      for (let i = 0; i < a.ps.length; i++) for (let j = i + 1; j < a.ps.length; j++) {
+        const m = a.ps[i], n = a.ps[j], dx = n.x - m.x, dy = n.y - m.y, d = Math.hypot(dx, dy) || 0.01, gap = m.r + n.r + 3 - d;
+        if (gap > 0) { const f = gap / 2 / d; m.vx -= dx * f; m.vy -= dy * f; n.vx += dx * f; n.vy += dy * f; }
+      }
+      for (const n of a.ps) { n.x += n.vx; n.y += n.vy; }
+    }
+    nodes.push(...a.ps);
+  }
+  const idx = new Map(nodes.map(n => [n.id, n]));
+  const links = (PK.package_links || []).filter(l => idx.has(l.a) && idx.has(l.b) && idx.get(l.a).fam === idx.get(l.b).fam);
+  const hulls = F.filter(a => a.ps.length > 1).map(a => {
+    const cx = a.ps.reduce((s, n) => s + n.x, 0) / a.ps.length, cy = a.ps.reduce((s, n) => s + n.y, 0) / a.ps.length;
+    return { f: a.f, cx, cy, r: Math.max(...a.ps.map(n => Math.hypot(n.x - cx, n.y - cy) + n.r)) + 6 };
+  });
+  const xs = F.map(a => [a.x - a.R, a.x + a.R]).flat(), ys = F.map(a => [a.y - a.R - 14, a.y + a.R]).flat();
+  const x0 = Math.min(...xs) - 20, y0 = Math.min(...ys) - 20;
+  PK.layout = { nodes, idx, links, hulls, box: [x0, y0, Math.max(...xs) - x0 + 20, Math.max(...ys) - y0 + 20] };
+  return PK.layout;
+}
+function pkMapSVG() {
+  const L = pkLayout(), [x0, y0, w, h] = L.box;
+  const over = pkOverlay && hasDeck();
+  const share = over ? new Map(PK.packages.map(p => [p.id, deckShare(p)])) : null;
+  const maxShare = over ? Math.max(0.01, ...share.values()) : 1;
+  let out = `<svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" height="700" role="img" aria-label="Package map: ${PK.packages.length} packages in ${PK.families.length} families">`;
+  out += L.hulls.map(hh => `<circle cx="${hh.cx.toFixed(1)}" cy="${hh.cy.toFixed(1)}" r="${hh.r.toFixed(1)}" fill="rgba(139,155,180,0.06)" stroke="#2a3650" data-tip="${esc('Family ' + hh.f.id + ': ' + hh.f.name + ' — ' + hh.f.packages.length + ' packages, ' + hh.f.size + ' cards')}"></circle>`).join('');
+  out += L.links.map(l => { const a = L.idx.get(l.a), b = L.idx.get(l.b); return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#3a4a66" stroke-width="${Math.min(3, 0.3 + l.w / 4).toFixed(2)}" opacity="0.5"></line>`; }).join('');
+  for (const n of L.nodes) {
+    const p = PK.byId.get(n.id), s = p.scores;
+    const sh = over ? share.get(n.id) : null;
+    const op = over ? (sh > 0 ? 1 : 0.18) : 1;
+    const tip = `${p.name} (${p.id}) — ${p.size} cards · strength ${s.strength} · cohesion ${s.cohesion} · stability ${s.stability}` +
+      (p.leaders[0] ? ` · best Leader ${IR[p.leaders[0].id] ? IR[p.leaders[0].id].name : p.leaders[0].id}` : '') + (p.known ? ' · a known package' : '') +
+      (over ? ` · ${pct(sh)} of this deck` : '') + '. Click to open.';
+    out += `<g class="bub" data-pk="${esc(p.id)}" data-tip="${esc(tip)}" opacity="${op}">${pieSVG(n.x, n.y, n.r, pkColors(p.members))}` +
+      `<circle class="hit" cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${(n.r + 1.5).toFixed(1)}" fill="transparent" stroke="${p.known ? '#f4a261' : '#0e1626'}" stroke-width="${p.known ? 3 : 1.5}"></circle>` +
+      (over && sh > 0 ? `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="#ffffff" stroke-width="${(1 + 5 * sh / maxShare).toFixed(1)}"></circle>` : '') +
+      (n.r >= 20 ? `<text class="lbl" x="${n.x.toFixed(1)}" y="${(n.y + 4).toFixed(1)}" text-anchor="middle">${esc(shortName(p).slice(0, Math.floor(n.r / 3.4)))}</text>` : '') + `</g>`;
+  }
+  out += L.hulls.filter(hh => hh.f.packages.length >= 3).map(hh => `<text class="fam" x="${hh.cx.toFixed(1)}" y="${(hh.cy - hh.r - 4).toFixed(1)}" text-anchor="middle">${esc((hh.f.hooks && hh.f.hooks.length ? hh.f.hooks.join(' + ') : hh.f.name).slice(0, 34))}</text>`).join('');
+  return out + '</svg>';
+}
+
+// a package's layered flow: sources (searchers, enablers) on the left, payoffs on the right. Cycles are
+// broken by Eades' heuristic (sinks to the back, sources to the front, else the biggest out − in);
+// layers are the longest path over the remaining forward links; order inside a layer follows the
+// average position of each card's inputs (2 sweeps).
+function pkFlowOf(p) {
+  const ids = p.members.slice();
+  const es = DL.build(POOL, ids);
+  const flow = es.filter(e => e.w > 0 && e.t !== 'named' && e.t !== 'anti');
+  const out = new Map(ids.map(i => [i, []])), inn = new Map(ids.map(i => [i, []]));
+  flow.forEach(e => { out.get(e.a).push(e); inn.get(e.b).push(e); });
+  const left = new Set(ids), front = [], back = [];
+  const wsum = (lst, other) => lst.filter(e => left.has(other(e))).reduce((s, e) => s + e.w, 0);
+  while (left.size) {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const i of [...left].sort()) {
+        if (!left.has(i)) continue;
+        if (!wsum(out.get(i), e => e.b)) { back.unshift(i); left.delete(i); moved = true; }
+        else if (!wsum(inn.get(i), e => e.a)) { front.push(i); left.delete(i); moved = true; }
+      }
+    }
+    if (!left.size) break;
+    const best = [...left].sort().reduce((b, i) => (wsum(out.get(i), e => e.b) - wsum(inn.get(i), e => e.a)) > (wsum(out.get(b), e => e.b) - wsum(inn.get(b), e => e.a)) ? i : b);
+    front.push(best); left.delete(best);
+  }
+  const order = [...front, ...back], pos = new Map(order.map((i, k) => [i, k]));
+  const layer = new Map(ids.map(i => [i, 0]));
+  for (const i of order) for (const e of out.get(i)) if (pos.get(e.b) > pos.get(i)) layer.set(e.b, Math.max(layer.get(e.b), layer.get(i) + 1));
+  // long chains (a searcher that finds everything) would make one thin column per step: squeeze to 5
+  const maxL = Math.max(0, ...layer.values());
+  if (maxL > 4) for (const [i, l] of layer) layer.set(i, Math.round(l * 4 / maxL));
+  const nL = Math.max(0, ...layer.values()) + 1;
+  const cols = [...Array(nL)].map((_, k) => order.filter(i => layer.get(i) === k));
+  for (let sweep = 0; sweep < 2; sweep++) {
+    const y = new Map(); cols.forEach(c => c.forEach((i, k) => y.set(i, k)));
+    cols.forEach((c, k) => { if (!k) return; c.sort((a, b) => avgIn(a) - avgIn(b) || (a < b ? -1 : 1)); c.forEach((i, j) => y.set(i, j)); });
+    function avgIn(i) { const ps = inn.get(i).map(e => y.get(e.a)).filter(v => v != null); return ps.length ? ps.reduce((s, v) => s + v, 0) / ps.length : y.get(i); }
+  }
+  return { p, es, flow, cols, pos, layer };
+}
+function pkFlowSVG(F) {
+  const colW = 230, rowH = 30, top = 34;
+  const rows = Math.max(...F.cols.map(c => c.length));
+  const W = Math.max(700, F.cols.length * colW + 40), H = top + rows * rowH + 20;
+  const xy = new Map();
+  F.cols.forEach((c, k) => c.forEach((i, j) => xy.set(i, [24 + k * colW, top + j * rowH + rowH / 2])));
+  const inDeck = i => view === 'pk' && pkOverlay && deck.qty[i];
+  let out = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Cards of the package ${esc(shortName(F.p))} in layers, sources to payoffs">`;
+  out += F.cols.map((c, k) => `<text x="${24 + k * colW}" y="18" style="fill:#8b9bb4;font-size:11px">${k === 0 ? 'sources' : k === F.cols.length - 1 ? 'payoffs' : ''}</text>`).join('');
+  for (const e of F.es) {
+    if (e.w <= 0 && e.t !== 'anti') continue;
+    const [x1, y1] = xy.get(e.a), [x2, y2] = xy.get(e.b);
+    const backward = F.layer.get(e.b) <= F.layer.get(e.a);
+    if (e.t === 'named' && !(pkCard && (e.a === pkCard || e.b === pkCard))) continue;
+    const on = !pkCard || e.a === pkCard || e.b === pkCard;
+    const mx = (x1 + x2) / 2 + (backward ? 0 : 0), bend = backward ? -40 - Math.abs(y2 - y1) / 3 : 0;
+    out += `<path d="M${x1 + 8},${y1} C${mx},${y1 + bend} ${mx},${y2 + bend} ${x2 - 8},${y2}" fill="none" stroke="${TYPE_COLOR[e.t]}" stroke-width="${(0.8 + 2.5 * Math.min(1, Math.abs(e.w))).toFixed(2)}" opacity="${on ? (backward ? 0.45 : 0.8) : 0.06}"${e.t === 'anti' || backward ? ' stroke-dasharray="5 4"' : ''}><title>${esc(e.t + ': ' + e.why)}</title></path>`;
+  }
+  for (const [i, [x, y]] of xy) {
+    const c = IR[i], cols = (c.colors || []).length ? c.colors : ['Black'];
+    const dim = pkCard && i !== pkCard && !F.es.some(e => (e.a === pkCard && e.b === i) || (e.b === pkCard && e.a === i));
+    const role = (c.roles || [])[0];
+    out += `<g class="pkn" data-pkcard="${esc(i)}" opacity="${dim ? 0.25 : 1}" data-tip="${esc(i + ' ' + c.name + ' · ' + c.cat + (c.cost != null ? ' · cost ' + c.cost : '') + ' · ' + ((c.roles || []).join(', ') || '—'))}">` +
+      pieSVG(x, y, 8, cols) + `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="${i === pkCard ? '#ffffff' : role ? ROLE_COLOR[role] : '#8b9bb4'}" stroke-width="${i === pkCard ? 3 : 2}"></circle>` +
+      `<text x="${x + 15}" y="${y + 4}" style="fill:${inDeck(i) ? '#f4a261' : '#e8eef8'};font-size:12px;font-weight:${inDeck(i) ? 700 : 400}">${esc(c.name.length > 24 ? c.name.slice(0, 23) + '…' : c.name)}${inDeck(i) ? ' ×' + deck.qty[i] : ''}</text></g>`;
+  }
+  return out + '</svg>';
+}
+
+function renderPk() {
+  if (!PK) return;
+  $('pk-overlay').disabled = !hasDeck();
+  $('pk-overlay').classList.toggle('on', pkOverlay && hasDeck());
+  const p = pkSel && PK.byId.get(pkSel);
+  const fam = p && PK.famById.get(p.family);
+  $('pk-crumbs').innerHTML = `<button data-pkmap="1" title="Back to the map of every package">Map</button>` +
+    (p ? ` › <span class="meta">${esc(fam ? fam.name : '')}</span> › <b>${esc(shortName(p))}</b> ${pkTag(p.id)}` : ` <span class="meta">${PK.packages.length} packages in ${PK.families.length} families · Standard cards · area = cards · gold ring = a known package</span>`);
+  if (p) {
+    if (!pkFlow || pkFlow.p !== p) pkFlow = pkFlowOf(p);
+    $('pk-view').innerHTML = pkFlowSVG(pkFlow);
+  } else {
+    $('pk-view').innerHTML = pkMapSVG();
+  }
+  renderSide(); renderDash();
+}
+function pkScoresHTML(p) {
+  return `<table><tr><th class="l">Score</th><th>Value</th></tr>` + Object.entries(p.scores).map(([k, v]) =>
+    `<tr data-tip="${esc(PK_SCORE_HELP[k] || '')}"><td class="l">${esc(k.replace(/_/g, ' '))}</td><td><span class="bar-in" style="width:${Math.round(60 * Math.min(1, v))}px;${k === 'rotation_risk' ? 'background:#eb6263' : ''}"></span> ${v}</td></tr>`).join('') + `</table>`;
+}
+function pkCardHTML(id) {
+  const c = IR[id];
+  const home = PK.home.get(id), hp = home && PK.byId.get(home);
+  const also = PK.packages.filter(p => p.overlap.includes(id));
+  const near = PK.packages.filter(p => p.fringe.some(f => f.id === id));
+  const partners = (pkAffinity().get(id) || []).map(([j, v]) => ({ j, e: v[0], h: v[1], t: v[0] + (PK.params.hook_w || 0.6) * v[1] }))
+    .sort((a, b) => b.t - a.t || (a.j < b.j ? -1 : 1)).slice(0, 10);
+  const inFlow = pkFlow && pkFlow.p.members.includes(id) ? pkFlow.es.filter(e => e.a === id || e.b === id).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)) : [];
+  const pkLink = q => `<span class="ids" data-pk="${esc(q.id)}">${esc(shortName(q))}</span> ${pkTag(q.id)}`;
+  return `<img class="card" src="${proxyImg(id)}" alt="${esc(c.name)}" data-fallback="${officialImg(id)}"><h2>${esc(id)} ${esc(c.name)}</h2>` +
+    `<div class="meta">${esc(c.cat)} · ${esc((c.colors || []).join('/'))}${c.cost != null ? ' · cost ' + c.cost : ''} · ${esc((c.types || []).map(t => '{' + t + '}').join(' '))}</div><div style="clear:both"></div>` +
+    `<h3>Packages</h3><ul class="plain"><li>Home: ${hp ? pkLink(hp) : '<span class="meta">none (not Standard, or in no package of 5+ cards)</span>'}</li>` +
+    (also.length ? `<li data-tip="Its affinity into these is at least ${PK.params.overlap_ratio} × its affinity into its home package">Also fits: ${also.map(pkLink).join(', ')}</li>` : '') +
+    (near.length ? `<li data-tip="Among the 10 cards personalized PageRank ranks highest from these packages' members">Near: ${near.map(pkLink).join(', ')}</li>` : '') + `</ul>` +
+    (partners.length ? `<h3>Strongest partners in its family</h3><table><tr><th class="l">Card</th><th data-tip="Σ link weights between the two (anti subtracts)">links</th><th data-tip="Shared hooks: a {Type} or [name] that another card's text refers to; rarer hooks weigh more">hooks</th></tr>` +
+      partners.map(x => `<tr><td class="l ids" data-pkcard="${esc(x.j)}"><span class="meta">${esc(x.j)}</span> ${esc(IR[x.j] ? IR[x.j].name : '')}</td><td>${x.e.toFixed(2)}</td><td>${x.h.toFixed(2)}</td></tr>`).join('') + `</table>` : '') +
+    cardTextHTML(c) + (inFlow.length ? `<h3>Links inside ${esc(shortName(pkFlow.p))}</h3>` + inFlow.map(e => edgeHTML(e, e.w, false)).join('') : '') +
+    `<p><button data-pkcard="" title="Back">Close</button></p>`;
+}
+function pkSideHTML() {
+  if (pkCard) return pkCardHTML(pkCard);
+  const p = pkSel && PK.byId.get(pkSel);
+  if (!p) {
+    const v = PK.validation || {};
+    let h = `<h2>Packages</h2><p class="meta">Groups of Standard cards that link to each other and share hooks, found from the card text every night. Click a bubble to open it. The ranking is a heuristic, not a measured win rate.</p>`;
+    if (v.known && v.known.length) h += `<h3>Known packages: ${v.known.filter(r => r.found).length} of ${v.known.length} found</h3><ul class="plain">` +
+      v.known.map(r => `<li>${r.found ? '✓' : '✗'} ${esc(r.name)} <span class="meta">${pct(r.coverage)} of its core in</span> ${r.package ? `<span class="ids" data-pk="${esc(r.package)}">${esc(PK.byId.has(r.package) ? shortName(PK.byId.get(r.package)) : r.package)}</span>` : '—'}</li>`).join('') + `</ul><p class="meta">The list is ai_guidance/known_packages.json; found = one package holds at least half of its core.</p>`;
+    if (pkOverlay && hasDeck()) {
+      const top = PK.packages.map(q => [q, deckShare(q)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      h += `<h3>${esc(deck.name ? deck.name.replace(/_/g, ' ') : 'This deck')} draws on</h3><ul class="plain">` + top.map(([q, s]) => `<li><span class="ids" data-pk="${esc(q.id)}">${esc(shortName(q))}</span> ${pkTag(q.id)} <b>${pct(s)}</b> <span class="meta">of its copies</span></li>`).join('') + `</ul>`;
+    }
+    return h;
+  }
+  const fam = PK.famById.get(p.family);
+  const memberLinks = p.members.filter(i => deck.qty[i]);
+  return `<h2>${esc(p.name)}${p.known ? '<span class="badge">known</span>' : ''}</h2><p>${pkTag(p.id)}</p>` +
+    `<p class="meta">${p.size} cards · family ${esc(fam ? fam.name : p.family)} (${fam ? fam.packages.length : 1} package${fam && fam.packages.length === 1 ? '' : 's'})` +
+    `${Object.keys(p.links).length ? ' · links: ' + esc(Object.entries(p.links).map(([t, n]) => t + ' ' + n).join(', ')) : ''}</p>` +
+    (hasDeck() ? `<p>${esc(deck.name ? deck.name.replace(/_/g, ' ') : 'This deck')}: ${memberLinks.length} of these cards, ${pct(deckShare(p))} of its copies.</p>` : '') +
+    pkScoresHTML(p) +
+    `<h3>Leaders</h3><ul class="plain">${p.leaders.map(l => `<li><img class="mini" src="${proxyImg(l.id)}" data-fallback="${officialImg(l.id)}" alt="" loading="lazy"><span class="ids" data-pkcard="${esc(l.id)}">${esc(l.id)} ${esc(IR[l.id] ? IR[l.id].name : '')}</span> <span class="meta" data-tip="score = color fit + 4 × (Leader links − anti) ÷ size">${l.score} (fit ${pct(l.fit)}, links ${l.links})</span></li>`).join('') || '<li class="meta">No Leader plays half of it.</li>'}</ul>` +
+    `<h3>Core</h3><p>${p.core.map(i => `<span class="ids" data-pkcard="${esc(i)}">${esc(IR[i] ? IR[i].name : i)}</span>`).join(', ')}</p>` +
+    (p.overlap.length ? `<h3 data-tip="${esc(PK_SCORE_HELP.stability ? 'Cards whose home is another package but whose affinity into this one is at least ' + PK.params.overlap_ratio + ' × their home affinity' : '')}">Also fits (${p.overlap.length})</h3><p>${p.overlap.map(i => `<span class="ids" data-pkcard="${esc(i)}">${esc(IR[i] ? IR[i].name : i)}</span>`).join(', ')}</p>` : '') +
+    `<h3 data-tip="Personalized PageRank from the members over the affinity graph: the outside cards most connected to this package">Cards to look at next</h3><p>${p.fringe.map(f => `<span class="ids" data-pkcard="${esc(f.id)}">${esc(IR[f.id] ? IR[f.id].name : f.id)}</span>`).join(', ')}</p>` +
+    `<p><button id="pk-seed" title="Open the 3 core cards in Seed mode">Explore in Seed mode</button></p>`;
+}
+function pkTableHTML() {
+  const cols = [['id', 'Package'], ['size', 'Cards'], ['strength', 'Strength'], ['cohesion', 'Cohesion'], ['stability', 'Stability'], ['leader_support', 'Leader'], ['rotation_risk', 'Rotation risk']];
+  if (pkOverlay && hasDeck()) cols.push(['deck', 'This deck']);
+  const val = (p, k) => k === 'id' ? p.id : k === 'size' ? p.size : k === 'deck' ? deckShare(p) : p.scores[k];
+  const rows = PK.packages.slice().sort((a, b) => pkSort === 'id' ? (a.id < b.id ? -1 : 1) : (val(b, pkSort) - val(a, pkSort)) || (a.id < b.id ? -1 : 1));
+  return `<section class="panel" style="grid-column:1/-1"><h2>Every package</h2><p class="meta">Click a column to sort; click a package to open it. Strength ranks new candidates (hover the headers for the formulas).</p>` +
+    `<table class="sortable"><tr>${cols.map(([k, l]) => `<th class="${k === 'id' ? 'l' : ''}" data-pksort="${k}" data-tip="${esc(PK_SCORE_HELP[k] || (k === 'deck' ? 'share of the loaded deck\'s main-deck copies in this package' : ''))}">${l}${pkSort === k ? ' ▾' : ''}</th>`).join('')}<th class="l">Best Leader</th></tr>` +
+    rows.map(p => `<tr><td class="l ids" data-pk="${esc(p.id)}">${esc(p.name)} ${pkTag(p.id)}${p.known ? '<span class="badge">known</span>' : ''}</td>` +
+      cols.slice(1).map(([k]) => `<td>${k === 'size' ? p.size : k === 'deck' ? pct(deckShare(p)) : p.scores[k]}</td>`).join('') +
+      `<td class="l">${p.leaders[0] && IR[p.leaders[0].id] ? esc(IR[p.leaders[0].id].name) : '—'}</td></tr>`).join('') + `</table></section>`;
+}
+function pkClick(t) {
+  const sortEl = t.closest('[data-pksort]');
+  if (sortEl) { pkSort = sortEl.dataset.pksort; renderDash(); return true; }
+  const m = t.closest('[data-pkmap]');
+  if (m) { pkSel = null; pkCard = null; location.hash = 'pk'; renderPk(); return true; }
+  const pe = t.closest('[data-pk]');
+  if (pe && PK_ID.test(pe.dataset.pk) && PK.byId.has(pe.dataset.pk)) { pkSel = pe.dataset.pk; pkCard = null; location.hash = 'pk=' + pkSel; renderPk(); $('pk-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); return true; }
+  const ce = t.closest('[data-pkcard]');
+  if (ce) {
+    const id = ce.dataset.pkcard;
+    pkCard = id && VALID_ID.test(id) && IR[id] ? (id === pkCard ? null : id) : null;
+    if (pkCard && ce.closest('#pk-results') && PK.home.has(pkCard)) { pkSel = PK.home.get(pkCard); $('pk-results').innerHTML = ''; renderPk(); return true; }
+    if (pkSel) $('pk-view').innerHTML = pkFlowSVG(pkFlow);
+    renderSide(); return true;
+  }
+  const one = t.closest('[data-ids]');
+  if (one && one.dataset.ids && VALID_ID.test(one.dataset.ids) && IR[one.dataset.ids]) { pkCard = one.dataset.ids; renderSide(); return true; }
+  if (t.id === 'pk-seed') { const p = PK.byId.get(pkSel); seeds = p.core.slice(0, 3); runSeed(); return true; }
+  return false;
+}
+async function openPk(sel) {
+  view = 'pk'; syncView();
+  if (!(await loadPackages())) return;
+  pkSel = sel && PK.byId.has(sel) ? sel : null; pkCard = null;
+  $('status').textContent = `Packages: ${PK.packages.length} in ${PK.families.length} families, from ${PK.packages.reduce((s, p) => s + p.size, 0)} Standard cards`;
+  renderPk();
+}
+$('pk-overlay').addEventListener('click', () => { pkOverlay = !pkOverlay; renderPk(); });
+$('pk-q').addEventListener('input', () => {
+  const q = $('pk-q').value.trim().toLowerCase();
+  if (q.length < 2 || !PK) { $('pk-results').innerHTML = ''; return; }
+  const hits = Object.keys(IR).filter(i => PK.home.has(i) && (i.toLowerCase().includes(q) || IR[i].name.toLowerCase().includes(q))).slice(0, 24);
+  $('pk-results').innerHTML = hits.map(i => `<button data-pkcard="${esc(i)}" title="${esc('Package ' + PK.byId.get(PK.home.get(i)).name)}">${esc(i)} ${esc(IR[i].name)}</button>`).join('') || '<span class="meta">No card in a package matches.</span>';
+});
+
 // ---------------------------------------------------------------- view switching, inputs
 function syncView() {
-  $('v-deck').classList.toggle('on', view === 'deck'); $('v-seed').classList.toggle('on', view === 'seed');
+  $('v-deck').classList.toggle('on', view === 'deck'); $('v-seed').classList.toggle('on', view === 'seed'); $('v-pk').classList.toggle('on', view === 'pk');
   $('seed-bar').hidden = view !== 'seed';
+  $('pk-wrap').hidden = view !== 'pk';
+  ['g-ctl', 'g-legend'].forEach(id => { $(id).style.display = view === 'pk' ? 'none' : ''; });
+  $('graph-wrap').style.display = view === 'pk' || showList ? 'none' : '';
+  $('edge-list').style.display = view === 'pk' ? 'none' : '';
+  if (view !== 'pk') { sizeCanvas(); }
   ['t-chains', 't-ghosts'].forEach(id => { $(id).style.display = view === 'seed' ? 'none' : ''; });
 }
 $('v-deck').addEventListener('click', () => { if (view === 'deck') return; view = 'deck'; syncView(); nodes = []; if (Object.keys(deck.qty).length) { location.hash = deck.name ? 'deck=' + deck.name : ''; setDeck(deck.name, deck.qty); } else { buildGraph(); renderSide(); renderDash(); } });
+$('v-pk').addEventListener('click', () => { if (view === 'pk') return; location.hash = 'pk'; openPk(null); });
 $('v-seed').addEventListener('click', () => { if (view === 'seed') return; view = 'seed'; syncView(); nodes = []; runSeed(); $('seed-q').focus(); });
-$('deck-select').addEventListener('change', ev => { const n = ev.target.value; if (!n) return; nodes = []; location.hash = 'deck=' + n; loadSaved(n); });
+$('deck-select').addEventListener('change', ev => { const n = ev.target.value; if (!n) return; nodes = []; if (view !== 'pk') location.hash = 'deck=' + n; loadSaved(n); });
 $('format').addEventListener('change', ev => { format = ev.target.value; if (view === 'seed') runSeed(); else if (Object.keys(deck.qty).length) setDeck(deck.name, deck.qty); });
 $('paste-btn').addEventListener('click', () => { $('paste-box').hidden = !$('paste-box').hidden; if (!$('paste-box').hidden) $('paste-text').focus(); });
 $('paste-close').addEventListener('click', () => { $('paste-box').hidden = true; });
@@ -881,6 +1229,7 @@ function fromHash() {
   let m;
   if ((m = h.match(/^seed=([A-Z0-9,_-]+)$/i))) { seeds = m[1].split(',').filter(i => VALID_ID.test(i) && IR[i]).slice(0, 3); view = 'seed'; syncView(); runSeed(); return; }
   if ((m = h.match(/^deck=([A-Za-z0-9_-]{1,64})$/)) && NAMES.includes(m[1])) { loadSaved(m[1]); return; }
+  if ((m = h.match(/^pk(?:=([A-Z0-9-]{4,12}))?$/))) { openPk(m[1] && PK_ID.test(m[1]) ? m[1] : null); return; }
   renderSide();
   $('status').textContent = `${Object.keys(IR).length} cards loaded · pick a deck`;
 }

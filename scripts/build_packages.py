@@ -29,7 +29,7 @@ siblings, Camie + Megalo. Found without a deck, from the card text alone:
 Run: python3 scripts/build_packages.py            (writes data/packages.json; prints recall + new)
      python3 scripts/build_packages.py --dry-run  (prints only)
 """
-import collections, json, math, random, sys
+import collections, json, math, random, re, sys
 from datetime import date
 from pathlib import Path
 
@@ -51,6 +51,40 @@ MIN_SIZE = 5            # smaller communities aren't packages
 OVERLAP_RATIO = 0.6
 ROLES = ("removal", "searcher", "engine", "finisher", "blocker", "counter")
 MIN_KEEP_RATIO = 0.6    # refuse to write if the package count collapses
+CARRY_MIN = 0.5         # a package keeps last night's id when it shares at least this Jaccard with it
+CARD_ID = re.compile(r"^[A-Z]{1,4}\d{0,3}-\d{1,4}$")
+
+
+def assign_ids(packages, old):
+    """Stable ids: a package is named after its anchor card (the member with the most affinity inside it,
+    `core[0]`), e.g. "OP17-085", so a saved link survives a new set. A package that still shares at
+    least CARRY_MIN (Jaccard) of its members with one in the last file keeps that one's id even if its
+    anchor changed; matches are taken best-first, one to one. New packages take the first core card (then
+    member) whose id isn't already used."""
+    old = [o for o in (old or []) if CARD_ID.match(str(o.get("id", ""))) and o.get("members")]
+    cand = []
+    for i, p in enumerate(packages):
+        ps = set(p["members"])
+        for o in old:
+            om = set(o["members"])
+            j = len(ps & om) / len(ps | om)
+            if j >= CARRY_MIN:
+                cand.append((-j, o["id"], i))
+    cand.sort()
+    got, used = {}, set()
+    for _, oid, i in cand:
+        if i not in got and oid not in used:
+            got[i] = oid
+            used.add(oid)
+    for i, p in enumerate(packages):
+        if i in got:
+            p["id"] = got[i]
+            continue
+        for c in p["core"] + sorted(p["members"]):
+            if c not in used:
+                p["id"] = c
+                used.add(c)
+                break
 
 
 # ---------------------------------------------------------------- pool
@@ -305,7 +339,7 @@ TOKEN_HINT = {"rests an opponent": "rest-then-punish", "K.O.": "K.O. payoffs", "
 
 
 # ---------------------------------------------------------------- main
-def build(ir):
+def build(ir, old_packages=None):
     ids_all = standard_ids(ir)
     std_ir = {i: ir[i] for i in ids_all}
     pool = be.Pool(std_ir)
@@ -373,9 +407,9 @@ def build(ir):
         mech = mechanic(ir, members, internal)
         name, tags = name_package(ir, members, hooks, by_hook, kinds_count, mech)
         strength = round(cohesion * (0.5 + 0.5 * self_suff) * (0.5 + 0.5 * depth) * (0.5 + 0.5 * lead), 4)
-        core = sorted(members, key=lambda a: (-sum(w for b, w in g[a].items() if b in mset), a))
+        core = sorted(members, key=lambda a: (-sum(w for b, w in g[a].items() if b in mset), a))   # core[0] = anchor
         packages.append({
-            "id": f"P{k + 1:03d}", "name": name, "hooks": tags, "colors": [c for c in COLOR_ORDER if cols[c]],
+            "id": None, "name": name, "hooks": tags, "colors": [c for c in COLOR_ORDER if cols[c]],
             "size": len(members), "members": members, "core": core[:8], "overlap": overlap,
             "fringe": [{"id": i, "ppr": round(v, 5)} for i, v in fringe],
             "leaders": ls, "links": dict(kinds_count.most_common()),
@@ -383,20 +417,24 @@ def build(ir):
                        "color_fit": round(color_fit, 3), "leader_support": round(lead, 3), "rotation_risk": round(rot, 3),
                        "role_coverage": round(role_cov, 3), "stability": round(stab, 3), "strength": strength},
         })
-    # families: the coarser partition; each package joins the family holding most of its members
+    assign_ids(packages, old_packages)
+    # families: the coarser partition; each package joins the family holding most of its members. A
+    # family's id is "F-" + its biggest package's id (stable for the same reason)
     fam = louvain(g, gamma=FAMILY_GAMMA)
     fam_members = collections.defaultdict(list)
     for n, c in fam.items():
         fam_members[c].append(n)
-    fam_ids = {c: f"F{k + 1:02d}" for k, c in enumerate(sorted(fam_members, key=lambda c: (-len(fam_members[c]), c)))}
-    families = collections.OrderedDict()
-    for c, fid in sorted(fam_ids.items(), key=lambda x: x[1]):
-        families[fid] = {"id": fid, "size": len(fam_members[c]), "packages": []}
+    by_fam = collections.defaultdict(list)
     for p in packages:
-        c = collections.Counter(fam[i] for i in p["members"]).most_common(1)[0][0]
-        p["family"] = fam_ids[c]
-        families[fam_ids[c]]["packages"].append(p["id"])
-    families = [f for f in families.values() if f["packages"]]
+        by_fam[collections.Counter(fam[i] for i in p["members"]).most_common(1)[0][0]].append(p)
+    families = []
+    for c, ps in by_fam.items():
+        ps.sort(key=lambda p: (-p["size"], p["id"]))
+        fid = "F-" + ps[0]["id"]
+        for p in ps:
+            p["family"] = fid
+        families.append({"id": fid, "size": len(fam_members[c]), "packages": [p["id"] for p in ps]})
+    families.sort(key=lambda f: (-f["size"], f["id"]))
     for f in families:
         members = sorted(i for pid in f["packages"] for p in packages if p["id"] == pid for i in p["members"])
         f["name"], f["hooks"] = name_package(ir, members, hooks, by_hook, collections.Counter(), None)
@@ -439,7 +477,11 @@ def validate(packages, ir):
 
 def main(argv):
     ir = be.load_ir()
-    packages, families, aff, package_links, n_atoms, n_edges = build(ir)
+    try:
+        old_file = json.loads(OUT.read_text())
+    except (OSError, ValueError):
+        old_file = {}
+    packages, families, aff, package_links, n_atoms, n_edges = build(ir, old_file.get("packages"))
     val = validate(packages, ir)
     for p in packages:
         p["known"] = next((r["key"] for r in val["known"] if r["found"] and r["package"] == p["id"]), None)

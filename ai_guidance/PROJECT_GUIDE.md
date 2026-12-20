@@ -32,7 +32,9 @@ Everything else is a static file that the nightly job refreshes.
 | `mobile.js`, `mobile.css` | The mobile site (§16): phone screens on top of `index.html`'s script. Loaded by `index.html` on every device; active only with `<html class="m-on">`. Bump their `?v=` in `index.html` when you change them. |
 | `manifest.json`, `icons/` | Home-screen web app: name, colors and icons (`apple-touch-icon.png` 180px, 192px, 512px). |
 | `rotation.html` | Reference page: official rotation exceptions (cards from rotated-out blocks that are still legal), rendered from `data/block_exceptions.json`. |
-| `status-banner.js` | Loaded by `index.html`, `rotation.html`, `rules.html` and `market.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
+| `deck-lab.html`, `deck-lab-engine.js`, `deck-list.js` | Deck Lab (§18): card interactions, deck metrics, packages. Desktop page; `deck-list.js` (the deck-list line format) is shared with `index.html`. |
+| `data/card_effects.json`, `data/packages.json` | Nightly Deck Lab data (§18): parsed card abilities; packages and families of Standard cards. Built by `scripts/parse_effects.py` and `scripts/build_packages.py` (`scripts/build_edges.py` is the reference edge builder). |
+| `status-banner.js` | Loaded by `index.html`, `rotation.html`, `rules.html`, `market.html` and `deck-lab.html`. It shows a red banner while `data/scraper-status.json` reports a broken or failing scraper. |
 | `market.html` | The Market page (§11): gainers / losers, momentum and volatility for our cards, decks and the whole OPTCG market, from the nightly price files. Static: reads only `data/`. |
 | `rules.html` | **Generated** by `scripts/update_cards.py`. Do not hand-edit it; edit the generator. |
 | `data/tcgplayer.json` | TCGplayer products and market prices per card number, built nightly by `scripts/update_prices.py` from tcgcsv.com. |
@@ -236,7 +238,7 @@ Everything else is a static file that the nightly job refreshes.
   when there's no product). Per-entry counts come from `deckEntryStatus()`, which `deckBreakdown()`
   adds up, so the tiles and the Deck box's value lines always agree. Viewing only: nothing changes.
 - **Paste deck list…** (Deck panel, `#paste-modal`): the reverse of Copy OPTCGSim. One card per
-  line (`parseDeckList()`, `DECK_LINE`): `4xOP15-083`, `4x OP15-083`, `4 OP15-083 Spoil`,
+  line (`parseDeckList()`; the line format, `DECK_LINE` / `parseDeckLines()`, is in `deck-list.js`, shared with Deck Lab): `4xOP15-083`, `4x OP15-083`, `4 OP15-083 Spoil`,
   `OP15-083 x4`, or a bare id (1 copy); alt-art ids (`_p1`) count as the card, repeats add up,
   blank lines and `//` / `#` comments are skipped. The preview shows the Leader, the card count,
   the rules check for the list as a whole deck (`deckWarnings(list)`), every card with its name,
@@ -512,6 +514,13 @@ links Utility Cards plus the other top-level pages; keep them consistent.
    on the Rules page.
 7. Rule changes are logged in `rule-changes-log.txt`. Card changes are logged in
    `card-changes-log.txt`.
+8. Deck Lab (§18), after the card update: `parse_effects.py`, its tests, the engine tests
+   (`node --test`) and the Python/JS edge parity test; then, only if those passed, `build_packages.py`.
+   Both scripts refuse to write a collapsed file and rewrite only on change.
+9. Card text: `_clean()` in `update_cards.py` strips only real (lowercase) HTML tags, because the official
+   pages print some attributes raw ("has the <Slash> attribute"); until 2026-12-20 that `<Slash>` was
+   deleted as a tag on 6 cards. The run logs a WARNING if card text ever reads "your attribute" /
+   "by attribute" again.
 
 ## 8. Working conventions
 
@@ -1323,3 +1332,181 @@ block on the phone. **Past trades** (`#trades-modal`, `openTrades()`) is the rec
   1400×900, 390×844 and 844×390, with `workerCall` and `getPassword` replaced in the page by stubs, so
   nothing reaches GitHub: Accept saved, refused, and not saved then accepted again, plus undo from the
   Change Log; Delete a trade saved, not saved then undone, and a trade whose card is gone greyed out.
+
+## 18. Deck Lab (`deck-lab.html`): card interactions, deck metrics, packages
+
+Added 2026-12-19/20. A desktop page (it wants a big monitor) that shows how a deck's cards interact,
+where the deck is strong and weak, which legal cards would fit, and which groups of Standard cards
+("packages") work together. It reads only static files; nothing is saved. The design lens: Bandai
+balances by Leader and treats some *pairs* of cards as the unit of balance (banned pairs), so links
+between cards, including negative ones, are the main object, not single cards. Anything that looks like
+a stat budget is labeled "inferred from card data"; every strength is a heuristic, not a measured win rate.
+Every card id, name and quote shown comes from `data/cards.csv` (through `data/card_effects.json`).
+
+**Files**
+
+| Path | What it is |
+|---|---|
+| `deck-lab.html` | The page: Deck, Seed and Packages views, dashboard panels, side panel. Loads `deck-list.js`, `deck-lab-engine.js`, `status-banner.js`. |
+| `deck-lab-engine.js` | Edges, chains, clusters, PageRank, probability helpers, metrics. UMD: `window.DeckLab` in the page, `require()` in Node. A line-for-line port of `scripts/build_edges.py`'s `build()`. |
+| `deck-list.js` | The OPTCGSim deck-list line format (`DECK_LINE`, `parseDeckLines()`), shared with `index.html`'s Paste deck list. |
+| `scripts/parse_effects.py` → `data/card_effects.json` | Nightly: card text → abilities (the IR below). |
+| `scripts/build_edges.py` | The **reference** edge builder (Python). Prints a saved deck's edges: `python3 scripts/build_edges.py Zoro`. Pool-wide edges (~400k) aren't written by default. |
+| `scripts/build_packages.py` → `data/packages.json` | Nightly: packages and families of Standard cards. |
+| `ai_guidance/known_packages.json` | Hand-maintained packages the owner knows (recall check). The builder never writes it. |
+| `scripts/test_parse_effects.py` | Parser tests on named cards; also checks every clause's span is exact source text. |
+| `scripts/test_deck_lab_engine.js` | `node --test`: hypergeometric helpers (exact values from Python's `math.comb`), DON!!/draw schedule, metrics, Leader deck rules. |
+| `scripts/test_edges_parity.py` | Python `build()` vs the JS port on every saved deck plus focus builds: type, ends, weight (±0.0015), formula parts, explanation, quotes and order must match. |
+| `ai_guidance/DECK_OPTIMIZATION_NOTES.md` | Out of scope for now: notes for a later deck optimizer. |
+
+**Why the browser computes the edges (owner's decision, option A).** Pool-wide edges are ~150 MB, so the
+page builds them from `card_effects.json` (~2.8 MB, ~320 KB gzipped) with the JS port: a deck in ~0.1 s,
+a focus build (one card against the whole pool) in under a second. Python stays the reference; the parity
+test keeps the two identical (a deliberate one-number change made it report 2,736 differences). **Change
+an edge rule in both files and run the parity test.**
+
+**Phones (decision).** Deck Lab is a desktop feature. Under 700px the canvas graph and the package map
+are hidden; the links show as a list and packages as a table, so it's readable, not designed for phones.
+It isn't linked from the mobile site.
+
+### 18.1 The parser (`parse_effects.py`)
+
+A phrase grammar, not a guesser:
+- The working text is the card text with the same length (so offsets are source offsets): `K.O.` →
+  `K_O_`; dots, colons and commas inside `[names]` and `{types}` → `_`; reminder text in parentheses is
+  blanked; a Unicode minus → `-`.
+- **Abilities** split at header markers (`[On Play]`, `[When Attacking]`, `[Activate: Main]`,
+  `[DON!! x2]`, …). A marker starts an ability only at the start, after `.` or `)`, or right after another
+  header; keyword markers (`[Rush]`, `[Blocker]`) never chain into the next one.
+- **Clauses**: 96 ordered `PATTERNS` (effects), 46 `CONDITIONS`, 17 `WHEN_EVENTS`. Matches are resolved
+  by list order (priority), then length, without overlap. Text before a `:` in an ability is its cost.
+  `If X,` is a condition; compound conditions split on `, and you/your/there…` (not after "you").
+- **Filters** (`parse_filter()`): up to N, owner, category, rested/active, `types` (+`types_all`),
+  `type_includes` (`type includes "X"` / `type including "X"`), names / `not_names`, cost and power
+  ranges, colors (never read inside quotes, `{types}` or `[names]`: "Red-Haired Pirates" isn't red),
+  `[Trigger]`, no counter, attribute (`<Slash>` and `＜Slash＞`), multicolor, `alt` (an alternative
+  cost), and `any`: alternatives ("X card or Y card", "X or up to 1 Y", "[Name] or a card with …"). A
+  trailing cost/power limit with no quantifier of its own covers both alternatives.
+- **Never invent text**: every clause keeps its exact source span (`q`, `at`); text no pattern covers goes
+  to `unparsed` and the page marks it red. `conf` = classified share of the card's text.
+- **Deck rules** ("Under the rules of this game, …"): DON!! deck size, "only {X} type cards", cost caps,
+  extra names (`aliases`), and "any number of this card" (`any_copies`).
+- **Roles** (`roles`): removal, searcher, engine (draw, free play, DON!!, restand), finisher (Rush, Double
+  Attack, Banish, Unblockable, 9000+ power, trashing opposing Life), blocker, counter (2000 Counter or a
+  Counter Event), body.
+- **Tokens**: each ability *produces* and *consumes* game-state tokens: `opp_char_rested`,
+  `opp_power_down`, `opp_cost_down`, `opp_char_removed`, `life_plus/minus/low/high`, `don_added`,
+  `don_returned`, `don_given`, `don_count`, `own_don_active`, `own_char_active`, `cards_in_trash`,
+  `trash_count`, `hand_fodder`, `free_play`, `searched`, `keyword_granted`, `cost_reduction`,
+  `own_char_ko`, … (`TOKENS` in the script).
+- **Safety**: atomic write; refuses to write below 95% of the CSV's base cards or of the last file; no
+  run date in the file, so it changes only when the cards do. Prints coverage and the top 20 unparsed
+  phrases (the to-do list for new patterns). Coverage on 2026-12-20: 94.7% of effect text, 85% of cards
+  fully parsed.
+
+**IR shape** (`card_effects.json` → `cards[id]`): `id, name, cat, colors, types, cost, power, counter,
+life, blocks, attr, keywords, aliases, any_copies, roles, conf, has_trigger, unparsed[{f,q,at}]` and
+`abilities[{f: e|t, timing[], q, at, gates{don, once_per_turn}, conditions[], costs[], effects[],
+keywords[], produces[], consumes[]}]`; each clause is `{k, q, at, f (filter), n, …}`.
+
+### 18.2 Edges
+
+Typed, directed (A does something B uses) and explainable. Each edge stores `t, a, b, w, c: [base, spec,
+overlap], why, qa, qb` (the two quoted clauses) and `measured: null` (reserved for simulations).
+
+| Type | Base | Meaning |
+|---|---|---|
+| state | 1.0 | A produces a game state B consumes (Camie rests a Character → Megalo K.O.s rested ones) |
+| cheat | 1.0 | A plays B for free (hand, trash, deck or Life) |
+| leader | 0.8 | the Leader's text covers the card, or the card's condition needs this Leader |
+| tutor | 0.7 | A searches for B, or adds it back from the trash |
+| enable | 0.6 | A grants a keyword / DON!! / a restand / a lower cost that B has a use for |
+| fuel | 0.5 | A pays a cost B asks for (the right fodder, DON!!, a K.O. that sets off [On K.O.]) |
+| named | 0.5 | B's text names A or A's {Type}, and no stronger positive edge explains the pair |
+| anti | −0.6 | they work against each other: Life adders vs low-Life conditions, shared fodder, "cannot", a Leader condition that's never met, a cost 8+ Character vs "3+ Characters" conditions |
+
+- **weight** = base × spec × overlap; edges under |0.12| are dropped.
+- **spec**: a filter matching n ≤ 4 pool cards = 1, else max(0.35, 1 − 0.15·log₂(n/4)); a name = 1.
+- **overlap**: for opponent-Character filters, the share of the producer's range (over every Character)
+  also in the consumer's range; untyped trash producers count 0.5.
+- **Pairs no legal Leader could run together get no edge** (some Leader's colors meet both cards').
+- **In a deck**: × √(copies A × copies B) ÷ 4, copies capped at 4, a Leader counts as 4.
+- **Chains** (combo lines): paths of 2–3 positive non-named edges; score = geometric mean weight ×
+  (1 + 0.25 per extra step).
+
+### 18.3 Metrics (each formula is also in the page's tooltips)
+
+Rules used (`data/rules/comprehensive_rules.txt`): 5-1-2 (50 cards, 10 DON!!, 4 copies, colors),
+5-2-1-6 (opening 5), 6-3-1 (no draw on the first player's turn 1), 6-4-1 (2 DON!! a turn, 1 on the first
+player's first turn), 6-5-5-2 (+1000 per given DON!!), 7-1-4-1 (an attack wins at ≥ power).
+
+- **Cards seen by turn t** = 5 + (first ? t − 1 : t). **DON!! by turn t** = min(cap, first ? 2t − 1 : 2t),
+  cap = 10 or the Leader's DON!! deck size.
+- **Hypergeometric** `hyperPmf / hyperAtLeast` (log-factorials); `atLeastOneFrac` interpolates a
+  fractional K (copies + searcher outs); `probBoth` = 1 − P(no A) − P(no B) + P(neither).
+- **Curve vs DON!!**: copies per cost and the first turn each cost is playable, going first / second.
+  **Attack thresholds**: DON!! each body needs to hit a 5000 Leader, or to force 1k / 2k / 4k counter
+  (needs 5000 + k).
+- **Defense**: 2000 / 1000 counters, Counter Events, total counter, Blockers, Life; expected counter in
+  hand by turn = total × cards seen ÷ deck size. **Triggers**: count, expected in Life = Life × triggers ÷ 50.
+- **Consistency**: per searcher clause P(≥1 hit) = 1 − C(49−K, N)/C(49, N); the most-linked pieces'
+  odds in the opening hand and by turn 3. **Combo assembly**: P(both ends of a chain seen) by turns 2–5,
+  searchers adding copies × P(hit) ÷ their number of possible hits as extra outs.
+- **Removal coverage**: copies that reach each opposing cost 0–10 per kind (K.O., bounce, bottom, to
+  Life, trash, rest, freeze, power −, cost −), with play cost, DON!! cost, gate, rested-only, power cap.
+- **Stat efficiency** ("vanilla test", inferred): a Character's power percentile among every Character
+  with the same cost and counter (ties count half), with the bucket median.
+- **Radar (0–100)**, raw value ÷ full marks (`RADAR_FULL`, set near the top of the 29 saved decks in Dec
+  2026, so a typical deck sits mid-range): Early pressure (copies of cost ≤ 4 Characters, Rush ×2; 36),
+  Defense (counter in thousands + 1.5 per Blocker; 80), Removal reach (per copy, best reach cost ≤ N ÷ 10,
+  rest/freeze half; 18), Card advantage (draws + searches + trash-to-hand − hand trashed; 44), Consistency
+  (Σ searcher copies × P(hit) + 4-of non-searchers ÷ 8; 15), Reach/finish (Rush, Double Attack, Banish,
+  Unblockable, Life trashing; 14), Resilience ([On K.O.], play/add from trash, protection; 24).
+- **Possible additions** (ghost nodes): legal cards in the Leader's colors allowed by its deck rules, ranked
+  by Σ deck-weighted links into the deck as a 4-of (anti subtracted) + 0.5 if it helps the weakest radar
+  axis. Never ranked by price. **Cut candidates**: Σ deck-weighted links + 0.5 × (stat percentile − 0.5).
+- **Legality**: 50 cards, 1 Leader, colors, 4 copies (unless "any number"), the Leader's deck rules, and
+  Standard (Blocks 2, 3, 4, 5, X; every printing's block plus unexpired official exceptions, as on the
+  Utility Cards page). There's no ban-list data yet: the page says "Ban list not checked".
+
+### 18.4 Seed mode
+
+Pick 1–3 cards. The page builds focus edges from the seeds to every legal compatible card, keeps the 24
+strongest partners, sizes nodes by personalized PageRank from the seeds, and draws a backbone (every link
+touching a seed + each card's 2 strongest; the side panel lists all). Leaders are ranked by Leader links
+into the cluster − conditions they can't meet + their color share of the cluster. Exploration only.
+
+### 18.5 Packages (`build_packages.py`, nightly, deterministic)
+
+1. **Atoms**: Standard-legal cards (Leaders are scored, not clustered).
+2. **Hooks**: a {Type}, `"type includes"` string or [name] counts only if some card's text refers to it.
+   A shared hook weighs 1 / log₂(1 + cards with it).
+3. **Affinity** = Σ edge weights (both directions, anti subtracts) + 0.6 × shared-hook weight, only for
+   color-compatible pairs; each card keeps its 12 strongest pairs. Both parts are stored (`affinity`,
+   pairs inside a family).
+4. **Louvain** by hand, resolution γ = 12 (about 20-card packages; size isn't capped: 5–81). Families:
+   a second run at γ = 4.
+5. **Stability**: 8 more runs on shuffled node orders (fixed seeds); share of linked member pairs kept together.
+6. **Overlap**: a card also fits a package when its affinity into it ≥ 0.6 × its home affinity.
+   **Fringe**: personalized PageRank (local push) from the members; the 10 best outsiders.
+7. **Scores**: cohesion (inside ÷ (inside + outside)), self-sufficiency (members fed by a non-named link
+   from another member), depth (members with ≥ 2 inside neighbors ÷ 12), color fit, Leader support (best
+   Leader: color fit + 4 × (Leader links − anti) ÷ size, ÷ 2), rotation risk (share legal only via Block 2),
+   role coverage (of 6 roles), strength = cohesion × (½+½ self) × (½+½ depth) × (½+½ Leader).
+8. **Names**: colors + the two most distinctive hooks + the most common link kind.
+9. **Validation**: a known package is found when one package holds ≥ half its core. 6/6 on 2026-12-20
+   (Sky Island and Thriller Bark are two packages on the owner's call: "all yellow is one mass Trigger
+   package"). The Fish-Man rest-then-K.O. line is a *mechanic* that spans several green types, so Camie and
+   Megalo land in neighboring packages.
+10. **Ids** (`assign_ids()`): a package is named after its anchor card, the member with the most affinity
+    inside it (`core[0]`), e.g. `OP17-080` for Elbaph, so `deck-lab.html#pk=OP17-080` survives new sets.
+    A package that shares at least half its members (Jaccard ≥ 0.5) with one in the last file keeps that
+    id even if its anchor changed (best matches first, one to one); a family is `F-` + its biggest
+    package's id. In a test rebuild with the resolution nudged, 88–90 of 99 ids survived.
+11. Refuses to write if the package count falls below 60% of the last file; rewrites only on change. ~10 s.
+
+**Package Explorer** (the Packages view): the map (bubbles: area = cards, fill = colors, gold ring = a
+known package, grouped by family), a package's layered flow (sources → payoffs: Eades cycle breaking,
+longest-path layers squeezed to 5 columns, back-links dashed), the deck overlay (white rings = share of
+the loaded deck's copies), the card view (home package, also fits, near, strongest partners with the
+links / hooks split, links inside the package), and a sortable table of every package (the phone view).
