@@ -1,2 +1,3 @@
 # Rule changes log
 [2026-11-25 18:39 UTC] Rules updated. old=none new=51fe22cb864f url=https://en.onepiece-cardgame.com/pdf/rule_comprehensive.pdf?20260828
+[2026-12-24 12:48 UTC] Rules updated. old=51fe22cb864f new=2cba90cd27cd url=https://en.onepiece-cardgame.com/pdf/rule_comprehensive.pdf?20261224

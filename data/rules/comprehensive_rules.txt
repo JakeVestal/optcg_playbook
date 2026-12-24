@@ -1,8 +1,8 @@
                                ONE PIECE CARD GAME Comprehensive Rules
-                                                           Version 1.2.1
+                                                           Version 1.2.2
 
 
-Last updated: 8/28/2026
+Last updated: 12/24/2026
 
 
 Table of Contents
@@ -422,11 +422,11 @@ Contents of Comprehensive Rules
               effects all affect the same card, if the values differ, apply the effect with the
 
                                                                                             11
-               highest value.
+                highest value.
       4-9-2-2. If there are several effects that set a base cost to a certain value, and those
-               effects all affect the same card, if the values differ, apply the effect with the
-               highest value.
- 4-10. “If” and “Then”
+                effects all affect the same card, if the values differ, apply the effect with the
+                highest value.
+  4-10. “If” and “Then”
     4-10-1. If a preceding “if” clause in the text cannot be resolved, the following clause in
           that text also cannot be resolved.
     4-10-2. If a preceding “then” clause in the text cannot be resolved, the following clause
@@ -435,7 +435,7 @@ Contents of Comprehensive Rules
   4-11. “Remove”
     4-11-1. The term “remove” appears in some card text.
     4-11-2. “Remove” refers to moving a card from the area it is placed in to another area.
- 4-12. « Set Power to 0 »
+  4-12. « Set Power to 0 »
     4-12-1. « Set Power to 0 » is an effect that reduces the power of the target for a specified
   duration, by the same amount as the target’s current power at the time the effect was
   activated.
@@ -444,7 +444,7 @@ Contents of Comprehensive Rules
 
 
 5. Game Setup
- 5-1. Preparing Leader Cards, Decks, and DON!! Decks
+  5-1. Preparing Leader Cards, Decks, and DON!! Decks
     5-1-1. Each player prepares a Leader card, deck, and DON!! deck from their cards before
           the game begins.
     5-1-2. Each player needs exactly 1 Leader card, a 50-card deck, and a 10-card DON!!
@@ -455,12 +455,12 @@ Contents of Comprehensive Rules
                 Cards of a color not included on the Leader card cannot be added to the deck.
       5-1-2-3. A deck can contain no more than 4 cards with the same card number.
       5-1-2-4. Effects related to deck construction rules are treated as permanent effects (see
-                8-1-3-4-3.) which replace the deck construction rules above.
+                8-1-3-3.) which replace the deck construction rules above.
          5-1-2-4-1. Effects related to deck construction are those specifying that the deck can
-                    contain a specified number of cards of a certain category, or that the deck
-                    cannot contain a specified number of cards of a certain category.
+                     contain a specified number of cards of a certain category, or that the deck
+                     cannot contain a specified number of cards of a certain category.
 
-                                                                                             12
+                                                                                              12
         5-1-2-4-2. Effects related to deck construction are valid during deck construction.
   5-2. Pre-Game Preparations
     5-2-1. Before playing the game, each player must follow the procedure below:
@@ -635,16 +635,16 @@ Contents of Comprehensive Rules
           1-2., depending on the category of the card being attacked.
     7-1-4-1-1. If a Leader card: 1 damage is dealt to that Leader.
       7-1-4-1-1-1. If the opponent has 0 Life at the point when it is determined that
-                    damage will be dealt, the attacking player wins the game.
+                   damage will be dealt, the attacking player wins the game.
       7-1-4-1-1-2. If the opponent has 1 or more Life at the point when it is determined
-                    that damage will be dealt, the opponent adds the card at the top of
-                    their Life cards to their hand. At this time, if a card with [Trigger] is
-                    added to the opponent’s hand from their Life area, the opponent may
-                    choose to reveal the card and activate its [Trigger] instead of adding
-                    it to their hand (see 10-1-5.).
+                   that damage will be dealt, the opponent adds the card at the top of
+                   their Life cards to their hand. At this time, if a card with [Trigger] is
+                   added to the opponent’s hand from their Life area, the opponent may
+                   choose to reveal the card and activate its [Trigger] instead of adding
+                   it to their hand (see 10-1-5.).
       7-1-4-1-1-3. If the damage taken is 2 or more due to an effect such as [Double
-                    Attack], repeat 7-1-4-1-1-2. a number of times equal to the amount
-                    of damage.
+                   Attack], repeat 7-1-4-1-1-2. a number of times equal to the amount
+                   of damage.
     7-1-4-1-2. If a Character card: That Character card is K.O.’d (see 10-2-1.). Then,
                proceed to End of the Battle (see 7-1-5.).
   7-1-4-2. If the power of the attacking card is less than the power of the card being
@@ -652,7 +652,7 @@ Contents of Comprehensive Rules
           that battle. Then, proceed to the End of the Battle (see 7-1-5.).
   7-1-5. End of the Battle
 
-                                                                                          17
+                                                                                         17
          7-1-5-1. The battle ends.
          7-1-5-2. Your own and your opponent’s effects that read “at the end of the/this battle”
                    or “if this ... battles” activate.
@@ -749,9 +749,9 @@ Contents of Comprehensive Rules
   8-2-1. Some effects may render specific effects valid or invalid. In this case, process the
         effect according to the rules below:
     8-2-1-1. If it is specified that an effect is partially or totally invalid under specific
-             conditions, the invalid effect will not occur. If that effect requires a choice, the
-             choice will not be made. If that effect has an activation cost, that cost cannot
-             be paid.
+             conditions, the invalid effect will not occur and cannot be activated. If that
+             effect requires a choice, the choice will not be made. If that effect has an
+             activation cost, that cost cannot be paid.
     8-2-1-2. If it is specified that an effect is partially or totally valid only under specific
              conditions, that part is invalid if those conditions are not fulfilled.
   8-2-2. Cards with invalid effects are not treated as cards with “no base effect”.
@@ -767,7 +767,7 @@ Contents of Comprehensive Rules
     8-3-1-2. Then, if activation costs are added by other effects, these are to be carried out
              in the order for resolving those effects.
 
-                                                                                              20
+                                                                                             20
   8-3-1-3. If it is not possible to pay some or all of the activation cost, the activation cost
            to activate the effect cannot be paid at all.
     8-3-1-3-1. If you have fulfilled the conditions to pay the activation cost, activated the
@@ -889,9 +889,9 @@ Contents of Comprehensive Rules
     9-2-1. At the point when rule processing begins, if any player fulfills any of the defeat
           conditions below, all of those players lose the game.
       9-2-1-1. If either player’s Leader takes damage when that player has 0 Life cards, that
-               player has fulfilled the defeat conditions for the game.
+              player has fulfilled the defeat conditions for the game.
       9-2-1-2. If either player has 0 cards in their deck, that player has fulfilled the defeat
-               conditions for the game.
+              conditions for the game.
 
 
 10. Keyword Effects and Keywords
